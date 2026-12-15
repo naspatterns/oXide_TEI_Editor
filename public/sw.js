@@ -21,17 +21,60 @@ const PRECACHE_URLS = [
   /*__PRECACHE_ASSETS__*/
 ];
 
+const CACHE_PREFIX = 'oxide-tei-v';
+
+/**
+ * Which caches to drop when this version takes over: every older generation
+ * EXCEPT the most recent one.
+ *
+ * The previous generation is kept on purpose. A tab that is still running
+ * the previous build asks for its own hashed lazy chunks (TEI All, the
+ * Preview panel, …) only when they are first needed; deleting its cache the
+ * moment a new version activates broke those loads right after a deploy and
+ * made that tab unusable offline (audit H-3). `caches.match()` in the fetch
+ * handler searches every cache, so the old tab keeps working until it is
+ * reloaded; the generation before that is gone by then.
+ *
+ * Cache names end in the build stamp `<version>-<base36 time>`, which gives
+ * the order. Anything that does not look like one of our caches is dropped.
+ */
+function cachesToDelete(keys, current) {
+  const stampTime = (key) => {
+    if (!key.startsWith(CACHE_PREFIX)) return NaN;
+    return parseInt(key.slice(key.lastIndexOf('-') + 1), 36);
+  };
+  let previous = null;
+  let previousTime = -Infinity;
+  for (const key of keys) {
+    if (key === current) continue;
+    const time = stampTime(key);
+    if (!Number.isNaN(time) && time > previousTime) {
+      previous = key;
+      previousTime = time;
+    }
+  }
+  return keys.filter((key) => key !== current && key !== previous);
+}
+
 self.addEventListener('install', (event) => {
+  // No skipWaiting() here: a new version WAITS until the page asks for it
+  // (the "update available — Reload" notice posts SKIP_WAITING) or until
+  // every tab of the old version is closed. Taking over a running page
+  // mid-session swapped the code under it. The very first install has no
+  // predecessor and activates immediately on its own.
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
   );
-  self.skipWaiting();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(cachesToDelete(keys, CACHE_NAME).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();
@@ -77,8 +120,13 @@ self.addEventListener('fetch', (event) => {
   // responses. Now those requests fall through to the browser's default
   // network handling and are not retained by the service worker.
   if (url.origin === self.location.origin) {
+    // ignoreVary: our assets are content-hashed and immutable, so the URL
+    // alone identifies them. Some hosts answer with `Vary: Origin`; a chunk
+    // precached by the worker (no Origin header) then never matched the
+    // page's module request (which has one), and lazily loaded parts of the
+    // app — e.g. the TEI All schema — failed offline.
     event.respondWith(
-      caches.match(event.request).then((cached) =>
+      caches.match(event.request, { ignoreVary: true }).then((cached) =>
         cached || fetch(event.request).then((response) => {
           if (response.ok) {
             const clone = response.clone();

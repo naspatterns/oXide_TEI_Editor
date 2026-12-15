@@ -1,3 +1,5 @@
+import { useId } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import './AlertDialog.css';
 
 interface Props {
@@ -15,6 +17,9 @@ interface Props {
  * - Styled consistently with the app theme
  */
 export function AlertDialog({ open, title, message, logo, onClose }: Props) {
+  const dialogRef = useDialogFocus(open, onClose);
+  const titleId = useId();
+  const messageId = useId();
   if (!open) return null;
 
   // Parse message to handle line breaks and formatting
@@ -22,10 +27,24 @@ export function AlertDialog({ open, title, message, logo, onClose }: Props) {
 
   return (
     <div className="dialog-overlay" onClick={onClose}>
-      <div className="alert-dialog" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={dialogRef}
+        className="alert-dialog"
+        onClick={(e) => e.stopPropagation()}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+        aria-label={title ? undefined : 'oXide TEI Editor'}
+        aria-describedby={messageId}
+        tabIndex={-1}
+      >
         {logo && <img src={logo} alt="" className="alert-logo" />}
-        {title && <h2 className="dialog-title">{title}</h2>}
-        <div className="alert-content">
+        {title && (
+          <h2 id={titleId} className="dialog-title">
+            {title}
+          </h2>
+        )}
+        <div id={messageId} className="alert-content">
           {lines.map((line, i) => {
             // Empty line = paragraph break
             if (line.trim() === '') {
@@ -56,7 +75,7 @@ export function AlertDialog({ open, title, message, logo, onClose }: Props) {
           })}
         </div>
         <div className="dialog-actions">
-          <button className="dialog-primary" onClick={onClose}>
+          <button className="dialog-primary" onClick={onClose} data-autofocus>
             OK
           </button>
         </div>

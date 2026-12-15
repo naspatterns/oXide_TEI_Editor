@@ -16,19 +16,60 @@ export function EditorTabBar() {
   const { tabOrder, activeDocumentId } = multiTabState;
   const { isDragOver, dragProps } = useFileDrop();
 
+  const { pending: closeConfirm, requestClose, confirm: confirmClose, cancel: cancelClose } = useConfirmedTabClose();
+
   // Context menu state
   const contextMenu = useContextMenu();
   const [contextTabId, setContextTabId] = useState<string | null>(null);
 
   // Tab closing with dirty-document confirmation (shared with App-level
   // Close Tab entry points)
-  const { pending: closeConfirm, requestClose, confirm: confirmClose, cancel: cancelClose } = useConfirmedTabClose();
 
   const handleTabClick = useCallback(
     (id: string) => {
       setActiveTab(id);
     },
     [setActiveTab],
+  );
+
+  // Tabs pattern: one tab stop, arrows move between tabs (and activate),
+  // Delete closes the focused tab (through the dirty guard).
+  const handleTabKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>, id: string) => {
+      if (e.target !== e.currentTarget) return; // a key on the close button
+      const index = tabOrder.indexOf(id);
+      let target: string | undefined;
+      switch (e.key) {
+        case 'ArrowRight':
+          target = tabOrder[(index + 1) % tabOrder.length];
+          break;
+        case 'ArrowLeft':
+          target = tabOrder[(index - 1 + tabOrder.length) % tabOrder.length];
+          break;
+        case 'Home':
+          target = tabOrder[0];
+          break;
+        case 'End':
+          target = tabOrder[tabOrder.length - 1];
+          break;
+        case 'Enter':
+        case ' ':
+          e.preventDefault();
+          setActiveTab(id);
+          return;
+        case 'Delete':
+          e.preventDefault();
+          requestClose(id);
+          return;
+        default:
+          return;
+      }
+      e.preventDefault();
+      if (!target || target === id) return;
+      setActiveTab(target);
+      e.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-tab-id="${target}"]`)?.focus();
+    },
+    [tabOrder, setActiveTab, requestClose],
   );
 
   const handleTabContextMenu = useCallback(
@@ -123,7 +164,7 @@ export function EditorTabBar() {
       className={`editor-tab-bar ${isDragOver ? 'drag-over' : ''}`}
       {...dragProps}
     >
-      <div className="editor-tabs">
+      <div className="editor-tabs" role="tablist" aria-label="Open documents">
         {tabOrder.map(id => {
           const doc = getDocument(id);
           if (!doc) return null;
@@ -136,7 +177,13 @@ export function EditorTabBar() {
               className={`editor-tab ${isActive ? 'active' : ''}`}
               onClick={() => handleTabClick(id)}
               onContextMenu={e => handleTabContextMenu(e, id)}
+              onKeyDown={e => handleTabKeyDown(e, id)}
               title={doc.filePath || doc.fileName}
+              role="tab"
+              aria-selected={isActive}
+              aria-label={doc.isDirty ? `${doc.fileName} (unsaved changes)` : doc.fileName}
+              tabIndex={isActive ? 0 : -1}
+              data-tab-id={id}
             >
               <span className="tab-dirty-indicator">
                 {doc.isDirty ? '●' : ''}
@@ -146,6 +193,8 @@ export function EditorTabBar() {
                 className="tab-close-btn"
                 onClick={e => handleCloseTab(e, id)}
                 title="Close tab"
+                aria-label={`Close ${doc.fileName}`}
+                tabIndex={-1}
               >
                 ×
               </button>
@@ -159,6 +208,7 @@ export function EditorTabBar() {
           onClick={() => adjustEditorFont(-FONT_STEP)}
           disabled={multiTabState.editorFontSize <= MIN_FONT_SIZE}
           title="Decrease editor font size"
+          aria-label="Decrease editor font size"
         >
           A−
         </button>
@@ -168,6 +218,7 @@ export function EditorTabBar() {
           onClick={() => adjustEditorFont(FONT_STEP)}
           disabled={multiTabState.editorFontSize >= MAX_FONT_SIZE}
           title="Increase editor font size"
+          aria-label="Increase editor font size"
         >
           A+
         </button>

@@ -1,0 +1,88 @@
+import { useEffect, useRef, type RefObject } from 'react';
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Keyboard behaviour every modal dialog needs (WAI-ARIA dialog pattern):
+ *
+ * - on open, focus moves INTO the dialog — to the element marked
+ *   `data-autofocus`, else the first focusable control, else the dialog;
+ * - Tab / Shift+Tab cycle inside it (the page behind is not reachable);
+ * - Escape closes it;
+ * - on close, focus returns to whatever had it before (the menu item or
+ *   button that opened the dialog), so keyboard users are not dropped at
+ *   the top of the page.
+ *
+ * Returns the ref to put on the dialog element (give it `tabIndex={-1}`).
+ */
+export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(
+  open: boolean,
+  onClose: () => void,
+): RefObject<T> {
+  const ref = useRef<T>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    const dialog = ref.current;
+    if (!dialog) return;
+
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusables = () => Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE));
+
+    const initial =
+      dialog.querySelector<HTMLElement>('[data-autofocus]') ?? focusables()[0] ?? dialog;
+    initial.focus();
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const items = focusables();
+      if (items.length === 0) {
+        e.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (!dialog.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      } else if (e.shiftKey && (active === first || active === dialog)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    // Capture phase: the editor and the menu bar also listen on document.
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown, true);
+      // Only restore when focus is still inside (or lost to <body>): if the
+      // close handler deliberately focused something else, leave it there.
+      const active = document.activeElement;
+      if (
+        previous &&
+        previous.isConnected &&
+        (!active || active === document.body || dialog.contains(active))
+      ) {
+        previous.focus();
+      }
+    };
+  }, [open]);
+
+  return ref;
+}

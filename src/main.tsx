@@ -22,14 +22,5 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   </React.StrictMode>,
 );
 
-// Register service worker for offline support — production builds only.
-// In dev, public/sw.js is served verbatim (unstamped cache name) and its
-// cache-first strategy keeps serving STALE module responses across code
-// changes, which breaks both HMR-adjacent workflows and manual testing.
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
-      // SW registration failed — not critical
-    });
-  });
-}
+// The service worker is registered by <UpdateNotifier> (src/pwa/), which also
+// handles the "new version available" hand-over.

@@ -145,3 +145,8 @@
     animation: none;
   }
 }
+
+/* The selected item holds real focus; its highlight is the focus indicator. */
+.menubar-dropdown-item:focus {
+  outline: none;
+}

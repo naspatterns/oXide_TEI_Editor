@@ -1,3 +1,5 @@
+import { useId } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import './HelpDialog.css';
 
 interface Props {
@@ -64,16 +66,31 @@ const SHORTCUTS: ShortcutSection[] = [
  * Help dialog showing keyboard shortcuts
  */
 export function HelpDialog({ open, onClose }: Props) {
+  const dialogRef = useDialogFocus(open, onClose);
+  const titleId = useId();
   if (!open) return null;
 
   return (
     <div className="dialog-overlay" onClick={onClose}>
-      <div className="help-dialog" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={dialogRef}
+        className="help-dialog"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
         <div className="help-dialog-header">
-          <h2 className="dialog-title">Keyboard Shortcuts</h2>
-          <button className="help-dialog-close" onClick={onClose}>×</button>
+          <h2 id={titleId} className="dialog-title">
+            Keyboard Shortcuts
+          </h2>
+          <button className="help-dialog-close" onClick={onClose} aria-label="Close">
+            ×
+          </button>
         </div>
-        <div className="help-dialog-content">
+        {/* Scrollable region: focusable so it can be scrolled from the keyboard. */}
+        <div className="help-dialog-content" tabIndex={0} role="group" aria-label="Shortcut list">
           {SHORTCUTS.map((section) => (
             <div key={section.title} className="shortcut-section">
               <h3 className="shortcut-section-title">{section.title}</h3>

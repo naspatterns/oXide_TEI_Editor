@@ -27,6 +27,7 @@ interface Props {
   onToggleTheme: () => void;
   onCommandPalette: () => void;
   onKeyboardShortcuts: () => void;
+  onReportProblem: () => void;
   onAbout: () => void;
 }
 
@@ -45,6 +46,7 @@ export function Toolbar({
   onToggleTheme,
   onCommandPalette,
   onKeyboardShortcuts,
+  onReportProblem,
   onAbout,
 }: Props) {
   const { state, setViewMode, getSelection } = useEditor();
@@ -111,6 +113,7 @@ export function Toolbar({
       label: 'Help',
       items: [
         { label: 'Keyboard Shortcuts', action: onKeyboardShortcuts },
+        { label: 'Report a Problem…', action: onReportProblem },
         { divider: true, label: '' },
         { label: 'About oXide TEI Editor', action: onAbout },
       ],
@@ -119,7 +122,7 @@ export function Toolbar({
     onNewDocument, onNewEmptyTab, onOpenFile, onSave, onSaveAs, onCloseTab,
     onUndo, onRedo, onFind, onReplace,
     onToggleExplorer, onToggleTheme, onCommandPalette,
-    onKeyboardShortcuts, onAbout, setViewMode,
+    onKeyboardShortcuts, onReportProblem, onAbout, setViewMode,
   ]);
 
   return (

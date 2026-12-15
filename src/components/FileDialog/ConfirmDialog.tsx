@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useId } from 'react';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import './AlertDialog.css';
 
 interface Props {
@@ -15,8 +16,8 @@ interface Props {
 /**
  * Custom confirm dialog that replaces native confirm()
  * - Styled consistently with the app theme
- * - Supports keyboard navigation (Enter to confirm, Escape to cancel)
- * - Auto-focuses the confirm button
+ * - Modal dialog semantics with a focus trap; the confirm button is focused
+ *   on open (Enter confirms), Escape cancels
  */
 export function ConfirmDialog({
   open,
@@ -28,51 +29,34 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: Props) {
-  const confirmRef = useRef<HTMLButtonElement>(null);
-
-  // Auto-focus confirm button and trap focus
-  useEffect(() => {
-    if (open) {
-      confirmRef.current?.focus();
-    }
-  }, [open]);
-
-  // Handle keyboard shortcuts
-  useEffect(() => {
-    if (!open) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onCancel();
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        onConfirm();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onConfirm, onCancel]);
+  // Focus moves to the confirm button, Tab stays inside, Escape cancels and
+  // focus returns to the opener. Enter/Space activate whichever button has
+  // focus (native behaviour) — a global Enter handler used to CONFIRM even
+  // when the user had tabbed to Cancel.
+  const dialogRef = useDialogFocus(open, onCancel);
+  const titleId = useId();
+  const messageId = useId();
 
   if (!open) return null;
 
   return (
     <div className="dialog-overlay" onClick={onCancel}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className="alert-dialog confirm-dialog"
         onClick={(e) => e.stopPropagation()}
         role="alertdialog"
         aria-modal="true"
-        aria-labelledby={title ? 'confirm-dialog-title' : undefined}
-        aria-describedby="confirm-dialog-message"
+        aria-labelledby={title ? titleId : undefined}
+        aria-describedby={messageId}
       >
         {title && (
-          <h2 id="confirm-dialog-title" className="dialog-title">
+          <h2 id={titleId} className="dialog-title">
             {title}
           </h2>
         )}
-        <div id="confirm-dialog-message" className="alert-content">
+        <div id={messageId} className="alert-content">
           {message}
         </div>
         <div className="dialog-actions">
@@ -80,7 +64,7 @@ export function ConfirmDialog({
             {cancelLabel}
           </button>
           <button
-            ref={confirmRef}
+            data-autofocus
             className={`dialog-primary ${variant === 'danger' ? 'dialog-danger' : ''}`}
             onClick={onConfirm}
           >

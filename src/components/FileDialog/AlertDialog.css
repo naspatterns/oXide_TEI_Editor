@@ -96,3 +96,10 @@
     animation: none;
   }
 }
+
+/* Dialog containers take programmatic focus only (tabindex="-1"). */
+.alert-dialog:focus,
+.dialog:focus,
+.help-dialog:focus {
+  outline: none;
+}

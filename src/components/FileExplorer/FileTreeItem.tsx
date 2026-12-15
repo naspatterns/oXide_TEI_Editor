@@ -37,6 +37,48 @@ export const FileTreeItem = memo(function FileTreeItem({ node, depth, onFileClic
     }
   }, [node, toggleDirectory, onFileClick]);
 
+  // Tree pattern: Enter/Space activate, Right/Left expand/collapse, Up/Down
+  // move between the visible rows.
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.target !== e.currentTarget) return;
+      const row = e.currentTarget;
+      const move = (delta: number) => {
+        const rows = Array.from(row.closest('[role="tree"]')?.querySelectorAll<HTMLElement>('.file-tree-item') ?? []);
+        rows[rows.indexOf(row) + delta]?.focus();
+      };
+      switch (e.key) {
+        case 'Enter':
+        case ' ':
+          e.preventDefault();
+          handleClick();
+          break;
+        case 'ArrowDown':
+          e.preventDefault();
+          move(1);
+          break;
+        case 'ArrowUp':
+          e.preventDefault();
+          move(-1);
+          break;
+        case 'ArrowRight':
+          if (node.type !== 'directory') return;
+          e.preventDefault();
+          if (node.isExpanded) move(1);
+          else toggleDirectory(node.path);
+          break;
+        case 'ArrowLeft':
+          if (node.type !== 'directory' || !node.isExpanded) return;
+          e.preventDefault();
+          toggleDirectory(node.path);
+          break;
+        default:
+          break;
+      }
+    },
+    [node, handleClick, toggleDirectory],
+  );
+
   const handleContextMenu = useCallback(
     (e: React.MouseEvent) => {
       e.preventDefault();
@@ -79,28 +121,34 @@ export const FileTreeItem = memo(function FileTreeItem({ node, depth, onFileClic
     : getFileIcon(node.name);
 
   return (
-    <div className="file-tree-item-container">
+    <div className="file-tree-item-container" role="none">
       <div
         className={`file-tree-item ${isFolder ? 'folder' : 'file'} ${isDragging ? 'dragging' : ''}`}
         style={{ paddingLeft: `${depth * 12 + 8}px` }}
         onClick={handleClick}
         onContextMenu={handleContextMenu}
+        onKeyDown={handleKeyDown}
+        role="treeitem"
+        tabIndex={0}
+        aria-level={depth + 1}
+        aria-expanded={isFolder ? Boolean(node.isExpanded) : undefined}
+        aria-label={node.name}
         title={node.path}
         draggable={!isFolder}
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
       >
         {isFolder && (
-          <span className={`tree-chevron ${node.isExpanded ? 'expanded' : ''}`}>
+          <span className={`tree-chevron ${node.isExpanded ? 'expanded' : ''}`} aria-hidden="true">
             ▶
           </span>
         )}
-        <span className="file-icon">{icon}</span>
+        <span className="file-icon" aria-hidden="true">{icon}</span>
         <span className="file-name">{node.name}</span>
       </div>
 
       {isFolder && node.isExpanded && node.children && (
-        <div className="file-tree-children">
+        <div className="file-tree-children" role="group">
           {node.children.map(child => (
             <FileTreeItem
               key={child.path}

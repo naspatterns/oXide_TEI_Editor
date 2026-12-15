@@ -50,6 +50,10 @@ npm-debug.log*
 # Test coverage
 coverage/
 
+# Playwright output
+test-results/
+playwright-report/
+
 # Temporary files
 tmp/
 temp/

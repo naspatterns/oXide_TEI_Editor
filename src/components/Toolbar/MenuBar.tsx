@@ -31,6 +31,7 @@ export function MenuBar({ menus }: MenuBarProps) {
   const [selectedItemIndex, setSelectedItemIndex] = useState(-1);
   const menuBarRef = useRef<HTMLDivElement>(null);
   const dropdownRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const triggerRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const isOpen = openMenuIndex !== null;
 
@@ -57,6 +58,12 @@ export function MenuBar({ menus }: MenuBarProps) {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
+        // Hand focus back to the menu's own button, not to <body>.
+        if (openMenuIndex !== null) triggerRefs.current[openMenuIndex]?.focus();
+        setOpenMenuIndex(null);
+        setSelectedItemIndex(-1);
+      } else if (e.key === 'Tab') {
+        // Tabbing away closes the menu (focus moves on naturally).
         setOpenMenuIndex(null);
         setSelectedItemIndex(-1);
       }
@@ -64,7 +71,7 @@ export function MenuBar({ menus }: MenuBarProps) {
 
     document.addEventListener('keydown', handleKeyDown, true);
     return () => document.removeEventListener('keydown', handleKeyDown, true);
-  }, [isOpen]);
+  }, [isOpen, openMenuIndex]);
 
   // Get actionable items (non-divider, non-disabled) for keyboard nav
   const getActionableIndices = useCallback((menuIndex: number): number[] => {
@@ -107,7 +114,7 @@ export function MenuBar({ menus }: MenuBarProps) {
           e.stopPropagation();
           const nextMenu = (currentMenu + 1) % menus.length;
           setOpenMenuIndex(nextMenu);
-          setSelectedItemIndex(-1);
+          setSelectedItemIndex(getActionableIndices(nextMenu)[0] ?? -1);
           break;
         }
         case 'ArrowLeft': {
@@ -115,19 +122,32 @@ export function MenuBar({ menus }: MenuBarProps) {
           e.stopPropagation();
           const prevMenu = (currentMenu - 1 + menus.length) % menus.length;
           setOpenMenuIndex(prevMenu);
-          setSelectedItemIndex(-1);
+          setSelectedItemIndex(getActionableIndices(prevMenu)[0] ?? -1);
           break;
         }
-        case 'Enter': {
+        case 'Home':
+        case 'End': {
           e.preventDefault();
           e.stopPropagation();
-          if (selectedItemIndex >= 0) {
-            const item = menus[currentMenu].items[selectedItemIndex];
-            if (item && !item.disabled && !item.divider && item.action) {
-              item.action();
-              setOpenMenuIndex(null);
-              setSelectedItemIndex(-1);
-            }
+          if (actionable.length === 0) return;
+          setSelectedItemIndex(e.key === 'Home' ? actionable[0] : actionable[actionable.length - 1]);
+          break;
+        }
+        case ' ':
+        case 'Enter': {
+          // With no item selected the key belongs to the focused menu button
+          // (which toggles the menu natively).
+          if (selectedItemIndex < 0) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const item = menus[currentMenu].items[selectedItemIndex];
+          if (item && !item.disabled && !item.divider && item.action) {
+            // Return focus to the menu button first, so a dialog the action
+            // opens can restore focus there when it closes.
+            triggerRefs.current[currentMenu]?.focus();
+            setOpenMenuIndex(null);
+            setSelectedItemIndex(-1);
+            item.action();
           }
           break;
         }
@@ -138,7 +158,8 @@ export function MenuBar({ menus }: MenuBarProps) {
     return () => document.removeEventListener('keydown', handleKeyDown, true);
   }, [isOpen, openMenuIndex, selectedItemIndex, menus, getActionableIndices]);
 
-  // Scroll selected item into view
+  // Move REAL focus to the selected item. A CSS class alone is invisible to
+  // screen readers: arrowing through a menu announced nothing (audit M-5).
   useEffect(() => {
     if (openMenuIndex === null || selectedItemIndex < 0) return;
     const dropdown = dropdownRefs.current[openMenuIndex];
@@ -146,9 +167,28 @@ export function MenuBar({ menus }: MenuBarProps) {
     const items = dropdown.querySelectorAll('.menubar-dropdown-item, .menubar-dropdown-divider');
     const selectedEl = items[selectedItemIndex] as HTMLElement | undefined;
     if (selectedEl) {
-      selectedEl.scrollIntoView({ block: 'nearest' });
+      selectedEl.focus({ preventScroll: true });
+      selectedEl.scrollIntoView?.({ block: 'nearest' });
     }
   }, [openMenuIndex, selectedItemIndex]);
+
+  // Keyboard on a menu button: Down / Up open the menu on its first / last item.
+  const handleTriggerKeyDown = useCallback(
+    (e: React.KeyboardEvent, index: number) => {
+      if (isOpen) return; // the document-level handler owns the keys while open
+      const actionable = getActionableIndices(index);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setOpenMenuIndex(index);
+        setSelectedItemIndex((e.key === 'ArrowDown' ? actionable[0] : actionable[actionable.length - 1]) ?? -1);
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const next = (index + (e.key === 'ArrowRight' ? 1 : -1) + menus.length) % menus.length;
+        triggerRefs.current[next]?.focus();
+      }
+    },
+    [isOpen, getActionableIndices, menus.length],
+  );
 
   const handleMenuClick = useCallback((index: number) => {
     if (openMenuIndex === index) {
@@ -169,9 +209,9 @@ export function MenuBar({ menus }: MenuBarProps) {
 
   const handleItemClick = useCallback((item: MenuItem) => {
     if (item.disabled || item.divider || !item.action) return;
-    item.action();
     setOpenMenuIndex(null);
     setSelectedItemIndex(-1);
+    item.action();
   }, []);
 
   // Format shortcut for display (Ctrl → Cmd on macOS)
@@ -194,8 +234,10 @@ export function MenuBar({ menus }: MenuBarProps) {
             className={`menubar-trigger${openMenuIndex === menuIndex ? ' menubar-trigger-active' : ''}`}
             onClick={() => handleMenuClick(menuIndex)}
             onMouseEnter={() => handleMenuHover(menuIndex)}
+            onKeyDown={(e) => handleTriggerKeyDown(e, menuIndex)}
+            ref={(el) => { triggerRefs.current[menuIndex] = el; }}
             role="menuitem"
-            aria-haspopup="true"
+            aria-haspopup="menu"
             aria-expanded={openMenuIndex === menuIndex}
           >
             {menu.label}
@@ -216,6 +258,7 @@ export function MenuBar({ menus }: MenuBarProps) {
                     key={item.label}
                     className={`menubar-dropdown-item${selectedItemIndex === itemIndex ? ' selected' : ''}${item.disabled ? ' disabled' : ''}`}
                     role="menuitem"
+                    tabIndex={-1}
                     aria-disabled={item.disabled}
                     onClick={() => handleItemClick(item)}
                     onMouseEnter={() => setSelectedItemIndex(itemIndex)}

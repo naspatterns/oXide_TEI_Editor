@@ -1,0 +1,40 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * Browser end-to-end tests (e2e/). They run against the PRODUCTION build
+ * (`npm run build` first) served by `vite preview`, so the CSP, the service
+ * worker and the lazy chunks are the real ones.
+ *
+ * They exist for what jsdom cannot do: evaluate namespaced XPath
+ * (Schematron, XPath search), real focus management, the service worker.
+ *
+ *   npm run build && npm run test:e2e
+ *
+ * Set PW_CHANNEL=chrome to use an installed Chrome instead of the bundled
+ * Chromium (`npx playwright install chromium`).
+ */
+const PORT = 4173;
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['github'], ['list']] : 'list',
+  use: {
+    baseURL: `http://localhost:${PORT}/`,
+    trace: 'retain-on-failure',
+  },
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'], channel: process.env.PW_CHANNEL || undefined },
+    },
+  ],
+  webServer: {
+    command: `npm run preview -- --port ${PORT} --strictPort`,
+    url: `http://localhost:${PORT}/`,
+    reuseExistingServer: !process.env.CI,
+    timeout: 60_000,
+  },
+});

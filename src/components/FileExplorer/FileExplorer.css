@@ -300,3 +300,9 @@
 .file-explorer-tree::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-thumb-hover);
 }
+
+/* Keyboard focus on tree rows */
+.file-tree-item:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}

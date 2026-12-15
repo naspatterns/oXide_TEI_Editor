@@ -197,6 +197,7 @@ export function FileExplorer() {
           <button
             className="file-explorer-action-btn"
             onClick={refreshFileTree}
+            aria-label="Refresh file list"
             title="Refresh"
           >
             ↻
@@ -204,6 +205,7 @@ export function FileExplorer() {
           <button
             className="file-explorer-action-btn"
             onClick={closeWorkspace}
+            aria-label="Close project"
             title="Close Project"
           >
             ✕
@@ -216,7 +218,7 @@ export function FileExplorer() {
         <span className="workspace-name">{state.rootName}</span>
       </div>
 
-      <div className="file-explorer-tree">
+      <div className="file-explorer-tree" role="tree" aria-label={`Files in ${state.rootName ?? 'project'}`}>
         {state.fileTree.length === 0 ? (
           <div className="file-explorer-empty-tree">
             <p>No XML files found</p>

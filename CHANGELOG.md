@@ -5,6 +5,54 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-15 — Updates, keyboard access, problem reports, browser tests
+
+### Added
+
+- **"A new version is ready — Reload"** (audit H-3). A new build's service
+  worker used to take over running pages immediately and delete the previous
+  cache, which broke lazily loaded parts (TEI All, Preview) in sessions that
+  were open during a deploy. It now waits: the page shows a notice that stays
+  until answered, and only "Reload" switches versions (`src/pwa/`). A tab that
+  did not ask is never reloaded. The previous cache generation is kept until
+  the next update so still-open tabs keep working. Long-lived tabs check for a
+  new build hourly and when they become visible again.
+- **Help → Report a Problem…** (also in the command palette). Gathers what is
+  needed to reproduce a report — app version, browser, active schema and how
+  it validates, document size, a summary of diagnostics by kind — shows it,
+  and offers "Copy report" or a pre-filled GitHub issue. The document's text
+  and file name are never included (quoted values in messages are masked);
+  nothing is sent automatically.
+- **Browser end-to-end tests** (Playwright, `e2e/`, `npm run test:e2e`, new CI
+  job) against the production build: grammar validation, schema upload,
+  namespaced Schematron and XPath (which jsdom cannot evaluate), keyboard
+  operation, offline start, and the update hand-over.
+
+### Fixed — keyboard and screen-reader access (audit M-3, M-4, M-5)
+
+- **Dialogs** (New Document, alerts, confirmations, Keyboard Shortcuts) are
+  real modal dialogs: named and described, focus moves in and stays in, Escape
+  closes, and focus returns to whatever opened them (`useDialogFocus`).
+  Templates in New Document form a radio group driven by the arrow keys.
+- **A confirmation could be confirmed from the Cancel button**: a global Enter
+  handler fired "confirm" whichever button had focus. Enter and Space now
+  activate the focused button.
+- **Menu bar**: arrowing through a menu only changed a CSS class, so screen
+  readers announced nothing. The selected item now has real focus; Down/Up on
+  a menu button open the menu, Left/Right move between menus, Home/End jump,
+  Escape returns focus to the menu button.
+- **Document tabs** are a `tablist` with one tab stop: arrow keys / Home / End
+  switch tabs, Delete closes (through the unsaved-changes guard); close
+  buttons are named.
+- **File tree** rows are focusable tree items: Enter opens, Right/Left expand
+  and collapse, Up/Down move.
+- **Offline**: cached files are matched by URL regardless of `Vary`. On a host
+  answering `Vary: Origin`, precached chunks never matched the page's module
+  requests and lazily loaded schemas failed offline (found by the new browser
+  tests; GitHub Pages was not affected).
+
+Suite 654 → 676 unit tests + 15 browser tests.
+
 ## [0.4.0] - 2026-12-15 — Grammar-based RELAX NG validation
 
 Until now "schema validation" was a set of heuristics over element tables:

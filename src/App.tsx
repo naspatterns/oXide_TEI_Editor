@@ -23,6 +23,8 @@ const PreviewPanel = lazy(() => import('./components/Preview/PreviewPanel').then
 import { AlertDialog } from './components/FileDialog/AlertDialog';
 import { ConfirmDialog } from './components/FileDialog/ConfirmDialog';
 import { HelpDialog } from './components/Toolbar/HelpDialog';
+import { ProblemReportDialog } from './components/ProblemReport/ProblemReportDialog';
+import { UpdateNotifier } from './pwa/UpdateNotifier';
 import logoUrl from '../imgs/logo-oxygen-style-transparent.svg';
 import type { Command } from './components/CommandPalette/CommandPalette';
 import { openFile, saveFile, saveAsFile, isUserCancelledError } from './file/fileSystemAccess';
@@ -64,6 +66,7 @@ function EditorLayout() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [showExplorer, setShowExplorer] = useState(true);
   const [recoveryData, setRecoveryData] = useState<RecoverableSnapshot | null>(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
@@ -194,6 +197,10 @@ function EditorLayout() {
     setHelpOpen(true);
   }, []);
 
+  const handleReportProblem = useCallback(() => {
+    setReportOpen(true);
+  }, []);
+
   const handleAbout = useCallback(() => {
     setAboutOpen(true);
   }, []);
@@ -279,9 +286,10 @@ function EditorLayout() {
       { id: 'edit:close-tab', label: 'Close Tab', category: 'Edit', shortcut: 'Ctrl+W', icon: '✕', action: handleCloseTab },
       { id: 'view:toggle-explorer', label: 'Toggle File Explorer', category: 'View', shortcut: 'Ctrl+B', icon: '📁', action: handleToggleExplorer },
       { id: 'help:shortcuts', label: 'Keyboard Shortcuts', category: 'Help', icon: '⌨️', action: handleKeyboardShortcuts },
+      { id: 'help:report', label: 'Report a Problem…', category: 'Help', icon: '🐞', action: handleReportProblem },
       { id: 'help:about', label: 'About oXide TEI Editor', category: 'Help', icon: 'ℹ️', action: handleAbout },
     ];
-  }, [createNewTab, handleOpenFile, handleSave, handleSaveAs, handleCloseTab, handleToggleExplorer, handleKeyboardShortcuts, handleAbout, handleNewDocument, pickSchemaFile]);
+  }, [createNewTab, handleOpenFile, handleSave, handleSaveAs, handleCloseTab, handleToggleExplorer, handleKeyboardShortcuts, handleReportProblem, handleAbout, handleNewDocument, pickSchemaFile]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
@@ -455,6 +463,7 @@ function EditorLayout() {
           onToggleTheme={handleToggleTheme}
           onCommandPalette={handleCommandPalette}
           onKeyboardShortcuts={handleKeyboardShortcuts}
+          onReportProblem={handleReportProblem}
           onAbout={handleAbout}
         />
       }>
@@ -481,6 +490,8 @@ function EditorLayout() {
       </AppShell>
       <NewDocumentDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
+      <ProblemReportDialog open={reportOpen} onClose={() => setReportOpen(false)} />
+      <UpdateNotifier />
       <AlertDialog
         open={aboutOpen}
         logo={logoUrl}
