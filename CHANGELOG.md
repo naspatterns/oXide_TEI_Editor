@@ -5,6 +5,70 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-15 — Validation accuracy
+
+Schema validation was reporting mostly false errors on real documents.
+Measured against `xmllint --relaxng` with the official TEI schemas:
+
+| Schema × document | Real validator | 0.3.0 | 0.3.1 |
+|---|---|---|---|
+| ODD-generated project schema × its valid 2,500-line edition | valid | 11,631 | **0** |
+| official `tei_all.rng` × the app's 23-line template | valid | 218 | **0** |
+| official `tei_lite.rng` × the app's 23-line template | valid | 133 | **0** |
+| built-in "TEI All" × the same edition | 33 errors | 161 | **33** (identical) |
+
+### Fixed
+
+- **Uploaded `.rng`: one false "should be empty but contains children" per
+  attribute, per element.** Attribute patterns (`<optional><attribute>`,
+  attribute-class `<ref>`s — how every Roma/ODD-generated schema is written)
+  leaked into the content model as nested "empty" groups. Attribute-only
+  patterns now contribute nothing to the content model; only an element with
+  no element and no text pattern is treated as empty (`rngParser.ts`).
+- **Suggested values treated as a closed list.** `choice(value…, data)` — TEI
+  `valList type="semi"` — and whitespace-separated `<list>` values were
+  compared as closed enumerations (`@ana`, `@source`, `<q type>`). Value lists
+  are now closed only when the grammar offers no other alternative
+  (`AttrSpec.valuesOpen` / `valuesTokenized`); suggestions still feed
+  completion. Value patterns are resolved through `<ref>`, so closed lists
+  defined in a datatype macro (e.g. `@cert`) are now checked. The P5 generator
+  had the same bug for the built-in schema (`valList type` was ignored).
+- **Repeatable choice reported as a choice violation.** `(a|b)*` is not
+  exclusive. The content-model checks were rewritten around one rule: report
+  only what is certain from the set of child names — no minimum inside an
+  optional group, no maximum or exclusivity inside a repeatable one, no
+  cardinality for a name declared in several places (`xmlValidator.ts`).
+- **Built-in schemas flagged valid nesting** (`<lg>` in `<q>`, `<q>` in
+  `<div>`, `<affiliation>` in `<person>`, `<biblScope>` in `<bibl>`, `<span>`
+  in `<body>`). `p5subset.json` ships no macro content and the hand-curated
+  lists were incomplete. Child lists (and, for TEI Lite, attribute lists,
+  required attributes and closed value lists) now come from the official
+  `tei_all.rng` / `tei_lite.rng` via `scripts/generateFromOfficialRng.ts`.
+  Built-in TEI Lite now covers all 140 official elements (59 were missing)
+  and keeps the 25 curated non-Lite extras (persName, app/lem/rdg, …).
+- **Diagnostics underlined leading whitespace.** Content-model diagnostics
+  were anchored at column 1, so the squiggle sat on the line's indentation
+  (which read as "whitespace is being treated as content"). Diagnostics now
+  cover the offending tag or attribute name.
+
+### Added
+
+- **Accuracy harness** (`tests/accuracy/`): precision (valid document → zero
+  diagnostics) is a hard gate; recall (11 injected errors, 8 detected) is a
+  ratchet. Fixtures are verified with `xmllint`; a gitignored
+  `tests/accuracy/local/` holds private schema + document corpora.
+- RNG parser: `<element><name>…</name>` and name-class choices; `<mixed>`;
+  wildcard / unresolved content is marked `openContent` instead of guessed.
+- `npm run generate-official-rng`.
+
+### Known limits (unchanged, now measured)
+
+The validator is still a heuristic over child-name sets: element order, stray
+character data and repetition beyond a maximum are not detected. Closing that
+needs a grammar-based RELAX NG engine (planned).
+
+Tests: 536 → 561.
+
 ## [0.3.0] - 2026-07-17 — 2026-07 audit roadmap complete
 
 The 2026-07-16 comprehensive audit (hands-on encoding sessions + code

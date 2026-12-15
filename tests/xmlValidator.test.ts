@@ -1332,21 +1332,37 @@ describe('Complete TEI Document Validation', () => {
   });
 
   describe('Scenario 2: Invalid Child Element Detection', () => {
-    it('detects span inside body (not allowed)', () => {
+    // Was "detects span inside body": <span> IS valid in <body> (model.global
+    // via model.global.meta — confirmed with xmllint against tei_all.rng); the
+    // old expectation pinned a false positive from incomplete child lists.
+    it('accepts span inside body (valid per the official schema)', () => {
       const xml = `<?xml version="1.0"?>
 <TEI xmlns="http://www.tei-c.org/ns/1.0">
   <text>
     <body>
-      <span>Not allowed element</span>
+      <span>Allowed global element</span>
     </body>
   </text>
 </TEI>`;
       const errors = validateXml(xml, teiAllSchema);
-      const spanError = errors.find(e =>
-        e.message.includes('span') && e.message.includes('not allowed')
+      expect(errors.find(e => e.message.includes('span') && e.message.includes('not allowed'))).toBeUndefined();
+    });
+
+    it('detects fileDesc inside body (not allowed)', () => {
+      const xml = `<?xml version="1.0"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <text>
+    <body>
+      <fileDesc>Header element in the body</fileDesc>
+    </body>
+  </text>
+</TEI>`;
+      const errors = validateXml(xml, teiAllSchema);
+      const err = errors.find(e =>
+        e.message.includes('fileDesc') && e.message.includes('not allowed')
       );
-      expect(spanError).toBeDefined();
-      expect(spanError!.severity).toBe('error');
+      expect(err).toBeDefined();
+      expect(err!.severity).toBe('error');
     });
 
     it('detects div directly inside p (not allowed)', () => {
@@ -1623,8 +1639,10 @@ describe('TEI Lite Schema Validation', () => {
   });
 
   describe('TEI Lite Element Coverage', () => {
-    it('has exactly 106 elements in TEI Lite schema', () => {
-      expect(teiLiteElements.length).toBe(106);
+    it('has the 140 official TEI Lite elements plus the 25 curated extras', () => {
+      // 140 = official tei_lite.rng; 25 = popular non-Lite elements kept from
+      // the hand-curated list (persName, placeName, app/lem/rdg, quote, …).
+      expect(teiLiteElements.length).toBe(165);
     });
 
     it('includes core TEI Lite elements', () => {
@@ -2074,10 +2092,11 @@ describe('TEI Lite Schema Validation', () => {
       expect(termSpec?.attributes?.map((a) => a.name)).toContain('ref');
     });
 
-    it('term element does NOT carry P5 class-resolved attributes (e.g. @key)', () => {
-      // @key comes from att.canonical, which is P5-only.
+    it('term element carries the attributes the official tei_lite.rng gives it (e.g. @key)', () => {
+      // @key (att.canonical) is part of official TEI Lite; the built-in schema
+      // now takes its attribute lists from tei_lite.rng (teiLiteOfficial.ts).
       const termSpec = teiLiteElementMap.get('term');
-      expect(termSpec?.attributes?.map((a) => a.name)).not.toContain('key');
+      expect(termSpec?.attributes?.map((a) => a.name)).toContain('key');
     });
 
     it('date element keeps its statically declared temporal attributes', () => {

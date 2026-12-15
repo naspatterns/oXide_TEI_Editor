@@ -1,7 +1,7 @@
 {
   "name": "oxide-tei-editor",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -18,7 +18,8 @@
     "generate-schema": "npx tsx scripts/generateTeiSchema.ts",
     "generate-schema:download": "npx tsx scripts/generateTeiSchema.ts --download",
     "generate-p5-schema": "npx tsx scripts/generateFromP5.ts",
-    "generate-p5-schema:download": "npx tsx scripts/generateFromP5.ts --download"
+    "generate-p5-schema:download": "npx tsx scripts/generateFromP5.ts --download",
+    "generate-official-rng": "npx tsx scripts/generateFromOfficialRng.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.0",

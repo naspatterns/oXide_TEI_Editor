@@ -12,6 +12,18 @@ import type { ElementSpec, AttrSpec, ContentModel, ContentItem } from '../types/
  * This parser resolves refs to build a flat element list.
  *
  * Phase 2: Now also extracts structured ContentModel for accurate validation.
+ *
+ * ACCURACY CONTRACT (see tests/accuracy/): everything extracted here feeds a
+ * heuristic validator, so the extraction must never claim MORE than the
+ * grammar says. In particular:
+ *   - attribute patterns say nothing about child content and must not leak
+ *     into the content model (an ODD-generated schema wraps every attribute in
+ *     <optional>/<ref> — treating those as "empty content" produced one false
+ *     "should be empty" error per attribute per element);
+ *   - a value list is a CLOSED enumeration only when the grammar offers no
+ *     other alternative (`choice(value…, data)` is TEI's "suggested values");
+ *   - when child elements cannot be enumerated (name-class wildcards,
+ *     unresolved refs) the element is marked `openContent`.
  */
 
 const RNG_NS = 'http://relaxng.org/ns/structure/1.0';
@@ -44,6 +56,57 @@ interface DefineNode {
   node: Element;
 }
 
+const EMPTY_MODEL: ContentModel = { type: 'empty', minOccurs: 0, maxOccurs: 0 };
+
+/**
+ * Names declared by an RNG <element> pattern.
+ *   <element name="p">                      → ['p']
+ *   <element><name>p</name>…                → ['p']
+ *   <element><choice><name>a</name><name>b</name></choice>… → ['a', 'b']
+ * Returns null for a wildcard name class (<anyName/>, <nsName/>) — the set of
+ * element names is then open-ended.
+ */
+function elementNames(el: Element): string[] | null {
+  const attr = el.getAttribute('name');
+  if (attr) return [attr.trim()];
+
+  // The name class, when not given as an attribute, is the FIRST RNG child.
+  let nameClass: Element | null = null;
+  for (let i = 0; i < el.children.length; i++) {
+    if (el.children[i].namespaceURI === RNG_NS) {
+      nameClass = el.children[i];
+      break;
+    }
+  }
+  if (!nameClass) return null;
+
+  const names: string[] = [];
+  const collect = (nc: Element): boolean => {
+    switch (nc.localName) {
+      case 'name': {
+        const text = nc.textContent?.trim();
+        if (text) names.push(text.includes(':') ? text.slice(text.indexOf(':') + 1) : text);
+        return true;
+      }
+      case 'choice': {
+        for (let i = 0; i < nc.children.length; i++) {
+          const c = nc.children[i];
+          if (c.namespaceURI === RNG_NS && !collect(c)) return false;
+        }
+        return true;
+      }
+      default:
+        return false; // anyName / nsName / anything else: wildcard
+    }
+  };
+  return collect(nameClass) && names.length > 0 ? names : null;
+}
+
+/** True for RNG children that form an <element>'s name class, not its content. */
+function isNameClassNode(el: Element): boolean {
+  return el.localName === 'name' || el.localName === 'anyName' || el.localName === 'nsName';
+}
+
 export function parseRng(rngXml: string): ElementSpec[] {
   const parser = new DOMParser();
   const doc = parser.parseFromString(rngXml, 'application/xml');
@@ -71,13 +134,14 @@ export function parseRng(rngXml: string): ElementSpec[] {
 
   for (let i = 0; i < elementEls.length; i++) {
     const el = elementEls[i];
-    const name = el.getAttribute('name');
-    if (!name || seen.has(name)) continue;
-    seen.add(name);
-
+    const names = elementNames(el);
+    if (!names) continue;
     const ns = el.getAttribute('ns') || TEI_NS;
-    const spec = extractElementSpec(name, ns, el, defines, new Set());
-    elements.push(spec);
+    for (const name of names) {
+      if (seen.has(name)) continue;
+      seen.add(name);
+      elements.push(extractElementSpec(name, ns, el, defines, new Set()));
+    }
   }
 
   return elements.sort((a, b) => a.name.localeCompare(b.name));
@@ -92,19 +156,33 @@ function extractElementSpec(
 ): ElementSpec {
   refBudget = MAX_REF_STEPS; // fresh ref-resolution budget for this element
   const attributes = extractAttributes(elementNode, defines, visited);
-  const children = extractChildElements(elementNode, defines, visited);
+  const content = scanContent(elementNode, defines);
   const documentation = extractDocumentation(elementNode);
 
   // Phase 2: Extract structured content model
-  const contentModel = parseContentModel(elementNode, defines, new Set());
+  let contentModel = parseContentModel(elementNode, defines, new Set());
+
+  if (content.open) {
+    // Children cannot be enumerated — never claim the element is empty.
+    if (contentModel?.type === 'empty') contentModel = undefined;
+  } else if (content.children.length === 0 && !content.hasText) {
+    // No element and no text pattern reachable: the element really is empty
+    // (e.g. <lb/>: attribute refs + <empty/>).
+    contentModel = EMPTY_MODEL;
+  } else if (contentModel?.type === 'empty') {
+    // Text-only content (<text/>, <data>) is not "empty".
+    contentModel = content.hasText ? { type: 'text', minOccurs: 0, maxOccurs: Infinity } : undefined;
+  }
 
   return {
     name,
     ns: ns !== TEI_NS ? ns : undefined,
     documentation,
-    children,
+    children: content.children,
     attributes,
     contentModel,
+    childrenComplete: content.open ? undefined : true,
+    openContent: content.open ? true : undefined,
   };
 }
 
@@ -112,32 +190,43 @@ function extractElementSpec(
 // Phase 2: Content Model Parsing
 // ============================================================================
 
+/** Content-bearing = not an attribute pattern, annotation, or name class. */
+function contentChildrenOf(node: Element): Element[] {
+  const out: Element[] = [];
+  const isElement = node.localName === 'element';
+  for (let i = 0; i < node.children.length; i++) {
+    const child = node.children[i];
+    if (child.namespaceURI !== RNG_NS) continue;
+    const localName = child.localName;
+    if (localName === 'attribute' || localName === 'documentation' || localName === 'desc') continue;
+    if (isElement && isNameClassNode(child)) continue;
+    out.push(child);
+  }
+  return out;
+}
+
+/** A model that constrains nothing about child elements (or is absent). */
+function isNeutral(model: ContentModel | undefined): boolean {
+  return !model || model.type === 'empty';
+}
+
 /**
  * Parse RNG content into a structured ContentModel.
  * Handles sequence, choice, interleave, and cardinality (zeroOrMore, oneOrMore, optional).
+ *
+ * Returns `undefined` when the pattern carries no child-content information
+ * (e.g. it holds only <attribute>s). Only an explicit <empty/> yields 'empty';
+ * whether an ELEMENT is empty is decided in extractElementSpec.
  */
 function parseContentModel(
   node: Element,
   defines: Map<string, DefineNode>,
   visited: Set<string>,
 ): ContentModel | undefined {
-  // Find the content children (skip attributes)
-  const contentChildren: Element[] = [];
-
-  for (let i = 0; i < node.children.length; i++) {
-    const child = node.children[i];
-    if (child.namespaceURI !== RNG_NS) continue;
-
-    const localName = child.localName;
-    // Skip attribute-related elements
-    if (localName === 'attribute' || localName === 'documentation' || localName === 'desc') {
-      continue;
-    }
-    contentChildren.push(child);
-  }
+  const contentChildren = contentChildrenOf(node);
 
   if (contentChildren.length === 0) {
-    return { type: 'empty', minOccurs: 0, maxOccurs: 0 };
+    return undefined;
   }
 
   // If single child, parse it directly
@@ -151,6 +240,8 @@ function parseContentModel(
     const item = contentNodeToItem(child, defines, visited);
     if (item) items.push(item);
   }
+
+  if (items.length === 0) return undefined;
 
   return {
     type: 'sequence',
@@ -172,16 +263,20 @@ function parseContentNode(
 
   switch (localName) {
     case 'element': {
-      const elName = node.getAttribute('name');
+      const names = elementNames(node);
+      if (!names) return undefined;
       return {
         type: 'element',
-        items: elName ? [{ kind: 'element', name: elName, minOccurs: 1, maxOccurs: 1 }] : undefined,
+        items: names.map((n) => ({ kind: 'element' as const, name: n, minOccurs: 1, maxOccurs: 1 })),
         minOccurs: 1,
         maxOccurs: 1,
       };
     }
 
     case 'text':
+    case 'data':
+    case 'value':
+    case 'list':
       return { type: 'text', minOccurs: 0, maxOccurs: Infinity };
 
     case 'empty':
@@ -189,16 +284,17 @@ function parseContentNode(
 
     case 'choice':
     case 'interleave':
+    case 'mixed':
     case 'group': {
       const items: ContentItem[] = [];
-      for (let i = 0; i < node.children.length; i++) {
-        const child = node.children[i];
-        if (child.namespaceURI !== RNG_NS) continue;
+      for (const child of contentChildrenOf(node)) {
         const item = contentNodeToItem(child, defines, visited);
         if (item) items.push(item);
       }
+      if (items.length === 0) return undefined;
       return {
-        type: localName as 'choice' | 'interleave' | 'group',
+        // <mixed> p </mixed> is shorthand for <interleave> <text/> p </interleave>
+        type: (localName === 'mixed' ? 'interleave' : localName) as 'choice' | 'interleave' | 'group',
         items,
         minOccurs: 1,
         maxOccurs: 1,
@@ -237,6 +333,7 @@ function parseContentNode(
           visited.add(refName);
           const result = parseContentModel(def.node, defines, visited);
           visited.delete(refName);
+          // A resolved define with no content (attribute class) is neutral.
           return result;
         }
       }
@@ -256,6 +353,7 @@ function parseContentNode(
 
 /**
  * Convert a content node to a ContentItem.
+ * Returns undefined for patterns that carry no child-content information.
  */
 function contentNodeToItem(
   node: Element,
@@ -266,14 +364,28 @@ function contentNodeToItem(
 
   switch (localName) {
     case 'element': {
-      const elName = node.getAttribute('name');
-      if (elName) {
-        return { kind: 'element', name: elName, minOccurs: 1, maxOccurs: 1 };
+      const names = elementNames(node);
+      if (!names) return undefined;
+      if (names.length === 1) {
+        return { kind: 'element', name: names[0], minOccurs: 1, maxOccurs: 1 };
       }
-      return undefined;
+      return {
+        kind: 'group',
+        content: {
+          type: 'choice',
+          items: names.map((n) => ({ kind: 'element' as const, name: n, minOccurs: 1, maxOccurs: 1 })),
+          minOccurs: 1,
+          maxOccurs: 1,
+        },
+        minOccurs: 1,
+        maxOccurs: 1,
+      };
     }
 
     case 'text':
+    case 'data':
+    case 'value':
+    case 'list':
       return { kind: 'text', minOccurs: 0, maxOccurs: Infinity };
 
     case 'ref': {
@@ -284,9 +396,10 @@ function contentNodeToItem(
           visited.add(refName);
           const content = parseContentModel(def.node, defines, visited);
           visited.delete(refName);
-          if (content) {
-            return { kind: 'group', content, minOccurs: content.minOccurs, maxOccurs: content.maxOccurs };
-          }
+          // Resolved, but nothing content-bearing inside (attribute classes,
+          // <empty/>-only defines): contributes nothing — NOT an unresolved ref.
+          if (isNeutral(content)) return undefined;
+          return { kind: 'group', content, minOccurs: content!.minOccurs, maxOccurs: content!.maxOccurs };
         }
       }
       // Unresolved ref
@@ -295,41 +408,119 @@ function contentNodeToItem(
 
     case 'optional': {
       const content = parseContentModel(node, defines, visited);
-      if (content) {
-        return { kind: 'group', content, minOccurs: 0, maxOccurs: 1 };
-      }
-      return undefined;
+      if (isNeutral(content)) return undefined;
+      return { kind: 'group', content, minOccurs: 0, maxOccurs: 1 };
     }
 
     case 'zeroOrMore': {
       const content = parseContentModel(node, defines, visited);
-      if (content) {
-        return { kind: 'group', content, minOccurs: 0, maxOccurs: Infinity };
-      }
-      return undefined;
+      if (isNeutral(content)) return undefined;
+      return { kind: 'group', content, minOccurs: 0, maxOccurs: Infinity };
     }
 
     case 'oneOrMore': {
       const content = parseContentModel(node, defines, visited);
-      if (content) {
-        return { kind: 'group', content, minOccurs: 1, maxOccurs: Infinity };
-      }
-      return undefined;
+      if (isNeutral(content)) return undefined;
+      return { kind: 'group', content, minOccurs: 1, maxOccurs: Infinity };
     }
 
     case 'choice':
     case 'interleave':
+    case 'mixed':
     case 'group': {
       const content = parseContentNode(node, defines, visited);
-      if (content) {
-        return { kind: 'group', content, minOccurs: 1, maxOccurs: 1 };
-      }
-      return undefined;
+      if (isNeutral(content)) return undefined;
+      return { kind: 'group', content, minOccurs: 1, maxOccurs: 1 };
     }
 
     default:
       return undefined;
   }
+}
+
+// ============================================================================
+// Attributes
+// ============================================================================
+
+interface ValueAnalysis {
+  values: string[];
+  /** Some alternative accepts values outside the list (data/text/unresolved). */
+  open: boolean;
+  /** The value is a whitespace-separated list of tokens (<list>). */
+  tokenized: boolean;
+}
+
+/**
+ * Analyze an <attribute>'s value pattern.
+ *
+ * The list is a CLOSED enumeration only when every alternative is a <value>.
+ * TEI's "suggested values" (valList type="semi") compile to
+ * `choice(value a, value b, data anyURI)` — still useful as completion
+ * suggestions, but any other value is valid, so `open` is set.
+ */
+function analyzeAttributeValues(attrNode: Element, defines: Map<string, DefineNode>): ValueAnalysis {
+  const result: ValueAnalysis = { values: [], open: false, tokenized: false };
+  const seenDefines = new Set<string>();
+  let sawPattern = false;
+
+  const walk = (node: Element) => {
+    for (let i = 0; i < node.children.length; i++) {
+      const child = node.children[i];
+      if (child.namespaceURI !== RNG_NS) continue; // a:documentation etc.
+      switch (child.localName) {
+        case 'name':
+        case 'anyName':
+        case 'nsName':
+          break; // the attribute's name class
+        case 'value': {
+          sawPattern = true;
+          const text = child.textContent?.trim();
+          if (text && !result.values.includes(text)) result.values.push(text);
+          break;
+        }
+        case 'list':
+          sawPattern = true;
+          result.tokenized = true;
+          walk(child);
+          break;
+        case 'choice':
+        case 'group':
+        case 'interleave':
+        case 'optional':
+        case 'oneOrMore':
+        case 'zeroOrMore':
+          walk(child);
+          break;
+        case 'ref': {
+          sawPattern = true;
+          const refName = child.getAttribute('name');
+          const def = refName ? defines.get(refName) : undefined;
+          if (!def) {
+            result.open = true;
+          } else if (!seenDefines.has(def.name)) {
+            seenDefines.add(def.name);
+            walk(def.node);
+          }
+          break;
+        }
+        default:
+          // data, text, empty, externalRef, … — anything that is not an
+          // explicit value makes the set open.
+          sawPattern = true;
+          result.open = true;
+      }
+    }
+  };
+
+  walk(attrNode);
+  // <attribute name="x"/> with no pattern means <text/>.
+  if (!sawPattern) result.open = true;
+  return result;
+}
+
+function sameValues(a: string[] | undefined, b: string[] | undefined): boolean {
+  if (!a || !b) return !a && !b;
+  return a.length === b.length && a.every((v) => b.includes(v));
 }
 
 function extractAttributes(
@@ -349,11 +540,27 @@ function extractAttributes(
       if (childNs === RNG_NS && localName === 'attribute') {
         const attrName = child.getAttribute('name');
         if (attrName) {
+          const analysis = analyzeAttributeValues(child, defines);
+          const values = analysis.values.length > 0 ? analysis.values : undefined;
           const existingIdx = attrMap.get(attrName);
           if (existingIdx !== undefined) {
+            const existing = attrs[existingIdx];
             // If this occurrence is required and existing was optional, upgrade to required
-            if (required && !attrs[existingIdx].required) {
-              attrs[existingIdx].required = true;
+            if (required && !existing.required) {
+              existing.required = true;
+            }
+            // Two different declarations of the same attribute are reachable
+            // (alternatives). We cannot tell which applies, so the union is
+            // offered as suggestions and the enumeration is no longer closed.
+            if (
+              !sameValues(existing.values, values) ||
+              Boolean(existing.valuesOpen) !== analysis.open ||
+              Boolean(existing.valuesTokenized) !== analysis.tokenized
+            ) {
+              const merged = [...(existing.values ?? [])];
+              for (const v of values ?? []) if (!merged.includes(v)) merged.push(v);
+              existing.values = merged.length > 0 ? merged : undefined;
+              existing.valuesOpen = true;
             }
           } else {
             // New attribute
@@ -361,7 +568,9 @@ function extractAttributes(
             attrs.push({
               name: attrName,
               required,
-              values: extractValues(child),
+              values,
+              valuesOpen: values && analysis.open ? true : undefined,
+              valuesTokenized: values && analysis.tokenized ? true : undefined,
               documentation: extractDocumentation(child),
             });
           }
@@ -389,54 +598,99 @@ function extractAttributes(
   return attrs;
 }
 
-function extractChildElements(
-  node: Element,
-  defines: Map<string, DefineNode>,
-  visited: Set<string>,
-): string[] {
-  const children: string[] = [];
-  const seen = new Set<string>();
+// ============================================================================
+// Child elements
+// ============================================================================
 
-  function walk(el: Element) {
+interface ContentScan {
+  /** Sorted names of every element reachable as a direct child. */
+  children: string[];
+  /** Character data is allowed (text / data / value / list). */
+  hasText: boolean;
+  /** Children cannot be fully enumerated (wildcards, unresolved refs). */
+  open: boolean;
+}
+
+/**
+ * Collect what an <element> may directly contain: child element names,
+ * whether text is allowed, and whether the set is open-ended.
+ *
+ * Each define is expanded at most once (we only collect sets, so re-expanding
+ * a shared define adds nothing) — linear even on a grammar built to fan out.
+ */
+function scanContent(node: Element, defines: Map<string, DefineNode>): ContentScan {
+  const children = new Set<string>();
+  const seenDefines = new Set<string>();
+  let hasText = false;
+  let open = false;
+
+  // Explicit stack instead of recursion: a deep linear <ref> chain must not
+  // overflow the call stack (audit #13).
+  const pending: Element[] = [node];
+  let isRoot = true;
+
+  while (pending.length > 0) {
+    const el = pending.pop()!;
+    const skipNameClass = isRoot && el.localName === 'element';
+    isRoot = false;
+
     for (let i = 0; i < el.children.length; i++) {
       const child = el.children[i];
+      if (child.namespaceURI !== RNG_NS) continue;
       const localName = child.localName;
-      const childNs = child.namespaceURI;
+      if (skipNameClass && isNameClassNode(child)) continue;
 
-      if (childNs === RNG_NS && localName === 'element') {
-        const elName = child.getAttribute('name');
-        if (elName && !seen.has(elName)) {
-          seen.add(elName);
-          children.push(elName);
+      switch (localName) {
+        case 'attribute':
+        case 'documentation':
+        case 'desc':
+        case 'empty':
+        case 'notAllowed':
+        case 'param':
+          break;
+        case 'element': {
+          const names = elementNames(child);
+          if (names) names.forEach((n) => children.add(n));
+          else open = true; // wildcard child element
+          break;
         }
-      } else if (childNs === RNG_NS && localName === 'ref') {
-        const refName = child.getAttribute('name');
-        if (refName && !visited.has(refName) && refBudgetAllows(visited)) {
-          const def = defines.get(refName);
-          if (def) {
-            visited.add(refName);
-            walk(def.node);
-            visited.delete(refName);
+        case 'text':
+        case 'data':
+        case 'value':
+        case 'list':
+          hasText = true;
+          break;
+        case 'mixed':
+          hasText = true;
+          pending.push(child);
+          break;
+        case 'ref': {
+          const refName = child.getAttribute('name');
+          const def = refName ? defines.get(refName) : undefined;
+          if (!def) {
+            open = true; // unresolved: we do not know what it allows
+          } else if (!seenDefines.has(def.name)) {
+            seenDefines.add(def.name);
+            pending.push(def.node);
           }
+          break;
         }
-      } else if (childNs === RNG_NS && (localName === 'group' || localName === 'interleave' || localName === 'choice' || localName === 'optional' || localName === 'zeroOrMore' || localName === 'oneOrMore')) {
-        walk(child);
+        case 'group':
+        case 'interleave':
+        case 'choice':
+        case 'optional':
+        case 'zeroOrMore':
+        case 'oneOrMore':
+          pending.push(child);
+          break;
+        default:
+          // externalRef, parentRef, grammar, … — cannot be resolved here.
+          open = true;
       }
     }
   }
 
-  walk(node);
-  return children.sort();
-}
-
-function extractValues(attrNode: Element): string[] | undefined {
-  const values: string[] = [];
-  const valueEls = attrNode.getElementsByTagNameNS(RNG_NS, 'value');
-  for (let i = 0; i < valueEls.length; i++) {
-    const text = valueEls[i].textContent?.trim();
-    if (text) values.push(text);
-  }
-  return values.length > 0 ? values : undefined;
+  return { children: Array.from(children).sort(), hasText, open };
 }
 
 function extractDocumentation(node: Element): string | undefined {

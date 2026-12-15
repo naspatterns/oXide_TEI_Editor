@@ -397,7 +397,23 @@ function findTagMismatchErrors(xmlStr: string, firstErrorLine: number): Validati
 interface StackEntry {
   name: string;
   line: number;
-  children: { name: string; line: number }[];  // Track children for ContentModel validation
+  column: number;
+  children: ChildOccurrence[];  // Track children for ContentModel validation
+}
+
+/** A child element occurrence; `column` anchors diagnostics on the tag itself. */
+export interface ChildOccurrence {
+  name: string;
+  line: number;
+  column?: number;
+}
+
+/** Diagnostic range covering `<name` of a tag starting at (line, column). */
+function tagRange(name: string, line: number, column: number | undefined) {
+  const col = column ?? 1;
+  return column === undefined
+    ? { line, column: col }
+    : { line, column: col, endColumn: col + 1 + name.length };
 }
 
 function checkSchemaConformance(
@@ -465,8 +481,7 @@ function checkSchemaConformance(
             if (!actualNames.has(reqChild)) {
               errors.push({
                 message: `<${tagName}> requires <${reqChild}> child element`,
-                line: closedElement.line,
-                column: 1,
+                ...tagRange(tagName, closedElement.line, closedElement.column),
                 severity: 'warning',  // Warning to avoid blocking valid partial edits
               });
             }
@@ -483,8 +498,7 @@ function checkSchemaConformance(
     if (!elSpec && tagName !== 'xml') {
       errors.push({
         message: `Unknown element <${tagName}>`,
-        line: lineNum,
-        column: col,
+        ...tagRange(tagName, lineNum, col),
         severity: 'warning',
       });
     }
@@ -493,12 +507,20 @@ function checkSchemaConformance(
     if (stack.length > 0 && elSpec) {
       const parent = stack[stack.length - 1];
       const parentSpec = schema.elementMap.get(parent.name);
-      if (parentSpec?.children && parentSpec.children.length > 0) {
-        if (!parentSpec.children.includes(tagName)) {
+      // An empty `children` list normally means "unknown" (built-in data), so
+      // it is only enforced when the schema parser vouches for completeness.
+      // `openContent` (wildcards / unresolved refs) is never enforced, and a
+      // declared-empty parent is reported once by the content-model check.
+      const childListUsable =
+        !!parentSpec?.children &&
+        !parentSpec.openContent &&
+        parentSpec.contentModel?.type !== 'empty' &&
+        (parentSpec.children.length > 0 || parentSpec.childrenComplete === true);
+      if (parentSpec && childListUsable) {
+        if (!parentSpec.children!.includes(tagName)) {
           errors.push({
             message: `<${tagName}> is not allowed inside <${parent.name}>`,
-            line: lineNum,
-            column: col,
+            ...tagRange(tagName, lineNum, col),
             severity: 'error',
           });
         }
@@ -527,19 +549,30 @@ function checkSchemaConformance(
               message: `Unknown attribute "${attrName}" on <${tagName}>`,
               line: attrPos.line,
               column: attrPos.column,
+              endColumn: attrPos.column + attrName.length,
               severity: 'warning',
             });
-          } else if (attrSpec.values && attrSpec.values.length > 0) {
-            // Check 3.5: Validate enum attribute values
+          } else if (attrSpec.values && attrSpec.values.length > 0 && !attrSpec.valuesOpen) {
+            // Check 3.5: Validate enum attribute values — CLOSED lists only.
+            // `valuesOpen` marks suggested values (TEI valList type="semi":
+            // any other value is valid too). `valuesTokenized` marks a
+            // whitespace-separated list whose tokens are checked one by one.
             const actualValue = extractAttributeValue(attrString, attrName);
-            if (actualValue && !attrSpec.values.includes(actualValue)) {
+            const tokens = actualValue === null
+              ? []
+              : attrSpec.valuesTokenized
+                ? actualValue.split(/\s+/).filter(Boolean)
+                : actualValue ? [actualValue] : [];
+            const bad = tokens.find((t) => !attrSpec.values!.includes(t));
+            if (bad !== undefined) {
               const allowedPreview = attrSpec.values.slice(0, 5).join(', ');
               const suffix = attrSpec.values.length > 5 ? '...' : '';
               const attrPos = offsetToLineCol(lineStarts, attrStringStart + attrIndex);
               errors.push({
-                message: `Invalid value "${actualValue}" for @${attrName}. Allowed: ${allowedPreview}${suffix}`,
+                message: `Invalid value "${bad}" for @${attrName}. Allowed: ${allowedPreview}${suffix}`,
                 line: attrPos.line,
                 column: attrPos.column,
+                endColumn: attrPos.column + attrName.length,
                 severity: 'warning',
               });
             }
@@ -553,8 +586,7 @@ function checkSchemaConformance(
           if (attr.required && !presentAttrs.has(attr.name)) {
             errors.push({
               message: `Missing required attribute "${attr.name}" on <${tagName}>`,
-              line: lineNum,
-              column: col,
+              ...tagRange(tagName, lineNum, col),
               severity: 'error',
             });
           }
@@ -564,12 +596,12 @@ function checkSchemaConformance(
 
     // Track as child of parent
     if (stack.length > 0) {
-      stack[stack.length - 1].children.push({ name: tagName, line: lineNum });
+      stack[stack.length - 1].children.push({ name: tagName, line: lineNum, column: col });
     }
 
     // Push to stack if not self-closing
     if (!fullTag.endsWith('/>')) {
-      stack.push({ name: tagName, line: lineNum, children: [] });
+      stack.push({ name: tagName, line: lineNum, column: col, children: [] });
     } else {
       // Self-closing tag: validate empty constraint if applicable
       if (elSpec?.contentModel && elSpec.contentModel.type !== 'empty') {
@@ -577,8 +609,7 @@ function checkSchemaConformance(
         if (required.length > 0) {
           errors.push({
             message: `<${tagName}/> is self-closing but requires children: ${required.slice(0, 3).join(', ')}${required.length > 3 ? '...' : ''}`,
-            line: lineNum,
-            column: col,
+            ...tagRange(tagName, lineNum, col),
             severity: 'warning',
           });
         }
@@ -592,6 +623,48 @@ function checkSchemaConformance(
 // ============================================================================
 // Phase 2: ContentModel-based Validation
 // ============================================================================
+//
+// SOUNDNESS RULE: this is a heuristic that looks at the multiset of child
+// names, not at their order, so it must only report what is certain from that
+// information. Every check below is therefore guarded:
+//   - a constraint inside an OPTIONAL group has no minimum;
+//   - a constraint inside a REPEATABLE group has no maximum, and a repeatable
+//     choice `(a|b)*` is not exclusive;
+//   - a name that occurs in more than one place of the model cannot be
+//     attributed to one of them, so no cardinality is enforced for it;
+//   - "should be empty" applies to the element's own model only — never to a
+//     nested group (attribute-only groups used to surface as nested 'empty'
+//     and produced one false error per attribute per element).
+// When in doubt, stay silent: a missed error is far cheaper than thousands of
+// false ones (see tests/accuracy/).
+
+interface ModelContext {
+  /** Some enclosing group may be absent entirely. */
+  optional: boolean;
+  /** Some enclosing group may repeat. */
+  repeatable: boolean;
+}
+
+const occurrenceCache = new WeakMap<ContentModel, Map<string, number>>();
+
+/** How many element items in the whole model carry each name. */
+function nameOccurrences(model: ContentModel): Map<string, number> {
+  const cached = occurrenceCache.get(model);
+  if (cached) return cached;
+  const counts = new Map<string, number>();
+  const visit = (m: ContentModel) => {
+    for (const item of m.items ?? []) {
+      if (item.kind === 'element' && item.name) {
+        counts.set(item.name, (counts.get(item.name) ?? 0) + 1);
+      } else if (item.kind === 'group' && item.content) {
+        visit(item.content);
+      }
+    }
+  };
+  visit(model);
+  occurrenceCache.set(model, counts);
+  return counts;
+}
 
 /**
  * Validate content model constraints for a parent element.
@@ -601,50 +674,61 @@ function checkSchemaConformance(
  * - Required children missing
  *
  * @param parentSpec - Parent element specification with contentModel
- * @param actualChildren - Array of actual child elements with their line numbers
+ * @param actualChildren - Array of actual child elements with their positions
  * @returns Array of validation errors
  */
 export function validateContentModel(
   parentSpec: ElementSpec,
-  actualChildren: { name: string; line: number }[],
+  actualChildren: ChildOccurrence[],
 ): ValidationError[] {
-  const errors: ValidationError[] = [];
-
-  // Only validate if contentModel is defined
-  if (!parentSpec.contentModel) return errors;
-
   const model = parentSpec.contentModel;
+  if (!model) return [];
 
-  // Check based on model type
+  if (model.type === 'empty') {
+    // Empty elements should have no children. Skipped when the schema says
+    // the element's children cannot be enumerated.
+    if (actualChildren.length > 0 && !parentSpec.openContent) {
+      const first = actualChildren[0];
+      return [{
+        message: `<${parentSpec.name}> should be empty but contains children`,
+        ...tagRange(first.name, first.line, first.column),
+        severity: 'error',
+      }];
+    }
+    return [];
+  }
+
+  return validateModel(parentSpec.name, model, actualChildren, nameOccurrences(model), {
+    optional: false,
+    repeatable: false,
+  });
+}
+
+function validateModel(
+  parentName: string,
+  model: ContentModel,
+  actualChildren: ChildOccurrence[],
+  occurrences: Map<string, number>,
+  outer: ModelContext,
+): ValidationError[] {
+  const ctx: ModelContext = {
+    optional: outer.optional || model.minOccurs === 0,
+    repeatable: outer.repeatable || model.maxOccurs > 1,
+  };
+
   switch (model.type) {
     case 'choice':
-      errors.push(...validateChoice(parentSpec.name, model, actualChildren));
-      break;
+      return ctx.repeatable ? [] : validateChoice(parentName, model, actualChildren, occurrences);
 
     case 'sequence':
     case 'interleave':
     case 'group':
-      errors.push(...validateSequenceOrInterleave(parentSpec.name, model, actualChildren));
-      break;
-
-    case 'empty':
-      // Empty elements should have no children
-      if (actualChildren.length > 0) {
-        errors.push({
-          message: `<${parentSpec.name}> should be empty but contains children`,
-          line: actualChildren[0].line,
-          column: 1,
-          severity: 'error',
-        });
-      }
-      break;
+      return validateSequenceOrInterleave(parentName, model, actualChildren, occurrences, ctx);
 
     default:
-      // text, element - handled by basic validation
-      break;
+      // text, element, nested empty — nothing certain to report
+      return [];
   }
-
-  return errors;
 }
 
 /**
@@ -653,7 +737,8 @@ export function validateContentModel(
 function validateChoice(
   parentName: string,
   model: ContentModel,
-  actualChildren: { name: string; line: number }[],
+  actualChildren: ChildOccurrence[],
+  occurrences: Map<string, number>,
 ): ValidationError[] {
   const errors: ValidationError[] = [];
 
@@ -670,35 +755,33 @@ function validateChoice(
     }
   }
 
-  // Check which groups have been used (Set for O(1) lookup)
-  const usedGroups = new Set<number>();
-  for (const child of actualChildren) {
+  // A name is evidence for an alternative only if it belongs to exactly that
+  // alternative and appears nowhere else in the model.
+  const groupOf = (name: string): number => {
+    if ((occurrences.get(name) ?? 0) !== 1) return -1;
+    let found = -1;
     for (let i = 0; i < choiceGroups.length; i++) {
-      if (choiceGroups[i].has(child.name)) {
-        usedGroups.add(i);
+      if (choiceGroups[i].has(name)) {
+        if (found !== -1) return -1;
+        found = i;
       }
     }
-  }
+    return found;
+  };
 
-  // If more than one group is used, it's a choice violation
-  if (usedGroups.size > 1) {
-    // Find the second usage to report
-    const usedGroupArray = Array.from(usedGroups);
-    const firstGroupElements = choiceGroups[usedGroupArray[0]];
-    const secondGroupElements = choiceGroups[usedGroupArray[1]];
-
-    // Find first element from second group
-    for (const child of actualChildren) {
-      if (secondGroupElements.has(child.name) && !firstGroupElements.has(child.name)) {
-        const firstUsed = actualChildren.find(c => firstGroupElements.has(c.name));
-        errors.push({
-          message: `<${child.name}> cannot be used together with <${firstUsed?.name}> inside <${parentName}> (choice violation)`,
-          line: child.line,
-          column: 1,
-          severity: 'error',
-        });
-        break;
-      }
+  let firstUsed: { group: number; child: ChildOccurrence } | null = null;
+  for (const child of actualChildren) {
+    const g = groupOf(child.name);
+    if (g === -1) continue;
+    if (!firstUsed) {
+      firstUsed = { group: g, child };
+    } else if (g !== firstUsed.group) {
+      errors.push({
+        message: `<${child.name}> cannot be used together with <${firstUsed.child.name}> inside <${parentName}> (choice violation)`,
+        ...tagRange(child.name, child.line, child.column),
+        severity: 'error',
+      });
+      break;
     }
   }
 
@@ -711,7 +794,9 @@ function validateChoice(
 function validateSequenceOrInterleave(
   parentName: string,
   model: ContentModel,
-  actualChildren: { name: string; line: number }[],
+  actualChildren: ChildOccurrence[],
+  occurrences: Map<string, number>,
+  ctx: ModelContext,
 ): ValidationError[] {
   const errors: ValidationError[] = [];
 
@@ -726,20 +811,22 @@ function validateSequenceOrInterleave(
   // Check each item's cardinality
   for (const item of model.items) {
     if (item.kind === 'element' && item.name) {
+      // Ambiguous names (declared in several places) cannot be counted.
+      if ((occurrences.get(item.name) ?? 0) !== 1) continue;
       const count = childCounts.get(item.name) ?? 0;
 
       // Check minimum
-      if (count < item.minOccurs) {
+      if (!ctx.optional && count < item.minOccurs) {
+        const anchor = actualChildren[0];
         errors.push({
           message: `<${item.name}> must appear at least ${item.minOccurs} time(s) in <${parentName}>`,
-          line: actualChildren.length > 0 ? actualChildren[0].line : 1,
-          column: 1,
+          ...(anchor ? tagRange(anchor.name, anchor.line, anchor.column) : { line: 1, column: 1 }),
           severity: 'warning', // Warning since we may not have complete content yet
         });
       }
 
       // Check maximum
-      if (item.maxOccurs !== Infinity && count > item.maxOccurs) {
+      if (!ctx.repeatable && item.maxOccurs !== Infinity && count > item.maxOccurs) {
         // Find the extra occurrence
         let occurrenceCount = 0;
         for (const child of actualChildren) {
@@ -748,8 +835,7 @@ function validateSequenceOrInterleave(
             if (occurrenceCount > item.maxOccurs) {
               errors.push({
                 message: `<${item.name}> can appear at most ${item.maxOccurs} time(s) in <${parentName}>`,
-                line: child.line,
-                column: 1,
+                ...tagRange(child.name, child.line, child.column),
                 severity: 'error',
               });
               break;
@@ -758,11 +844,12 @@ function validateSequenceOrInterleave(
         }
       }
     } else if (item.kind === 'group' && item.content) {
-      // Recursively validate nested content model
-      errors.push(...validateContentModel(
-        { name: parentName, contentModel: item.content } as ElementSpec,
-        actualChildren,
-      ));
+      // Recursively validate nested content model under this group's own
+      // optionality / repeatability.
+      errors.push(...validateModel(parentName, item.content, actualChildren, occurrences, {
+        optional: ctx.optional || item.minOccurs === 0,
+        repeatable: ctx.repeatable || item.maxOccurs > 1,
+      }));
     }
   }
 
@@ -790,8 +877,9 @@ export function getRequiredChildren(model: ContentModel): string[] {
 
   if (!model.items) return required;
 
-  if (model.type === 'choice') {
-    // For choice, nothing is strictly required (one of many)
+  // An optional model requires nothing; for a choice, nothing is strictly
+  // required either (one of many).
+  if (model.minOccurs === 0 || model.type === 'choice') {
     return required;
   }
 

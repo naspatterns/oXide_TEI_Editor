@@ -140,6 +140,8 @@ interface AttrSpec {
   name: string;
   required?: boolean;
   values?: string[];
+  /** valList type is "semi"/"open": values are suggestions, not a closed enum */
+  valuesOpen?: boolean;
   defaultValue?: string;
   documentation?: string;
   datatype?: string;
@@ -254,6 +256,12 @@ function extractAttrSpec(attDef: P5AttDef): AttrSpec {
   // Extract enumerated values
   if (attDef.valList?.valItem) {
     spec.values = attDef.valList.valItem.map(v => v.ident);
+    // Only type="closed" is an enumeration. "semi" (suggested values) and
+    // "open" accept any other value too — flagging those was a false positive
+    // on e.g. every <q type="…"> not in the suggestion list.
+    if (attDef.valList.type !== 'closed') {
+      spec.valuesOpen = true;
+    }
   }
 
   // Extract datatype
@@ -590,6 +598,36 @@ function parseP5(p5: P5Subset): {
     }
   }
 
+  // Model classes nest: a class can itself be a member of another class
+  // (model.persStateLike ⊂ model.personPart, model.biblPart ⊃ …). Expand each
+  // class to ALL elements reachable through its sub-classes; with only direct
+  // members, valid children such as <affiliation> in <person>, <biblScope> in
+  // <bibl> or <lg> in <q> were reported as "not allowed inside".
+  const subClasses = new Map<string, string[]>(); // parent class -> member classes
+  for (const cls of p5.classes.models) {
+    for (const parent of cls.classes?.model ?? []) {
+      if (!subClasses.has(parent)) subClasses.set(parent, []);
+      subClasses.get(parent)!.push(cls.ident);
+    }
+  }
+  const directMembers = new Map<string, string[]>();
+  for (const [cls, members] of elementsByModel) directMembers.set(cls, [...members]);
+  const expandClass = (cls: string, seen: Set<string>): string[] => {
+    if (seen.has(cls)) return [];
+    seen.add(cls);
+    const out = [...(directMembers.get(cls) ?? [])];
+    for (const sub of subClasses.get(cls) ?? []) out.push(...expandClass(sub, seen));
+    return out;
+  };
+  // Kept separate from `elementsByModel`: the flat `children` lists (what the
+  // validator's "not allowed inside" check reads) need the full expansion,
+  // while the structured content models keep direct members only — expanding
+  // them too more than doubles the generated file for no validation gain.
+  const elementsByModelDeep = new Map<string, string[]>();
+  for (const cls of p5.classes.models) {
+    elementsByModelDeep.set(cls.ident, [...new Set(expandClass(cls.ident, new Set()))]);
+  }
+
   // Parse attribute classes
   for (const cls of p5.classes.attributes) {
     const attrClass: AttrClassDef = {
@@ -610,7 +648,7 @@ function parseP5(p5: P5Subset): {
       modelClasses: elSpec.classes?.model ?? [],
       localAttrs: (elSpec.attributes ?? []).map(extractAttrSpec),
       children: extractChildrenFromContent(
-        elSpec.content, macros, modelClasses, elementsByModel
+        elSpec.content, macros, modelClasses, elementsByModelDeep
       ).sort(),
       contentModelType: getContentModelType(elSpec.content),
       // NEW: Extract full content model structure
@@ -695,6 +733,9 @@ function generateAttrSpecCode(attr: AttrSpec): string {
 
   if (attr.values && attr.values.length > 0 && attr.values.length <= 20) {
     parts.push(`values: [${attr.values.map(v => `'${escapeString(v)}'`).join(', ')}]`);
+    if (attr.valuesOpen) {
+      parts.push('valuesOpen: true');
+    }
   }
 
   if (attr.documentation) {

@@ -77,3 +77,6 @@ data/
 
 # Project documentation (private)
 CLAUDE.md
+
+# Private accuracy corpus (your own schema + documents; see tests/accuracy/README.md)
+tests/accuracy/local/

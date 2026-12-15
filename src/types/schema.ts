@@ -64,6 +64,18 @@ export interface ElementSpec {
   contentModel?: ContentModel;
   /** Content model type hint from P5 data */
   contentModelType?: 'sequence' | 'choice' | 'interleave' | 'mixed' | 'empty';
+  /**
+   * True when `children` is the COMPLETE set of allowed child elements (set by
+   * the RNG parser). An empty `children` then really means "no child elements"
+   * rather than "unknown", so the validator may flag any child.
+   */
+  childrenComplete?: boolean;
+  /**
+   * True when the schema allows child elements we cannot enumerate (name-class
+   * wildcards such as <anyName/>, <externalRef>, unresolved <ref>s). The
+   * validator must not report "not allowed inside" / "should be empty" here.
+   */
+  openContent?: boolean;
 }
 
 /** Describes an attribute from the schema */
@@ -71,8 +83,19 @@ export interface AttrSpec {
   name: string;
   /** Whether the attribute is required */
   required?: boolean;
-  /** Enumerated allowed values */
+  /** Enumerated values (closed list unless `valuesOpen`; also used as completion suggestions) */
   values?: string[];
+  /**
+   * True when `values` are only SUGGESTIONS: the schema also accepts other
+   * values (TEI valList type="semi"/"open", i.e. RNG `choice(value…, data)`).
+   * The validator must not flag a value outside the list.
+   */
+  valuesOpen?: boolean;
+  /**
+   * True when the attribute holds a whitespace-separated LIST of tokens
+   * (RNG <list>), each of which must be one of `values`.
+   */
+  valuesTokenized?: boolean;
   /** Default value */
   defaultValue?: string;
   /** Human-readable documentation */
