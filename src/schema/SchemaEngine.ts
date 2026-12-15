@@ -23,31 +23,62 @@ import {
 export class SchemaEngine {
   private customCache = new Map<string, SchemaInfo>();
   /** Compiled official grammars + their embedded rules, by built-in id. */
-  private builtinGrammars = new Map<string, Promise<Pick<SchemaInfo, 'grammar' | 'embeddedRules'>>>();
+  private builtinGrammars = new Map<
+    string,
+    Promise<Pick<SchemaInfo, 'grammar' | 'embeddedRules' | 'grammarLoadError'>>
+  >();
+
+  /** Fetch the official .rng source of a built-in (lazy chunk). Overridable in tests. */
+  protected importOfficialGrammar(id: string): Promise<string> {
+    return (id === 'tei_all' ? import('./official/tei_all.rng?raw') : import('./official/tei_lite.rng?raw')).then(
+      (m) => m.default,
+    );
+  }
 
   /**
    * The official TEI grammar behind a built-in schema. The .rng sources are
    * separate lazy chunks (tei_all.rng is ~1 MB), compiled once per session.
    * A failure here must not take the schema down: completion still works and
-   * validation falls back to the heuristic checks.
+   * validation falls back to the heuristic checks — but the schema says so
+   * (`grammarLoadError`) and the failure is NOT cached, so a later
+   * `loadBuiltin` (the status bar's retry) tries the download again.
    */
-  private builtinGrammar(id: string, name: string): Promise<Pick<SchemaInfo, 'grammar' | 'embeddedRules'>> {
+  private builtinGrammar(
+    id: string,
+    name: string,
+  ): Promise<Pick<SchemaInfo, 'grammar' | 'embeddedRules' | 'grammarLoadError'>> {
     let pending = this.builtinGrammars.get(id);
     if (!pending) {
-      pending = (async () => {
+      // The attempt reads its own promise (below) to forget itself on failure.
+      const slot: { attempt?: Promise<Pick<SchemaInfo, 'grammar' | 'embeddedRules' | 'grammarLoadError'>> } = {};
+      slot.attempt = (async () => {
         try {
-          const source = (
-            id === 'tei_all' ? await import('./official/tei_all.rng?raw') : await import('./official/tei_lite.rng?raw')
-          ).default;
+          // Settle asynchronously even if the import throws synchronously, so
+          // `slot.attempt` is assigned before the catch reads it.
+          await null;
+          const source = await this.importOfficialGrammar(id);
           return { grammar: new RngGrammar(source), embeddedRules: extractEmbeddedSchematron(source, name) };
         } catch (err) {
           console.error(`Could not load the official grammar for ${name}:`, err);
-          return {};
+          // Forget the failed attempt (only if it is still the cached one).
+          if (this.builtinGrammars.get(id) === slot.attempt) this.builtinGrammars.delete(id);
+          return { grammarLoadError: err instanceof Error ? err.message : String(err) };
         }
       })();
+      pending = slot.attempt;
       this.builtinGrammars.set(id, pending);
     }
     return pending;
+  }
+
+  /**
+   * Forget everything cached for an uploaded schema (its parsed info, with
+   * the compiled grammar and embedded rules) — used when the user removes it.
+   */
+  forgetCustom(id: string): void {
+    for (const key of [...this.customCache.keys()]) {
+      if (key.startsWith(`${id}#`)) this.customCache.delete(key);
+    }
   }
 
   /** Load a built-in schema by ID */

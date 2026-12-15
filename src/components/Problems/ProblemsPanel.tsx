@@ -5,6 +5,7 @@ import { useBatchValidation } from '../../hooks/useBatchValidation';
 import { readFileContent } from '../../file/fileSystemAccess';
 import type { BatchFileResult } from '../../file/batchValidation';
 import type { ValidationError } from '../../types/schema';
+import { GroupedDiagnosticList } from '../Diagnostics/GroupedDiagnosticList';
 import './ProblemsPanel.css';
 
 /**
@@ -12,7 +13,8 @@ import './ProblemsPanel.css';
  *
  * "Validate workspace" runs every XML file in the tree through the same
  * schema (+ Schematron) validators the editor uses live; results group by
- * file and a click opens the file (deduped by path) at the offending line.
+ * file, identical kinds within a file group once with a count, and a click
+ * opens the file (deduped by path) at the offending line.
  */
 export function ProblemsPanel() {
   const { state, batch, findFileNode } = useWorkspace();
@@ -95,17 +97,14 @@ export function ProblemsPanel() {
                       {result.warningCount > 0 && <span className="problems-count-warning">{result.warningCount}⚠</span>}
                     </span>
                   </div>
-                  {result.errors.map((error, i) => (
-                    <button
-                      key={`${result.path}-${i}`}
-                      className={`problems-item problems-item-${error.severity}`}
-                      onClick={() => handleDiagnosticClick(result, error)}
-                      title={`${result.path}:${error.line}`}
-                    >
-                      <span className="problems-item-line">:{error.line}</span>
-                      <span className="problems-item-message">{error.message}</span>
-                    </button>
-                  ))}
+                  {/* Same kind once with a count, expandable (v0.5.2) */}
+                  <GroupedDiagnosticList
+                    errors={result.errors}
+                    onSelect={(error) => void handleDiagnosticClick(result, error)}
+                    label={`Problems in ${result.fileName}`}
+                    formatLocation={(error) => `:${error.line}`}
+                    itemTitle={(error) => `${result.path}:${error.line}`}
+                  />
                 </div>
               ))}
             </div>

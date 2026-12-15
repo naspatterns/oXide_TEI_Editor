@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useId, useMemo } from 'react';
 import { useEditor } from '../../store/useEditor';
 import { useActiveSchema } from '../../hooks/useActiveSchema';
 import { useCursor } from '../../store/useCursor';
@@ -6,6 +6,9 @@ import { useSchema } from '../../store/useSchema';
 import type { ValidationError } from '../../types/schema';
 import { useSchemaIntake } from '../SchemaIntake/useSchemaIntake';
 import { builtinSchemaName, isCustomSchemaId } from '../../utils/schemaDetector';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
+import { GroupedDiagnosticList } from '../Diagnostics/GroupedDiagnosticList';
+import { groupDiagnostics } from '../../utils/diagnosticGroups';
 import './StatusBar.css';
 
 export function StatusBar() {
@@ -21,6 +24,15 @@ export function StatusBar() {
   const { schemaLoadErrors, ensureSchema } = useSchema();
   const failedSchemaId = activeSchemaId ?? 'tei_lite';
   const schemaLoadError = !schema && !missingSchemaName ? schemaLoadErrors[failedSchemaId] : undefined;
+  // A built-in schema that loaded WITHOUT its official grammar (the grammar
+  // chunk failed to download): validated with the heuristic checks only.
+  // The same retry reloads it; a success brings the grammar and a new
+  // schema identity, so the editor re-validates.
+  const grammarLoadError = schema?.grammarLoadError;
+  // An uploaded schema whose grammar cannot be compiled (e.g. it includes
+  // other files) is checked heuristically BY DESIGN — a neutral hint, not a
+  // failure.
+  const basicChecking = !!schema && !schema.grammar && !grammarLoadError && isCustomSchemaId(schema.id);
   const failedSchemaName = builtinSchemaName(failedSchemaId);
   const [retrying, setRetrying] = useState(false);
   const retrySchemaLoad = useCallback(async () => {
@@ -38,6 +50,8 @@ export function StatusBar() {
   const [showErrorDialog, setShowErrorDialog] = useState(false);
 
   const errorCount = state.errors.length;
+  // Only needed for the summary ("in N kinds"); grouping 1,000 is cheap.
+  const kindCount = useMemo(() => (errorCount > 1 ? groupDiagnostics(state.errors).length : errorCount), [state.errors, errorCount]);
 
   const handleDoubleClick = useCallback(() => {
     if (errorCount > 0) {
@@ -54,6 +68,8 @@ export function StatusBar() {
   const closeDialog = useCallback(() => {
     setShowErrorDialog(false);
   }, []);
+  const dialogRef = useDialogFocus(showErrorDialog, closeDialog);
+  const dialogTitleId = useId();
 
   return (
     <>
@@ -62,18 +78,30 @@ export function StatusBar() {
           {state.isValidating ? (
             <span className="statusbar-validating" aria-busy="true">Validating...</span>
           ) : errorCount > 0 ? (
-            <span
-              className="statusbar-errors statusbar-errors-clickable"
-              onClick={() => handleErrorClick(state.errors[0])}
-              onDoubleClick={handleDoubleClick}
-              title="Click to go to first error • Double-click to see all errors"
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => e.key === 'Enter' && handleErrorClick(state.errors[0])}
-              aria-label={`${errorCount} validation error${errorCount !== 1 ? 's' : ''}. Press Enter to go to first error.`}
-            >
-              {errorCount} error{errorCount !== 1 ? 's' : ''}: {state.errors[0]?.message}
-            </span>
+            <>
+              <span
+                className="statusbar-errors statusbar-errors-clickable"
+                onClick={() => handleErrorClick(state.errors[0])}
+                onDoubleClick={handleDoubleClick}
+                title="Click to go to first error • Double-click to see all errors"
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => e.key === 'Enter' && handleErrorClick(state.errors[0])}
+                aria-label={`${errorCount} validation error${errorCount !== 1 ? 's' : ''}. Press Enter to go to first error.`}
+              >
+                {errorCount} error{errorCount !== 1 ? 's' : ''}: {state.errors[0]?.message}
+              </span>
+              <button
+                type="button"
+                className="statusbar-errors-list"
+                onClick={() => setShowErrorDialog(true)}
+                aria-haspopup="dialog"
+                title="Show all problems, grouped by kind"
+                aria-label={`Show all ${errorCount} problem${errorCount !== 1 ? 's' : ''}${kindCount < errorCount ? ` (${kindCount} kind${kindCount !== 1 ? 's' : ''})` : ''}`}
+              >
+                {kindCount < errorCount ? `All (${kindCount} kind${kindCount !== 1 ? 's' : ''})…` : 'All…'}
+              </button>
+            </>
           ) : (
             notCheckedAgainstSchema ? (
               <span className="statusbar-wellformed" aria-label="Document is well-formed; schema not loaded">
@@ -115,54 +143,60 @@ export function StatusBar() {
                 : `⚠ ${failedSchemaName} could not be loaded — click to retry`}
             </button>
           )}
+          {grammarLoadError !== undefined && (
+            <button
+              type="button"
+              className="statusbar-schema statusbar-schema-limited"
+              onClick={() => void retrySchemaLoad()}
+              disabled={retrying}
+              title={`The full ${schema!.name} grammar could not be loaded (${grammarLoadError}). The document is checked with simpler rules that can miss some errors. Click to try again.`}
+            >
+              {retrying ? 'Loading the full grammar…' : 'Limited checking — full grammar could not be loaded (retry)'}
+            </button>
+          )}
           {schema && (
             <span className="statusbar-schema" aria-label={`Schema: ${schema.name} with ${schema.elements.length} elements`}>
               {schema.name} ({schema.elements.length})
             </span>
           )}
+          {basicChecking && (
+            <span
+              className="statusbar-schema statusbar-schema-basic"
+              title="This schema could not be compiled into a full grammar (for example, it includes other files), so documents are checked with simpler rules."
+            >
+              basic checking
+            </span>
+          )}
         </div>
       </footer>
 
-      {/* Error Details Dialog */}
+      {/* All problems of the active document, grouped by kind (v0.5.2) */}
       {showErrorDialog && (
-        <div
-          className="error-dialog-overlay"
-          onClick={closeDialog}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="error-dialog-title"
-        >
-          <div className="error-dialog" onClick={(e) => e.stopPropagation()}>
+        <div className="error-dialog-overlay" onClick={closeDialog}>
+          <div
+            ref={dialogRef}
+            tabIndex={-1}
+            className="error-dialog"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={dialogTitleId}
+          >
             <div className="error-dialog-header">
-              <h3 id="error-dialog-title">Validation Errors ({errorCount})</h3>
-              <button
-                className="error-dialog-close"
-                onClick={closeDialog}
-                aria-label="Close error dialog"
-              >
+              <h3 id={dialogTitleId}>
+                Problems ({errorCount}
+                {kindCount < errorCount ? ` in ${kindCount} kind${kindCount !== 1 ? 's' : ''}` : ''})
+              </h3>
+              <button className="error-dialog-close" onClick={closeDialog} aria-label="Close problems list">
                 ×
               </button>
             </div>
-            <div className="error-dialog-content" role="list">
-              {state.errors.map((error, idx) => (
-                <div
-                  key={idx}
-                  className={`error-item error-item-${error.severity} error-item-clickable`}
-                  onClick={() => handleErrorClick(error)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleErrorClick(error)}
-                  title="Click to go to this line"
-                  role="listitem"
-                  tabIndex={0}
-                >
-                  <span className="error-icon" aria-hidden="true">
-                    {error.severity === 'error' ? '❌' : '⚠️'}
-                  </span>
-                  <span className="error-location">
-                    Ln {error.line}, Col {error.column}
-                  </span>
-                  <span className="error-message">{error.message}</span>
-                </div>
-              ))}
+            <div className="error-dialog-content">
+              <GroupedDiagnosticList
+                errors={state.errors}
+                onSelect={handleErrorClick}
+                label="Problems in this document"
+              />
             </div>
           </div>
         </div>

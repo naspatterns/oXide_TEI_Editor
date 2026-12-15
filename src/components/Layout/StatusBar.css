@@ -95,66 +95,6 @@
   flex: 1;
 }
 
-/* Error Item */
-.error-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 4px;
-  margin-bottom: 4px;
-  font-size: 13px;
-  transition: background-color 0.15s ease;
-}
-
-.error-item-clickable {
-  cursor: pointer;
-}
-
-.error-item-clickable:hover {
-  background-color: var(--color-hover);
-}
-
-.error-item-error.error-item-clickable:hover {
-  background: rgba(239, 68, 68, 0.2);
-}
-
-.error-item-warning.error-item-clickable:hover {
-  background: rgba(245, 158, 11, 0.2);
-}
-
-.error-item-error {
-  background: rgba(239, 68, 68, 0.1);
-  border-left: 3px solid var(--color-error);
-}
-
-.error-item-warning {
-  background: rgba(245, 158, 11, 0.1);
-  border-left: 3px solid var(--color-warning);
-}
-
-.error-icon {
-  flex-shrink: 0;
-  font-size: 12px;
-}
-
-.error-location {
-  flex-shrink: 0;
-  font-family: monospace;
-  font-size: 11px;
-  color: var(--color-text-secondary);
-  background: var(--color-border);
-  padding: 2px 6px;
-  border-radius: 3px;
-  min-width: 90px;
-}
-
-.error-message {
-  flex: 1;
-  color: var(--color-text);
-  word-break: break-word;
-}
-
 .statusbar-schema {
   padding: 1px 6px;
   border-radius: 3px;
@@ -180,4 +120,58 @@
 
 .statusbar-wellformed {
   opacity: 0.85;
+}
+
+/* "All…" — opens the grouped problems list (v0.5.2) */
+.statusbar-errors-list {
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 3px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.statusbar-errors-list:hover,
+.statusbar-errors-list:focus-visible {
+  border-color: var(--color-error);
+  color: var(--color-text);
+}
+
+.statusbar-left {
+  min-width: 0;
+}
+
+.statusbar-errors {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* Built-in schema running without its official grammar (v0.5.2): a notice,
+   not an alarm. */
+.statusbar-schema-limited {
+  border: none;
+  background: var(--info-bg, rgba(80, 140, 230, 0.16));
+  color: inherit;
+  font: inherit;
+  padding: 0 8px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.statusbar-schema-limited:hover,
+.statusbar-schema-limited:focus-visible {
+  text-decoration: underline;
+}
+
+/* Custom schema without a compilable grammar — neutral hint (v0.5.2) */
+.statusbar-schema-basic {
+  background: transparent;
+  border: 1px dashed var(--color-border);
+  color: var(--color-text-secondary);
 }

@@ -51,27 +51,42 @@ export async function loadStoredSchemas(): Promise<StoredSchema[]> {
   }
 }
 
+// Writes are read-modify-write of one list: run them one at a time, so a
+// removal right after an upload (or two quick uploads) cannot overwrite each
+// other's result.
+let writeQueue: Promise<unknown> = Promise.resolve();
+function enqueueWrite<T>(write: () => Promise<T>): Promise<T> {
+  const run = writeQueue.then(write, write);
+  writeQueue = run.catch(() => undefined);
+  return run;
+}
+
 /** Remember a schema across reloads. Resolves false when it was not stored. */
 export async function saveStoredSchema(record: Omit<StoredSchema, 'savedAt'>): Promise<boolean> {
   if (record.rngXml.length > MAX_SOURCE_LENGTH) return false;
-  try {
-    const list = await loadStoredSchemas();
-    await set(STORE_KEY, upsertStoredSchema(list, { ...record, savedAt: Date.now() }));
-    return true;
-  } catch {
-    return false;
-  }
+  return enqueueWrite(async () => {
+    try {
+      const list = await loadStoredSchemas();
+      await set(STORE_KEY, upsertStoredSchema(list, { ...record, savedAt: Date.now() }));
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 
 /** Forget a stored schema. */
 export async function removeStoredSchema(id: string): Promise<void> {
-  try {
-    const list = await loadStoredSchemas();
-    await set(
-      STORE_KEY,
-      list.filter((s) => s.id !== id),
-    );
-  } catch {
-    // storage unavailable — nothing to forget
-  }
+  return enqueueWrite(async () => {
+    try {
+      const list = await loadStoredSchemas();
+      if (!list.some((s) => s.id === id)) return;
+      await set(
+        STORE_KEY,
+        list.filter((s) => s.id !== id),
+      );
+    } catch {
+      // storage unavailable — nothing to forget
+    }
+  });
 }

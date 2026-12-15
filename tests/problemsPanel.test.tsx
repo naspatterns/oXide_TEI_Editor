@@ -160,3 +160,39 @@ describe('ProblemsPanel diagnostic navigation (#U6)', () => {
     expect(ed.goToLine).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('ProblemsPanel grouping (v0.5.2)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+  });
+
+  it('shows a repeated kind once per file with a count; each location still navigates', async () => {
+    ws.state = { rootHandle: {} };
+    const handle = { kind: 'file' };
+    ws.findFileNode.mockReturnValue({ type: 'file', name: 'poem.xml', handle });
+    readFileContent.mockResolvedValue('<TEI/>');
+    const errors = [3, 7, 11].map((line) => ({ line, column: 1, message: 'Unknown element <foo>', severity: 'error' }));
+    ws.batch = {
+      results: [
+        { path: 'poem.xml', fileName: 'poem.xml', schemaId: 'tei_all', errorCount: 3, warningCount: 0, errors },
+      ],
+      running: false,
+      done: 1,
+      total: 1,
+    };
+    render(<ProblemsPanel />);
+
+    const header = screen.getByRole('button', { name: /Unknown element <foo>.*3 occurrences/ });
+    expect(screen.queryByText(':7')).toBeNull();
+    fireEvent.click(header);
+    await act(async () => {
+      fireEvent.click(screen.getByText(':7'));
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(ed.goToLine).toHaveBeenCalledWith(7);
+  });
+});

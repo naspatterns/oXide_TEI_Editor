@@ -34,28 +34,41 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
   // the stable `error` callback is taken — depending on the whole toast value
   // would give ensureSchema a new identity on every toast.
   const toastError = useContext(ToastContext)?.error;
+  // Ids the user removed this session (see removeCustomSchema).
+  const removedIdsRef = useRef<Set<string>>(new Set());
 
   /**
    * Put an uploaded schema into the registry. With `source` it is also
    * remembered in IndexedDB so it survives a reload (restored below).
    */
   const registerCustomSchema = useCallback((info: SchemaInfo, source?: CustomSchemaSource) => {
+    removedIdsRef.current.delete(info.id);
     setSchemasById(prev => ({ ...prev, [info.id]: info }));
     if (source) {
       void saveStoredSchema({ id: info.id, name: info.name, fileName: source.fileName, rngXml: source.rngXml });
     }
   }, []);
 
-  /** Drop an uploaded schema from the registry and from storage. */
-  const removeCustomSchema = useCallback((id: string) => {
+  /**
+   * Drop an uploaded schema: from the registry (its grammar and embedded
+   * Schematron rules live on the SchemaInfo and go with it), from the
+   * engine's parse cache, and from storage. Documents that use it fall into
+   * the "not loaded" state (well-formedness only) — never onto another
+   * schema. Built-in schemas cannot be removed. Resolves once the stored copy
+   * is gone.
+   */
+  const removeCustomSchema = useCallback(async (id: string): Promise<void> => {
     if (BUILTIN_SCHEMAS.includes(id)) return;
+    // A restore still running from mount must not bring it back.
+    removedIdsRef.current.add(id);
     setSchemasById(prev => {
       if (!(id in prev)) return prev;
       const next = { ...prev };
       delete next[id];
       return next;
     });
-    void removeStoredSchema(id);
+    schemaEngine.forgetCustom(id);
+    await removeStoredSchema(id);
   }, []);
 
   /** Switch a schema's embedded Schematron rules on/off (new identity → editors re-lint). */
@@ -80,6 +93,7 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
         try {
           const info = await schemaEngine.loadCustomRng(record.rngXml, record.name, record.fileName);
           if (cancelled) return;
+          if (removedIdsRef.current.has(info.id)) continue;
           setSchemasById(prev => (prev[info.id] ? prev : { ...prev, [info.id]: info }));
         } catch (err) {
           console.warn(`Stored schema "${record.name}" could not be restored:`, err);

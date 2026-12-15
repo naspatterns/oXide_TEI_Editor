@@ -5,6 +5,54 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.2] - 2026-12-15 — Remove a schema, readable problem lists, honest grammar status
+
+### Added
+
+- **Remove an uploaded schema.** Uploaded `.rng` schemas are remembered in the
+  browser (up to 8) and restored on start, but there was no way to get rid of
+  a wrong or outdated one. The toolbar now shows "Uploaded (N)…" next to the
+  schema selector; it lists each uploaded schema (file, element count, how
+  many open documents use it) with a "Remove…" button, confirmed in a danger
+  dialog that names the schema. Removal drops it from the registry (with its
+  compiled grammar and embedded Schematron rules), from the engine's parse
+  cache and from IndexedDB, so it stays gone after a reload. Documents that
+  used it show "⚠ X.rng not loaded — click to load" and are checked for
+  well-formedness only — never against another schema. Built-in schemas
+  cannot be removed. Fixed on the way: a stored-schema restore still running
+  at start could bring a just-removed schema back, and the store's
+  read-modify-write saves/removals could overwrite each other (now
+  serialized).
+- **Problems grouped by kind.** One mistake can produce hundreds of identical
+  diagnostics. The problem list of the active document (status bar → "All…",
+  or double-click the error count) and the per-file lists of the Problems
+  panel now show each kind once with a count ("Unknown element <foo> ×300"),
+  expandable to every location; each location still navigates. Different
+  names stay separate (`<foo>` and `<bar>` are two groups); only the
+  position-dependent "; expected …" hint is ignored when grouping, and each
+  location still shows its full message. Nothing is dropped or capped, and
+  inline underlines and scrollbar markers are unchanged. The status bar
+  summary says how many kinds there are. The grouping is a pure function
+  (`src/utils/diagnosticGroups.ts`); the list (`components/Diagnostics/`)
+  is shared by both places.
+
+### Fixed
+
+- **A built-in schema silently lost its grammar for the whole session.** When
+  the official TEI grammar (`tei_all.rng` / `tei_lite.rng`, a lazily loaded
+  part) could not be downloaded, the failure was cached and the schema
+  validated with the weaker heuristic checks until the page was reloaded,
+  without saying so. The failure is no longer cached, the status bar shows
+  "Limited checking — full grammar could not be loaded (retry)", and a
+  successful retry attaches the grammar and re-validates the document. An
+  uploaded schema whose grammar cannot be compiled by design (for example
+  one that includes other files) shows a neutral "basic checking" hint
+  instead.
+- The problems dialog is now a proper modal dialog (focus moves in, Tab stays
+  inside, Escape closes, focus returns) and can be opened from the keyboard.
+
+Suite 688 → 715 unit tests + 16 → 20 browser tests.
+
 ## [0.5.1] - 2026-12-15 — No silent wrong schema, no lost autosave
 
 ### Fixed

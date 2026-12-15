@@ -1,0 +1,93 @@
+.diag-list,
+.diag-group-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.diag-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 5px 10px;
+  margin: 0 0 2px;
+  border: none;
+  border-left: 3px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.diag-row:hover {
+  background: var(--color-hover, rgba(128, 128, 128, 0.12));
+}
+
+.diag-row:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.diag-error {
+  border-left-color: var(--color-error);
+}
+
+.diag-warning {
+  border-left-color: var(--color-warning);
+}
+
+.diag-icon {
+  flex-shrink: 0;
+  font-size: 11px;
+}
+
+.diag-error .diag-icon {
+  color: var(--color-error);
+}
+
+.diag-warning .diag-icon {
+  color: var(--color-warning);
+}
+
+.diag-chevron {
+  flex-shrink: 0;
+  width: 10px;
+  color: var(--color-text-secondary);
+}
+
+.diag-location {
+  flex-shrink: 0;
+  font-family: monospace;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  min-width: 80px;
+}
+
+.diag-message {
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+.diag-count {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--color-border);
+  color: var(--color-text);
+}
+
+.diag-group-header {
+  font-weight: 600;
+}
+
+.diag-item-nested {
+  padding-left: 32px;
+  border-left-color: transparent;
+}

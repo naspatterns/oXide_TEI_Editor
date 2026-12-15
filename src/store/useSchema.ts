@@ -33,8 +33,11 @@ export interface SchemaContextValue {
   resolveSchema: (id: string | undefined) => SchemaInfo | null;
   /** Put an uploaded custom schema into the registry (persisted when `source` is given) */
   registerCustomSchema: (info: SchemaInfo, source?: CustomSchemaSource) => void;
-  /** Remove an uploaded schema from the registry and from storage */
-  removeCustomSchema: (id: string) => void;
+  /**
+   * Remove an uploaded schema from the registry, the engine cache and storage
+   * (resolves when the stored copy is gone). Built-in ids are ignored.
+   */
+  removeCustomSchema: (id: string) => Promise<void>;
   /** Switch a schema's embedded Schematron rules on/off */
   setEmbeddedRulesEnabled: (id: string, enabled: boolean) => void;
   /** True once schemas stored by earlier sessions have been restored */

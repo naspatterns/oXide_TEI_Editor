@@ -141,6 +141,14 @@ export interface SchemaInfo {
    * schema could not be compiled — validation falls back to the heuristics.
    */
   grammar?: RngGrammar;
+  /**
+   * Built-in schemas only: the official grammar SHOULD be there but could not
+   * be loaded (e.g. its lazy chunk failed to download) — the message. The
+   * schema then validates with the weaker heuristic checks until a retry
+   * (`ensureSchema(id)`) loads the grammar. Never set for a custom schema
+   * whose grammar is unsupported by design (that one is simply `grammar`-less).
+   */
+  grammarLoadError?: string;
   /** File the schema was loaded from (custom schemas only). */
   sourceFileName?: string;
   /** Schematron rules embedded in the RELAX NG schema, if any. */
