@@ -76,8 +76,10 @@ npm run dev
 |--------|----------|-------------|
 | TEI Lite | 165 | Official TEI Lite (140) + common extras (25) |
 | TEI All | 588 | Full TEI P5 |
-| Custom RNG | User-defined | Upload .rng file |
+| Custom RNG | User-defined | **Load…** button, drag & drop, or automatic from an open project folder |
 
+> **Custom schemas:** a document that declares `<?xml-model href=".../project.rng"?>` is matched to the loaded file of that name; loaded schemas are remembered across reloads, and Schematron rules embedded in the schema (ODD constraints) are applied when they are XPath 1.0. The schema must be a single RELAX NG file in XML syntax (flatten `<include>`-based schemas first; RNC, XSD and DTD are not supported).
+>
 > **Note:** Custom RNG schemas must be TEI conformant. Non-TEI schemas (e.g., DocBook, DITA) are not supported by the validator.
 
 ## Changelog

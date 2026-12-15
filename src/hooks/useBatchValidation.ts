@@ -1,8 +1,18 @@
 import { useCallback } from 'react';
 import type { FileTreeNode } from '../types/workspace';
+import type { SchemaInfo } from '../types/schema';
 import { useWorkspace } from '../store/useWorkspace';
 import { useSchema } from '../store/useSchema';
 import { runBatchValidation } from '../file/batchValidation';
+import { readFileContent } from '../file/fileSystemAccess';
+import { findSchemaNode } from '../file/workspaceSchema';
+import { schemaEngine } from '../schema/SchemaEngine';
+import {
+  detectSchemaDeclarations,
+  findCustomSchemaDeclaration,
+  isCustomSchemaId,
+  schemaNameFromFileName,
+} from '../utils/schemaDetector';
 
 /**
  * Run corpus validation over the whole workspace tree.
@@ -14,7 +24,7 @@ import { runBatchValidation } from '../file/batchValidation';
  */
 export function useBatchValidation(): () => Promise<void> {
   const { state, batch, startBatch, reportBatchProgress, finishBatch } = useWorkspace();
-  const { ensureSchema, schematron } = useSchema();
+  const { ensureSchema, resolveSchema, registerCustomSchema, schematron } = useSchema();
 
   return useCallback(async () => {
     if (batch.running) return;
@@ -24,15 +34,42 @@ export function useBatchValidation(): () => Promise<void> {
       nodes.reduce((n, node) => n + (node.type === 'file' ? 1 : 0) + (node.children ? countFiles(node.children) : 0), 0);
     startBatch(countFiles(state.fileTree));
 
+    // Project schemas found in the workspace during THIS run (null = looked,
+    // not there) so each .rng is read and parsed once, not once per file.
+    const projectSchemas = new Map<string, SchemaInfo | null>();
+
     const results = await runBatchValidation(
       state.fileTree,
-      // Detector only yields built-in ids; ensureSchema loads + caches them
-      // (tei_all stays lazy and is fetched once for the whole run).
-      (schemaId) => ensureSchema(schemaId),
+      async (schemaId, file) => {
+        // Built-ins: ensureSchema loads + caches (tei_all stays lazy and is
+        // fetched once for the whole run).
+        if (!isCustomSchemaId(schemaId)) return ensureSchema(schemaId);
+
+        const registered = resolveSchema(schemaId);
+        if (registered) return registered;
+        if (projectSchemas.has(schemaId)) return projectSchemas.get(schemaId) ?? null;
+
+        // The document declares a project schema: look for the file in the
+        // workspace (relative to the document) and load it.
+        let info: SchemaInfo | null = null;
+        const declaration = findCustomSchemaDeclaration(detectSchemaDeclarations(file.content));
+        const node = declaration ? findSchemaNode(state.fileTree, file.path, declaration.href) : null;
+        if (declaration && node) {
+          try {
+            const rngXml = await readFileContent(node.handle as FileSystemFileHandle);
+            info = await schemaEngine.loadCustomRng(rngXml, schemaNameFromFileName(declaration.href), node.name);
+            registerCustomSchema(info, { rngXml, fileName: node.name });
+          } catch {
+            info = null; // unusable schema file — reported per document as "not loaded"
+          }
+        }
+        projectSchemas.set(schemaId, info);
+        return info;
+      },
       schematron,
       ({ done }) => reportBatchProgress(done),
     );
 
     finishBatch(results);
-  }, [batch.running, state.fileTree, startBatch, reportBatchProgress, finishBatch, ensureSchema, schematron]);
+  }, [batch.running, state.fileTree, startBatch, reportBatchProgress, finishBatch, ensureSchema, resolveSchema, registerCustomSchema, schematron]);
 }

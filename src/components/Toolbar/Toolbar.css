@@ -99,3 +99,9 @@
 [data-theme="dark"] .schema-group select {
   color: var(--color-text);
 }
+
+/* "Load…" when the active document's declared schema is missing (v0.3.2) */
+.toolbar-btn-attention {
+  outline: 2px solid var(--warning, #e6a000);
+  outline-offset: 1px;
+}

@@ -64,7 +64,8 @@ export function detectSchemaDeclarations(xmlContent: string): SchemaDeclaration[
  * Determine schema format from file extension
  */
 function getSchemaFormat(href: string): SchemaDeclaration['format'] {
-  const lower = href.toLowerCase();
+  // Ignore a query string / fragment ("schema.rng?v=2").
+  const lower = href.toLowerCase().split(/[?#]/)[0];
   if (lower.endsWith('.rng')) return 'rng';
   if (lower.endsWith('.dtd')) return 'dtd';
   if (lower.endsWith('.xsd')) return 'xsd';
@@ -79,23 +80,72 @@ function isLocalPath(href: string): boolean {
   return !href.startsWith('http://') && !href.startsWith('https://');
 }
 
+/** Prefix of every uploaded (non-built-in) schema id. */
+export const CUSTOM_SCHEMA_PREFIX = 'custom_';
+
+/** True for the id of an uploaded schema (as opposed to a built-in one). */
+export function isCustomSchemaId(id: string | null | undefined): boolean {
+  return !!id && id.startsWith(CUSTOM_SCHEMA_PREFIX);
+}
+
 /**
- * Map a document's schema declarations to a built-in schema id.
+ * Display name of a schema file: the last path segment without its query,
+ * fragment and .rng/.xml extension ("../schema/My%20Schema.rng" → "My Schema").
+ */
+export function schemaNameFromFileName(fileNameOrHref: string): string {
+  let base = fileNameOrHref.split(/[?#]/)[0].split(/[\\/]/).pop() ?? '';
+  try {
+    base = decodeURIComponent(base);
+  } catch {
+    // keep the raw segment (bare '%')
+  }
+  return base.replace(/\.(rng|xml)$/i, '');
+}
+
+/**
+ * The registry id an uploaded schema file gets. A document that declares
+ * `<?xml-model href=".../X.rng"?>` is stamped with the SAME id, so loading
+ * X.rng — now, earlier in the session, or in a previous session — attaches
+ * it to every such document without any further step.
+ */
+export function customSchemaIdForFileName(fileNameOrHref: string): string {
+  return CUSTOM_SCHEMA_PREFIX + schemaNameFromFileName(fileNameOrHref);
+}
+
+/** Official TEI customizations that are strict subsets of TEI All. */
+const TEI_ALL_SUBSETS = /(^|\/)tei_(ms|drama|corpus|speech|linguistics|simpleprint|jtei)\.rng$/;
+
+/**
+ * Map a document's schema declarations to a schema id.
  *
  * Pure — usable from EditorContext without importing SchemaContext (keeps
- * the providers decoupled). Returns null when nothing recognizable is
- * declared (caller falls back to the default schema); a local/custom .rng
- * reference also returns null — we cannot load it from disk automatically,
- * and the existing alert flow already tells the user to upload it.
+ * the providers decoupled). Returns null when no RELAX NG schema is declared
+ * (the caller falls back to the default schema).
+ *
+ * A reference to any other .rng (the project's own schema) yields the id
+ * that file would get when loaded — see customSchemaIdForFileName. Until the
+ * file is loaded the id resolves to no schema, so the document is checked
+ * for well-formedness only instead of being measured against TEI Lite, which
+ * used to bury such documents in false errors.
  */
 export function resolveSchemaIdFromDeclarations(declarations: SchemaDeclaration[]): string | null {
   for (const decl of declarations) {
     if (decl.format !== 'rng') continue;
-    const href = decl.href.toLowerCase();
+    const href = decl.href.toLowerCase().split(/[?#]/)[0];
     if (/tei_all/.test(href)) return 'tei_all';
     if (/tei_lite|tei_minimal|tei_bare|teilite/.test(href)) return 'tei_lite';
+    if (TEI_ALL_SUBSETS.test(href)) return 'tei_all';
+    const name = schemaNameFromFileName(decl.href);
+    if (name) return CUSTOM_SCHEMA_PREFIX + name;
   }
   return null;
+}
+
+/** The first declared RELAX NG schema that is not a built-in one, if any. */
+export function findCustomSchemaDeclaration(declarations: SchemaDeclaration[]): SchemaDeclaration | null {
+  const id = resolveSchemaIdFromDeclarations(declarations);
+  if (!isCustomSchemaId(id)) return null;
+  return declarations.find((d) => d.format === 'rng' && customSchemaIdForFileName(d.href) === id) ?? null;
 }
 
 /** Convenience: detect + resolve in one call from raw document content. */
@@ -162,7 +212,9 @@ export function analyzeSchemaDeclarations(declarations: SchemaDeclaration[]): {
 export function buildSchemaAlertMessage(
   analysis: ReturnType<typeof analyzeSchemaDeclarations>
 ): string | null {
-  if (analysis.warnings.length === 0 && !analysis.hasLocalSchema) {
+  // A local/custom .rng reference is not a problem to warn about here — the
+  // schema intake resolves it (workspace lookup, or a "load it" prompt).
+  if (analysis.warnings.length === 0) {
     return null;
   }
 
@@ -183,18 +235,6 @@ export function buildSchemaAlertMessage(
     if (analysis.suggestions.length > 0) {
       parts.push('혹은, ');
       parts.push(analysis.suggestions[0]);
-    }
-  }
-
-  if (analysis.hasLocalSchema && !analysis.hasUnsupportedFormat) {
-    const localPaths = analysis.localSchemas
-      .filter(s => s.format === 'rng')
-      .map(s => s.href);
-
-    if (localPaths.length > 0) {
-      parts.push('\n\n📁 로컬 스키마 참조:\n');
-      parts.push(localPaths.join('\n'));
-      parts.push('\n\n스키마 메뉴에서 해당 .rng 파일을 업로드하세요.');
     }
   }
 

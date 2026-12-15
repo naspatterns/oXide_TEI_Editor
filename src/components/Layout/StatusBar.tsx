@@ -3,11 +3,18 @@ import { useEditor } from '../../store/useEditor';
 import { useActiveSchema } from '../../hooks/useActiveSchema';
 import { useCursor } from '../../store/useCursor';
 import type { ValidationError } from '../../types/schema';
+import { useSchemaIntake } from '../SchemaIntake/useSchemaIntake';
+import { isCustomSchemaId } from '../../utils/schemaDetector';
 import './StatusBar.css';
 
 export function StatusBar() {
-  const { state, scrollToLine } = useEditor();
+  const { state, scrollToLine, getActiveDocument } = useEditor();
   const schema = useActiveSchema();
+  const { pickSchemaFile } = useSchemaIntake();
+  // The document declares its own schema file, and that file is not loaded:
+  // only well-formedness is being checked — say so instead of "Valid".
+  const activeSchemaId = getActiveDocument()?.schemaId;
+  const missingSchemaName = !schema && isCustomSchemaId(activeSchemaId) ? activeSchemaId!.replace(/^custom_/, '') : null;
   // Cursor lives in its own context so typing/clicking does not re-render
   // every editor consumer. See C7 in CHANGELOG.
   const { line: cursorLine, column: cursorColumn } = useCursor();
@@ -51,7 +58,13 @@ export function StatusBar() {
               {errorCount} error{errorCount !== 1 ? 's' : ''}: {state.errors[0]?.message}
             </span>
           ) : (
-            <span className="statusbar-valid" aria-label="Document is valid">Valid</span>
+            missingSchemaName ? (
+              <span className="statusbar-wellformed" aria-label="Document is well-formed; schema not loaded">
+                Well-formed (not checked against a schema)
+              </span>
+            ) : (
+              <span className="statusbar-valid" aria-label="Document is valid">Valid</span>
+            )
           )}
         </div>
         <div className="statusbar-center" aria-label="Current file">
@@ -62,6 +75,16 @@ export function StatusBar() {
           <span className="statusbar-cursor" aria-label={`Cursor at line ${cursorLine}, column ${cursorColumn}`}>
             Ln {cursorLine}, Col {cursorColumn}
           </span>
+          {missingSchemaName && (
+            <button
+              type="button"
+              className="statusbar-schema statusbar-schema-missing"
+              onClick={pickSchemaFile}
+              title={`This document declares ${missingSchemaName}.rng, which is not loaded. Click to choose the file.`}
+            >
+              ⚠ {missingSchemaName}.rng not loaded — click to load
+            </button>
+          )}
           {schema && (
             <span className="statusbar-schema" aria-label={`Schema: ${schema.name} with ${schema.elements.length} elements`}>
               {schema.name} ({schema.elements.length})

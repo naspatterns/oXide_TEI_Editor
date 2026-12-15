@@ -1,7 +1,7 @@
-import { useCallback, useRef } from 'react';
 import { useSchema } from '../../store/useSchema';
 import { useEditor } from '../../store/useEditor';
-import { schemaEngine } from '../../schema/SchemaEngine';
+import { useSchemaIntake } from '../SchemaIntake/useSchemaIntake';
+import { Tooltip } from '../Tooltip/Tooltip';
 
 /**
  * Schema selector for the ACTIVE document (M3 per-document schema).
@@ -9,69 +9,33 @@ import { schemaEngine } from '../../schema/SchemaEngine';
  * The selection reads/writes the active tab's `schemaId` — switching tabs
  * switches the displayed schema, and picking a schema here affects only the
  * current document. Uploaded custom schemas are registered app-wide (any tab
- * may select them) but are only ASSIGNED to the active document.
+ * may select them) and remembered across reloads.
+ *
+ * Loading a schema FILE is a real button ("Load…") handled by SchemaIntake —
+ * it used to be the last <option> of the list, which was easy to miss and
+ * opened the file dialog from a change event (not reliable on every browser).
  */
 export function SchemaSelector() {
-  const { schemasById, availableSchemas, isLoading, ensureSchema, registerCustomSchema } = useSchema();
+  const { schemasById, availableSchemas, isLoading, ensureSchema, setEmbeddedRulesEnabled } = useSchema();
   const { getActiveDocument, setDocumentSchemaId } = useEditor();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { pickSchemaFile } = useSchemaIntake();
 
   const activeDoc = getActiveDocument();
   const activeSchemaId = activeDoc?.schemaId ?? 'tei_lite';
+  const activeSchema = schemasById[activeSchemaId] ?? null;
 
   const customSchemaIds = Object.keys(schemasById).filter(id => !availableSchemas.includes(id));
+  const isMissing = !availableSchemas.includes(activeSchemaId) && !customSchemaIds.includes(activeSchemaId);
 
-  const handleChange = useCallback(
-    (e: React.ChangeEvent<HTMLSelectElement>) => {
-      const value = e.target.value;
-      if (value === '__upload__') {
-        fileInputRef.current?.click();
-        // Reset select to current value so "Upload" doesn't stay selected
-        e.target.value = activeSchemaId;
-        return;
-      }
-      if (!activeDoc) return;
-      void ensureSchema(value);
-      setDocumentSchemaId(activeDoc.id, value);
-    },
-    [activeDoc, activeSchemaId, ensureSchema, setDocumentSchemaId],
-  );
+  const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    if (!activeDoc) return;
+    const value = e.target.value;
+    void ensureSchema(value);
+    setDocumentSchemaId(activeDoc.id, value);
+  };
 
-  const handleFileUpload = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-
-      // Check for DTD files
-      if (file.name.toLowerCase().endsWith('.dtd')) {
-        alert(
-          '⚠️ DTD schemas are not directly supported.\n\n' +
-          'Only RelaxNG (.rng) schemas can be uploaded.\n\n' +
-          'To convert DTD to RelaxNG:\n' +
-          '• Using trang: java -jar trang.jar schema.dtd schema.rng\n' +
-          '• Online: https://relaxng.org/jclark/trang.html'
-        );
-        e.target.value = '';
-        return;
-      }
-
-      try {
-        const rngXml = await file.text();
-        const name = file.name.replace(/\.(rng|xml)$/i, '');
-        const info = await schemaEngine.loadCustomRng(rngXml, name);
-        registerCustomSchema(info);
-        if (activeDoc) {
-          setDocumentSchemaId(activeDoc.id, info.id);
-        }
-      } catch (err) {
-        alert(`Failed to load schema: ${err instanceof Error ? err.message : 'Unknown error'}`);
-      }
-
-      // Reset input so the same file can be re-selected
-      e.target.value = '';
-    },
-    [activeDoc, registerCustomSchema, setDocumentSchemaId],
-  );
+  const rules = activeSchema?.embeddedRules ?? null;
+  const rulesOn = !!rules && !activeSchema?.embeddedRulesDisabled;
 
   return (
     <>
@@ -79,7 +43,8 @@ export function SchemaSelector() {
         value={activeSchemaId}
         onChange={handleChange}
         disabled={isLoading || !activeDoc}
-        title="Select TEI schema for the current document"
+        title="Select the schema for the current document"
+        aria-label="Schema for the current document"
       >
         <option value="" disabled>
           Schema...
@@ -94,19 +59,33 @@ export function SchemaSelector() {
             {schemasById[id].name}
           </option>
         ))}
-        {/* The active doc may reference a custom schema not (yet) registered */}
-        {!availableSchemas.includes(activeSchemaId) && !customSchemaIds.includes(activeSchemaId) && (
-          <option value={activeSchemaId}>{activeSchemaId.replace(/^custom_/, '')}</option>
+        {/* The active doc declares a schema file that has not been loaded */}
+        {isMissing && (
+          <option value={activeSchemaId}>{activeSchemaId.replace(/^custom_/, '')} (not loaded)</option>
         )}
-        <option value="__upload__">Upload .rng...</option>
       </select>
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".rng,.xml,.dtd,application/xml"
-        style={{ display: 'none' }}
-        onChange={handleFileUpload}
-      />
+      <Tooltip content="Load a RELAX NG schema file (.rng) for this document — you can also drop the file onto the editor">
+        <button className={isMissing ? 'toolbar-btn-attention' : undefined} onClick={pickSchemaFile}>
+          Load…
+        </button>
+      </Tooltip>
+      {rules && rules.testCount > 0 && (
+        <Tooltip
+          content={
+            `This schema embeds ${rules.testCount} Schematron rule${rules.testCount === 1 ? '' : 's'}` +
+            (rules.skippedCount ? ` (${rules.skippedCount} more need XPath 2.0 and are skipped)` : '') +
+            `. Click to turn them ${rulesOn ? 'off' : 'on'}.`
+          }
+        >
+          <button
+            className={rulesOn ? 'toolbar-btn-active' : undefined}
+            aria-pressed={rulesOn}
+            onClick={() => setEmbeddedRulesEnabled(activeSchemaId, !rulesOn)}
+          >
+            Schema rules: {rulesOn ? 'on' : 'off'}
+          </button>
+        </Tooltip>
+      )}
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { useEditor } from '../store/useEditor';
+import { useSchemaIntake } from '../components/SchemaIntake/useSchemaIntake';
 import { useToast } from '../components/Toast/useToast';
 import { isValidXmlFile, getDragData, INTERNAL_DRAG_TYPE } from '../utils/dragDropUtils';
 
@@ -8,7 +8,7 @@ import { isValidXmlFile, getDragData, INTERNAL_DRAG_TYPE } from '../utils/dragDr
  * Handles both external (OS) and internal (FileExplorer) drops.
  */
 export function useFileDrop() {
-  const { openFileAsTab } = useEditor();
+  const { openDocument } = useSchemaIntake();
   const toast = useToast();
 
   const [isDragOver, setIsDragOver] = useState(false);
@@ -52,8 +52,9 @@ export function useFileDrop() {
         try {
           const file = await dragData.fileHandle.getFile();
           const content = await file.text();
-          openFileAsTab(content, dragData.fileName, dragData.fileHandle, dragData.filePath);
-          toast.success(`Opened ${dragData.fileName}`);
+          if (openDocument(content, dragData.fileName, dragData.fileHandle, dragData.filePath)) {
+            toast.success(`Opened ${dragData.fileName}`);
+          }
         } catch {
           toast.error(`Failed to open ${dragData.fileName}`);
         }
@@ -76,9 +77,11 @@ export function useFileDrop() {
       }
       try {
         const content = await file.text();
-        openFileAsTab(content, file.name, null, null);
-        openedCount++;
-        lastOpenedName = file.name;
+        // A dropped .rng is offered as the schema instead of becoming a tab.
+        if (openDocument(content, file.name, null, null)) {
+          openedCount++;
+          lastOpenedName = file.name;
+        }
       } catch {
         toast.error(`Failed to open ${file.name}`);
       }
@@ -94,7 +97,7 @@ export function useFileDrop() {
     if (skippedCount > 0) {
       toast.warning(`Skipped ${skippedCount} non-XML file${skippedCount > 1 ? 's' : ''}`);
     }
-  }, [openFileAsTab, toast]);
+  }, [openDocument, toast]);
 
   // Reset drag state manually (used when CodeMirror intercepts the drop)
   const resetDragState = useCallback(() => {

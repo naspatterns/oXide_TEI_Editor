@@ -2,6 +2,12 @@ import { createContext, useContext } from 'react';
 import type { SchemaInfo } from '../types/schema';
 import type { SchematronSchema } from '../schema/schematron';
 
+/** Source of an uploaded schema — given to persist it across reloads. */
+export interface CustomSchemaSource {
+  rngXml: string;
+  fileName: string;
+}
+
 export interface SchemaContextValue {
   /** Legacy app-level schema (the default). Prefer useActiveSchema(). */
   schema: SchemaInfo | null;
@@ -19,8 +25,14 @@ export interface SchemaContextValue {
   ensureSchema: (id: string) => Promise<SchemaInfo | null>;
   /** Sync registry read — null while loading; undefined id → default */
   resolveSchema: (id: string | undefined) => SchemaInfo | null;
-  /** Put an uploaded custom schema into the registry */
-  registerCustomSchema: (info: SchemaInfo) => void;
+  /** Put an uploaded custom schema into the registry (persisted when `source` is given) */
+  registerCustomSchema: (info: SchemaInfo, source?: CustomSchemaSource) => void;
+  /** Remove an uploaded schema from the registry and from storage */
+  removeCustomSchema: (id: string) => void;
+  /** Switch a schema's embedded Schematron rules on/off */
+  setEmbeddedRulesEnabled: (id: string, enabled: boolean) => void;
+  /** True once schemas stored by earlier sessions have been restored */
+  customSchemasRestored: boolean;
   /** Active Schematron project rules (app-level second validation layer) */
   schematron: SchematronSchema | null;
   /** Parse + activate a Schematron ruleset; throws on unusable input */

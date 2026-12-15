@@ -9,6 +9,7 @@
  */
 
 import type { AttrSpec, ElementSpec, SchemaInfo } from '../types/schema';
+import type { SchematronSchema } from './schematron';
 
 /** Look up the spec for an element by name. Returns `undefined` if unknown. */
 export function getElement(
@@ -60,4 +61,13 @@ export function getChildNames(
   elementName: string,
 ): string[] {
   return getElement(schema, elementName)?.children ?? [];
+}
+
+/**
+ * The Schematron rules embedded in the schema that should run right now
+ * (null when the schema has none or the user switched them off).
+ */
+export function getActiveEmbeddedRules(schema: SchemaInfo | null | undefined): SchematronSchema | null {
+  if (!schema || schema.embeddedRulesDisabled) return null;
+  return schema.embeddedRules ?? null;
 }

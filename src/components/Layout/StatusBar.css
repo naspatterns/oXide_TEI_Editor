@@ -161,3 +161,23 @@
   background: var(--color-border);
   font-size: 11px;
 }
+
+/* Declared schema file not loaded (v0.3.2) */
+.statusbar-schema-missing {
+  border: none;
+  background: var(--warning-bg, rgba(230, 160, 0, 0.18));
+  color: inherit;
+  font: inherit;
+  padding: 0 8px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.statusbar-schema-missing:hover,
+.statusbar-schema-missing:focus-visible {
+  text-decoration: underline;
+}
+
+.statusbar-wellformed {
+  opacity: 0.85;
+}

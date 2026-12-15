@@ -154,4 +154,33 @@ describe('runBatchValidation', () => {
   it('returns an empty report for an empty workspace', async () => {
     expect(await runBatchValidation([], async () => teiLite, null)).toEqual([]);
   });
+
+  // ─── v0.3.2: project schemas in the corpus ───
+
+  const RNG_NS = 'http://relaxng.org/ns/structure/1.0';
+  const POEM_RNG = `<grammar xmlns="${RNG_NS}"><start><element name="poem"><oneOrMore><element name="line"><text/></element></oneOrMore></element></start></grammar>`;
+  const POEM_DOC = `<?xml-model href="../schema/poem.rng" schematypens="${RNG_NS}"?>\n<poem><line>a</line><stanza/></poem>`;
+
+  it('does not validate a schema file as if it were a document', async () => {
+    const tree = [fakeFile('poem.rng', 'schema/poem.rng', POEM_RNG), fakeFile('ok.xml', 'ok.xml', VALID_TEI)];
+    const results = await runBatchValidation(tree, async () => teiLite, null);
+    expect(results.map((r) => r.fileName)).toEqual(['ok.xml']);
+  });
+
+  it('hands the declaring file to the resolver and uses the project schema', async () => {
+    const poem = await schemaEngine.loadCustomRng(POEM_RNG, 'poem', 'poem.rng');
+    const resolver = vi.fn(async (id: string) => (id === 'custom_poem' ? poem : teiLite));
+    const results = await runBatchValidation([fakeFile('p.xml', 'texts/p.xml', POEM_DOC)], resolver, null);
+
+    expect(resolver).toHaveBeenCalledWith('custom_poem', { path: 'texts/p.xml', content: POEM_DOC });
+    expect(results[0].schemaId).toBe('custom_poem');
+    expect(results[0].errors.map((e) => e.message).join('\n')).toMatch(/stanza/);
+  });
+
+  it('never passes silently when the declared schema is unavailable', async () => {
+    const results = await runBatchValidation([fakeFile('p.xml', 'p.xml', POEM_DOC)], async () => null, null);
+    expect(results[0].errorCount).toBe(0);
+    expect(results[0].warningCount).toBe(1);
+    expect(results[0].errors[0].message).toMatch(/poem\.rng" is not loaded — only well-formedness/);
+  });
 });

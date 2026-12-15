@@ -1,6 +1,8 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useSchema } from '../../store/useSchema';
 import { Tooltip } from '../Tooltip/Tooltip';
+import { AlertDialog } from '../FileDialog/AlertDialog';
+import { classifySchemaFile } from '../../schema/schemaFile';
 
 /**
  * Schematron project-rules control (P2).
@@ -12,6 +14,7 @@ import { Tooltip } from '../Tooltip/Tooltip';
 export function SchematronSelector() {
   const { schematron, loadSchematron, clearSchematron } = useSchema();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const handleFileUpload = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -20,9 +23,20 @@ export function SchematronSelector() {
 
       try {
         const schXml = await file.text();
-        loadSchematron(schXml, file.name.replace(/\.(sch|xml)$/i, ''));
+        const kind = classifySchemaFile(schXml, file.name);
+        if (kind === 'rng' || kind === 'rng-old') {
+          // The most common mix-up: a RELAX NG schema offered as rules.
+          setNotice(
+            `⚠️ ${file.name}: RELAX NG 스키마 파일입니다.\n\n` +
+              '스키마는 스키마 목록 옆의 "Load…" 버튼으로 올려 주세요. 스키마 안에 들어 있는 Schematron 규칙은 그때 함께 읽습니다.',
+          );
+        } else {
+          loadSchematron(schXml, file.name.replace(/\.(sch|xml)$/i, ''));
+        }
       } catch (err) {
-        alert(`Failed to load Schematron rules: ${err instanceof Error ? err.message : 'Unknown error'}`);
+        setNotice(
+          `⚠️ ${file.name}: Schematron 규칙을 읽지 못했습니다.\n\n${err instanceof Error ? err.message : '알 수 없는 오류'}`,
+        );
       }
 
       // Reset input so the same file can be re-selected after editing
@@ -51,6 +65,7 @@ export function SchematronSelector() {
         style={{ display: 'none' }}
         onChange={handleFileUpload}
       />
+      <AlertDialog open={notice !== null} title="규칙 알림" message={notice ?? ''} onClose={() => setNotice(null)} />
     </>
   );
 }

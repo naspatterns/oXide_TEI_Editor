@@ -1,52 +1,51 @@
 import { useCallback, useState } from 'react';
 import { useWorkspace } from '../../store/useWorkspace';
-import { useEditor } from '../../store/useEditor';
-import { openFile, readFileContent } from '../../file/fileSystemAccess';
-import { detectSchemaDeclarations, analyzeSchemaDeclarations, buildSchemaAlertMessage } from '../../utils/schemaDetector';
+import { useSchemaIntake } from '../SchemaIntake/useSchemaIntake';
+import { useToast } from '../Toast/useToast';
+import { openFile, readFileContent, isUserCancelledError } from '../../file/fileSystemAccess';
 import { ContextMenu, type MenuItem, type MenuDivider } from '../ContextMenu/ContextMenu';
 import { useContextMenu } from '../ContextMenu/useContextMenu';
 import { FileTreeItem } from './FileTreeItem';
 import type { FileTreeNode } from '../../types/workspace';
 import './FileExplorer.css';
 
-interface FileExplorerProps {
-  onSchemaAlert?: (message: string) => void;
-}
-
-export function FileExplorer({ onSchemaAlert }: FileExplorerProps) {
+export function FileExplorer() {
   const { state, isSupported, openWorkspace, closeWorkspace, refreshFileTree } = useWorkspace();
-  const { openFileAsTab } = useEditor();
+  const { openDocument, loadSchemaText } = useSchemaIntake();
+  const toast = useToast();
 
   // Context menu state
   const contextMenu = useContextMenu();
   const [contextNode, setContextNode] = useState<FileTreeNode | null>(null);
 
-  // Handle opening a file from the tree
+  // Handle opening a file from the tree. openDocument resolves the schema
+  // the document declares (looking in this workspace first) and asks before
+  // turning a RELAX NG schema file into a document tab.
   const handleOpenFile = useCallback(
     async (path: string, handle: FileSystemHandle) => {
       if (handle.kind !== 'file') return;
 
       try {
         const content = await readFileContent(handle as FileSystemFileHandle);
-        const fileName = handle.name;
-        openFileAsTab(content, fileName, handle as FileSystemFileHandle, path);
-
-        // Check for schema declarations and warn if needed
-        if (onSchemaAlert) {
-          const declarations = detectSchemaDeclarations(content);
-          if (declarations.length > 0) {
-            const analysis = analyzeSchemaDeclarations(declarations);
-            const message = buildSchemaAlertMessage(analysis);
-            if (message) {
-              setTimeout(() => onSchemaAlert(message), 100);
-            }
-          }
-        }
+        openDocument(content, handle.name, handle as FileSystemFileHandle, path);
       } catch (error) {
-        console.error('Failed to open file:', error);
+        toast.error(`Could not open ${handle.name}: ${error instanceof Error ? error.message : 'unknown error'}`, 8000);
       }
     },
-    [openFileAsTab, onSchemaAlert],
+    [openDocument, toast],
+  );
+
+  // Use a schema file from the tree for the active document
+  const handleUseAsSchema = useCallback(
+    async (node: FileTreeNode) => {
+      try {
+        const content = await readFileContent(node.handle as FileSystemFileHandle);
+        await loadSchemaText(content, node.name, { assign: 'active' });
+      } catch (error) {
+        toast.error(`Could not read ${node.name}: ${error instanceof Error ? error.message : 'unknown error'}`, 8000);
+      }
+    },
+    [loadSchemaText, toast],
   );
 
   // Handle file tree item context menu
@@ -80,6 +79,16 @@ export function FileExplorer({ onSchemaAlert }: FileExplorerProps) {
               icon: '📄',
               action: () => handleOpenFile(contextNode.path, contextNode.handle),
             } as MenuItem,
+            ...(/\.rng$/i.test(contextNode.name)
+              ? [
+                  {
+                    id: 'use-as-schema',
+                    label: 'Use as Schema',
+                    icon: '📋',
+                    action: () => handleUseAsSchema(contextNode),
+                  } as MenuItem,
+                ]
+              : []),
             { type: 'divider' as const } as MenuDivider,
           ]
         : []),
@@ -96,32 +105,19 @@ export function FileExplorer({ onSchemaAlert }: FileExplorerProps) {
         action: () => navigator.clipboard.writeText(contextNode.name),
       },
     ];
-  }, [contextNode, handleCopyPath, handleOpenFile]);
+  }, [contextNode, handleCopyPath, handleOpenFile, handleUseAsSchema]);
 
   // Handle opening a single file (without workspace)
   const handleOpenSingleFile = useCallback(async () => {
     try {
       const { content, fileName, fileHandle } = await openFile();
-      openFileAsTab(content, fileName, fileHandle, null);
-
-      // Check for schema declarations and warn if needed
-      if (onSchemaAlert) {
-        const declarations = detectSchemaDeclarations(content);
-        if (declarations.length > 0) {
-          const analysis = analyzeSchemaDeclarations(declarations);
-          const message = buildSchemaAlertMessage(analysis);
-          if (message) {
-            setTimeout(() => onSchemaAlert(message), 100);
-          }
-        }
-      }
+      openDocument(content, fileName, fileHandle, null);
     } catch (error) {
-      // User cancelled or error occurred
-      if (error instanceof Error && !error.message.includes('cancelled')) {
-        console.error('Failed to open file:', error);
+      if (!isUserCancelledError(error)) {
+        toast.error(`Could not open file: ${error instanceof Error ? error.message : 'unknown error'}`, 8000);
       }
     }
-  }, [openFileAsTab, onSchemaAlert]);
+  }, [openDocument, toast]);
 
   // Not supported in this browser (directory picker)
   if (!isSupported) {

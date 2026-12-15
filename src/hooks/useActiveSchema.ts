@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { SchemaInfo } from '../types/schema';
 import { useEditor } from '../store/useEditor';
 import { useSchema } from '../store/useSchema';
+import { isCustomSchemaId } from '../utils/schemaDetector';
 
 /**
  * Resolve the ACTIVE document's schema (M3 per-document schema).
@@ -13,7 +14,9 @@ import { useSchema } from '../store/useSchema';
  *
  * While a schema is still loading (e.g. first switch to the lazy tei_all),
  * the previously-resolved schema is returned instead of null so completion/
- * validation don't flash to "no schema" on tab focus.
+ * validation don't flash to "no schema" on tab focus. A document whose own
+ * (custom) schema has not been loaded resolves to null — well-formedness
+ * checking only — rather than to somebody else's schema.
  */
 export function useActiveSchema(): SchemaInfo | null {
   const { getActiveDocument } = useEditor();
@@ -33,6 +36,11 @@ export function useActiveSchema(): SchemaInfo | null {
   if (resolved && resolved !== lastResolved) {
     setLastResolved(resolved);
   }
+
+  // An uploaded schema that is not in the registry (the document declares a
+  // .rng that has not been loaded) must resolve to NO schema: showing the
+  // previous tab's schema would validate the document against the wrong one.
+  if (!resolved && isCustomSchemaId(schemaId)) return null;
 
   return resolved ?? lastResolved;
 }

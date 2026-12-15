@@ -1,3 +1,5 @@
+import type { SchematronSchema } from '../schema/schematron';
+
 // ============================================================================
 // Content Model Types (Phase 2: Accurate Context Recognition)
 // ============================================================================
@@ -131,4 +133,12 @@ export interface SchemaInfo {
   elementMap: Map<string, ElementSpec>;
   /** Whether salve grammar is available for dynamic validation */
   hasSalveGrammar: boolean;
+  /** File the schema was loaded from (custom schemas only). */
+  sourceFileName?: string;
+  /** Schematron rules embedded in the RELAX NG schema, if any. */
+  embeddedRules?: SchematronSchema | null;
+  /** User switched the embedded rules off for this schema. */
+  embeddedRulesDisabled?: boolean;
+  /** Non-fatal remarks from loading (e.g. unresolved <include>s). */
+  loadWarnings?: string[];
 }

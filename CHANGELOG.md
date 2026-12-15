@@ -5,6 +5,78 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.2] - 2026-12-15 — Schema upload
+
+A user reported that ".rng files don't upload well". Six ways a schema load
+could go wrong ended in silence or in a wall of false errors; each now ends
+in a message that names the cause, or simply works.
+
+### Fixed
+
+- **A wrong or unsupported file was registered as an EMPTY schema, without a
+  word** — every element of the document then showed as "Unknown element".
+  A multi-file schema (`<include href>`), RELAX NG 0.9, XSD, RNC, DTD, an ODD,
+  a TEI document picked by mistake, a truncated download, and a grammar
+  without elements are now each refused with an explanation and a remedy
+  (`schemaFile.ts`, `SchemaLoadError`). The file is identified by its content,
+  not its extension.
+- **A document declaring its own schema was validated against TEI Lite.**
+  `<?xml-model href="../schema/project.rng"?>` used to fall back to the
+  default schema and bury the document in false errors. Such a document is
+  now tied to that schema file by name: until the file is loaded it is checked
+  for well-formedness only, and the status bar says so ("project.rng not
+  loaded — click to load") instead of "Valid".
+- **An uploaded schema applied to the active tab only.** Loading a schema once
+  now attaches it to every open document that declares it — and to documents
+  opened later.
+- **Uploaded schemas were lost on reload.** They are kept in IndexedDB and
+  restored on start (the 8 most recently used).
+- **A `.rng` chosen through File › Open, drag & drop or the file tree opened
+  as a document tab.** The editor now asks whether to use it as the schema
+  (editing the schema file itself is still one click away).
+- **Corpus validation treated schema files in the project as documents** and
+  reported them as hundreds of errors; they are skipped now. A file whose
+  declared schema cannot be found gets an explicit "only well-formedness was
+  checked" warning rather than a silent pass.
+- Official TEI customizations that are subsets of TEI All (`tei_ms`,
+  `tei_drama`, `tei_corpus`, `tei_speech`, …) are checked against TEI All
+  instead of TEI Lite.
+- No more native `alert()` in the schema and rules controls.
+
+### Added
+
+- **"Load…" button** next to the schema list (was the last entry of the
+  drop-down, opened from a change event). The file dialog no longer filters
+  by extension — `.rng` has no registered type on several platforms and could
+  be greyed out. Also available from the command palette and by dropping the
+  file on the editor.
+- **Project folder: the declared schema is loaded automatically.** With a
+  workspace open, the relative `xml-model` path is resolved inside the folder
+  (falling back to a unique file name), in the editor and in corpus
+  validation.
+- **Schematron rules embedded in the schema are applied.** ODD-generated
+  schemas carry their constraints as `<sch:pattern>`; these used to be
+  ignored. They now run on top of the grammar ("Schema rules: on/off" in the
+  toolbar). Rules that need XPath 2.0 or variables cannot be evaluated by the
+  browser's XPath 1.0 engine: they are skipped, and the count is shown when
+  the schema loads.
+- Feedback on success: "Schema loaded: NAME — 157 elements, 22 embedded
+  rules (28 more need XPath 2.0 and are skipped)".
+
+### Tests
+
+- `tests/schemaFile.test.ts` — every failure path above, embedded-rule
+  extraction (including the first-matching-rule guard), document ↔ schema
+  matching, workspace lookup.
+- `tests/schemaIntake.test.tsx` — the real provider stack driven through the
+  same calls as the button, drag & drop, File › Open and the file tree.
+- Suite 561 → 610.
+
+### Known limits
+
+- Multi-file (`<include>`) schemas must be flattened before upload.
+- Embedded rules written for XPath 2.0 are skipped (counted, not evaluated).
+
 ## [0.3.1] - 2026-12-15 — Validation accuracy
 
 Schema validation was reporting mostly false errors on real documents.

@@ -4,6 +4,7 @@ import type { SchemaInfo } from '../../types/schema';
 import type { ValidationError } from '../../types/schema';
 import { validateXml } from '../../schema/xmlValidator';
 import { validateSchematron, type SchematronSchema } from '../../schema/schematron';
+import { getActiveEmbeddedRules } from '../../schema/schemaQuery';
 
 /**
  * Creates a CodeMirror 6 linter extension that validates XML against
@@ -26,6 +27,11 @@ export function createValidationLinter(
     (view) => {
       const doc = view.state.doc.toString();
       const errors = validateXml(doc, schema);
+      // Rules the schema itself embeds (ODD constraints), then the project's.
+      const embedded = getActiveEmbeddedRules(schema);
+      if (embedded) {
+        errors.push(...validateSchematron(doc, embedded));
+      }
       if (schematron) {
         errors.push(...validateSchematron(doc, schematron));
       }

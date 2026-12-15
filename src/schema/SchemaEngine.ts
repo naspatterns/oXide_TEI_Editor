@@ -1,6 +1,15 @@
 import type { SchemaInfo, ElementSpec } from '../types/schema';
 import { getTeiLiteElements, getTeiAllElements, getElementCounts } from './teiStaticSchema';
 import { parseRng } from './rngParser';
+import { extractEmbeddedSchematron } from './schematron';
+import {
+  classifySchemaFile,
+  explainEmptyRng,
+  explainNotWellFormed,
+  explainUnusableSchemaFile,
+  findExternalRngReferences,
+  SchemaLoadError,
+} from './schemaFile';
 
 /**
  * SchemaEngine is the central module for loading, parsing, and managing TEI schemas.
@@ -41,8 +50,15 @@ export class SchemaEngine {
     return this.buildSchemaInfo(id, name, elements);
   }
 
-  /** Load a custom schema from RNG XML string */
-  async loadCustomRng(rngXml: string, name: string): Promise<SchemaInfo> {
+  /**
+   * Load a custom schema from RNG XML source.
+   *
+   * @param name      display name; the schema id is `custom_<name>`
+   * @param fileName  original file name, used in error messages
+   * @throws SchemaLoadError with a user-facing explanation whenever the file
+   *   cannot serve as a schema — it is never registered as an empty schema.
+   */
+  async loadCustomRng(rngXml: string, name: string, fileName: string = `${name}.rng`): Promise<SchemaInfo> {
     const id = `custom_${name}`;
     // Cache by CONTENT, not by name: re-uploading an edited schema with the
     // same file name must reflect the edits (previously it returned the
@@ -51,8 +67,37 @@ export class SchemaEngine {
     const cached = this.customCache.get(cacheKey);
     if (cached) return cached;
 
-    const elements = parseRng(rngXml);
+    const kind = classifySchemaFile(rngXml, fileName);
+    const unusable = explainUnusableSchemaFile(kind, fileName);
+    if (unusable) throw unusable;
+    if (kind === 'schematron') {
+      throw new SchemaLoadError(
+        kind,
+        `⚠️ ${fileName}: Schematron 규칙 파일입니다.\n\n스키마가 아니라 규칙이므로 도구 모음의 "Rules..." 버튼으로 올려 주세요.`,
+      );
+    }
+
+    let elements: ElementSpec[];
+    try {
+      elements = parseRng(rngXml);
+    } catch (err) {
+      throw explainNotWellFormed(fileName, err instanceof Error ? err.message.replace(/^RNG parse error:\s*/, '') : '');
+    }
+
+    const externalRefs = findExternalRngReferences(rngXml);
+    if (elements.length === 0) {
+      throw explainEmptyRng(fileName, externalRefs);
+    }
+
     const info = this.buildSchemaInfo(id, name, elements);
+    info.sourceFileName = fileName;
+    info.embeddedRules = extractEmbeddedSchematron(rngXml, name);
+    if (externalRefs.length > 0) {
+      // Usable, but the definitions living in the other files are missing.
+      info.loadWarnings = [
+        `다른 파일(${externalRefs.slice(0, 3).join(', ')}${externalRefs.length > 3 ? ' …' : ''})을 불러오는 스키마입니다. 그 파일에 정의된 요소는 검사에서 빠집니다.`,
+      ];
+    }
 
     // Bound the cache — schema-iteration workflows would otherwise
     // accumulate one entry per edit for the whole session.

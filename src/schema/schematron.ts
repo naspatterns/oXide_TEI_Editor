@@ -13,6 +13,9 @@
  * Not supported (documented): phases, abstract patterns/rules, <let>,
  *   <value-of>, key(), document().
  *
+ * Rules EMBEDDED in a RELAX NG schema are read by extractEmbeddedSchematron;
+ * the ones this XPath 1.0 engine cannot run are skipped and counted.
+ *
  * Namespace handling: expressions are evaluated with a resolver built from
  * the schema's own <ns> declarations (plus tei/xml conveniences). If the
  * .sch declares NO namespaces, unprefixed name steps are rewritten via
@@ -60,6 +63,19 @@ export interface SchematronSchema {
   patterns: SchematronPattern[];
   /** Total assert+report count (for UI display). */
   testCount: number;
+  /**
+   * Asserts/reports left out because this engine cannot evaluate them
+   * (XPath 2.0 functions, <let> variables, abstract patterns). Only counted
+   * for rules embedded in a RELAX NG schema.
+   */
+  skippedCount?: number;
+  /**
+   * True for rules extracted from a RELAX NG schema (ODD-generated schemas
+   * embed them). They were written for an XPath 2.0 processor by the schema
+   * author, not picked by the user, so anything this engine cannot evaluate
+   * is skipped silently instead of producing a per-document warning.
+   */
+  embedded?: boolean;
 }
 
 const SCH_NAMESPACES = new Set([
@@ -84,6 +100,7 @@ function mapRoleToSeverity(role: string | null, kind: 'assert' | 'report'): 'err
       return 'error';
     case 'warning':
     case 'warn':
+    case 'nonfatal':
     case 'info':
     case 'information':
       return 'warning';
@@ -123,34 +140,9 @@ export function parseSchematron(schXml: string, name: string): SchematronSchema 
 
   for (const patternEl of childrenOf(root, 'pattern')) {
     if (patternEl.getAttribute('abstract') === 'true') continue; // unsupported
-    const rules: SchematronRule[] = [];
-
-    for (const ruleEl of childrenOf(patternEl, 'rule')) {
-      if (ruleEl.getAttribute('abstract') === 'true') continue; // unsupported
-      const context = ruleEl.getAttribute('context');
-      if (!context) continue;
-
-      const tests: SchematronTest[] = [];
-      for (const el of Array.from(ruleEl.children)) {
-        const kind = isSch(el, 'assert') ? 'assert' : isSch(el, 'report') ? 'report' : null;
-        if (!kind) continue;
-        const test = el.getAttribute('test');
-        if (!test) continue;
-        tests.push({
-          test,
-          message: extractMessageTemplate(el),
-          kind,
-          severity: mapRoleToSeverity(el.getAttribute('role'), kind),
-        });
-      }
-
-      if (tests.length > 0) {
-        rules.push({ context, tests });
-        testCount += tests.length;
-      }
-    }
-
-    if (rules.length > 0) patterns.push({ rules });
+    const parsed = parseRules(childrenOf(patternEl, 'rule'), null);
+    testCount += parsed.testCount;
+    if (parsed.rules.length > 0) patterns.push({ rules: parsed.rules });
   }
 
   if (testCount === 0) {
@@ -158,6 +150,167 @@ export function parseSchematron(schXml: string, name: string): SchematronSchema 
   }
 
   return { name, title, nsMap, patterns, testCount };
+}
+
+/**
+ * Parse the <rule>s of one pattern.
+ *
+ * `canEvaluate === null` is the strict mode used for a user-supplied .sch:
+ * every assert is kept and an expression the engine cannot run surfaces as a
+ * "could not be evaluated" warning at validation time.
+ *
+ * With a predicate (embedded rules) unusable asserts are dropped and counted.
+ * A rule whose tests were all dropped is KEPT, empty: ISO Schematron lets
+ * only the first matching rule of a pattern check a node, so removing the
+ * rule would hand its nodes to a later rule that was never meant for them
+ * (a false positive). For the same reason a rule whose CONTEXT is unusable
+ * ends the pattern — nothing after it can be evaluated faithfully.
+ */
+function parseRules(
+  ruleEls: Element[],
+  canEvaluate: ((expr: string) => boolean) | null,
+): { rules: SchematronRule[]; testCount: number; skippedCount: number } {
+  const rules: SchematronRule[] = [];
+  let testCount = 0;
+  let skippedCount = 0;
+
+  const rawTests = (ruleEl: Element): Element[] =>
+    Array.from(ruleEl.children).filter((el) => (isSch(el, 'assert') || isSch(el, 'report')) && el.getAttribute('test'));
+
+  for (let r = 0; r < ruleEls.length; r++) {
+    const ruleEl = ruleEls[r];
+    if (ruleEl.getAttribute('abstract') === 'true') continue; // unsupported
+    const context = ruleEl.getAttribute('context');
+    if (!context) continue;
+
+    if (canEvaluate && !canEvaluate(contextToXPath(context))) {
+      for (let k = r; k < ruleEls.length; k++) skippedCount += rawTests(ruleEls[k]).length;
+      break;
+    }
+
+    const tests: SchematronTest[] = [];
+    for (const el of rawTests(ruleEl)) {
+      const kind = isSch(el, 'assert') ? 'assert' : 'report';
+      const test = el.getAttribute('test') as string;
+      if (canEvaluate && !canEvaluate(test)) {
+        skippedCount++;
+        continue;
+      }
+      tests.push({
+        test,
+        message: extractMessageTemplate(el),
+        kind,
+        severity: mapRoleToSeverity(el.getAttribute('role'), kind),
+      });
+    }
+
+    if (tests.length > 0 || canEvaluate) {
+      rules.push({ context, tests });
+      testCount += tests.length;
+    }
+  }
+
+  return { rules, testCount, skippedCount };
+}
+
+/** Namespace resolver shared by evaluation and the load-time compile check. */
+function makeResolver(nsMap: Record<string, string>): (prefix: string | null) => string | null {
+  return (prefix) => {
+    if (!prefix) return null;
+    return (
+      nsMap[prefix] ??
+      ({ tei: 'http://www.tei-c.org/ns/1.0', xml: 'http://www.w3.org/XML/1998/namespace' } as Record<string, string>)[prefix] ??
+      null
+    );
+  };
+}
+
+/** True when the expression uses a variable reference outside a string literal. */
+function usesVariable(expr: string): boolean {
+  return expr.replace(/"[^"]*"|'[^']*'/g, '').includes('$');
+}
+
+/**
+ * Build the "can this engine run the expression?" predicate for embedded
+ * rules. Uses the browser's own XPath 1.0 parser, so XPath 2.0 functions
+ * (matches, tokenize, ends-with…), sequences and if/for expressions are
+ * recognised exactly as the evaluator would reject them. Variables need the
+ * extra check because parsers accept `$x` and only fail when evaluating.
+ */
+function makeEvaluableCheck(nsMap: Record<string, string>): (expr: string) => boolean {
+  const resolver = makeResolver(nsMap);
+  const compiles = (expr: string): boolean => {
+    try {
+      document.createExpression(expr, resolver);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  // An engine that cannot even compile a trivial prefixed step (jsdom) tells
+  // us nothing — fall back to the variable check alone.
+  const engineUsable = typeof document.createExpression === 'function' && compiles('tei:a[@b]') && !compiles('a b');
+  return (expr) => !usesVariable(expr) && (!engineUsable || compiles(expr));
+}
+
+/**
+ * Extract the Schematron rules embedded in a RELAX NG schema.
+ *
+ * ODD-generated schemas carry their <constraintSpec> rules as
+ * `<pattern xmlns="http://purl.oclc.org/dsdl/schematron">` scattered through
+ * the grammar, with `<ns>` declarations alongside. Returns null when the
+ * schema embeds no usable rule.
+ */
+export function extractEmbeddedSchematron(rngXml: string, name: string): SchematronSchema | null {
+  const doc = new DOMParser().parseFromString(rngXml, 'application/xml');
+  if (doc.querySelector('parsererror')) return null;
+
+  const schElements: Element[] = [];
+  for (const ns of SCH_NAMESPACES) {
+    schElements.push(...Array.from(doc.getElementsByTagNameNS(ns, '*')));
+  }
+  if (schElements.length === 0) return null;
+
+  const nsMap: Record<string, string> = {};
+  for (const el of schElements) {
+    if (el.localName !== 'ns') continue;
+    const prefix = el.getAttribute('prefix');
+    const uri = el.getAttribute('uri');
+    if (prefix && uri) nsMap[prefix] = uri;
+  }
+
+  const canEvaluate = makeEvaluableCheck(nsMap);
+  const patterns: SchematronPattern[] = [];
+  let testCount = 0;
+  let skippedCount = 0;
+
+  const countTests = (el: Element): number =>
+    Array.from(el.getElementsByTagName('*')).filter((c) => (isSch(c, 'assert') || isSch(c, 'report')) && c.getAttribute('test')).length;
+
+  const addGroup = (ruleEls: Element[]) => {
+    const parsed = parseRules(ruleEls, canEvaluate);
+    testCount += parsed.testCount;
+    skippedCount += parsed.skippedCount;
+    if (parsed.rules.length > 0) patterns.push({ rules: parsed.rules });
+  };
+
+  for (const el of schElements) {
+    if (el.localName === 'pattern') {
+      // Abstract patterns / instantiations (is-a) are not supported.
+      if (el.getAttribute('abstract') === 'true' || el.hasAttribute('is-a')) {
+        skippedCount += countTests(el);
+        continue;
+      }
+      addGroup(childrenOf(el, 'rule'));
+    } else if (el.localName === 'rule') {
+      // A rule embedded without its own <pattern> forms a pattern by itself.
+      const parent = el.parentElement;
+      if (!parent || !isSch(parent, 'pattern')) addGroup([el]);
+    }
+  }
+
+  if (testCount === 0 && skippedCount === 0) return null;
+  return { name, title: null, nsMap, patterns, testCount, skippedCount, embedded: true };
 }
 
 /**
@@ -208,12 +361,7 @@ export function validateSchematron(xmlContent: string, schema: SchematronSchema)
   }
 
   const hasNs = Object.keys(schema.nsMap).length > 0;
-  const resolver = (prefix: string | null): string | null => {
-    if (!prefix) return null;
-    return schema.nsMap[prefix]
-      ?? ({ tei: 'http://www.tei-c.org/ns/1.0', xml: 'http://www.w3.org/XML/1998/namespace' } as Record<string, string>)[prefix]
-      ?? null;
-  };
+  const resolver = makeResolver(schema.nsMap);
   // Unprefixed XPath names never match a default-namespaced document
   // (XPath 1.0), so when the .sch declares no namespaces AND the document
   // uses one, rewrite name steps to local-name() comparisons. Documents
@@ -238,6 +386,8 @@ export function validateSchematron(xmlContent: string, schema: SchematronSchema)
 
   const ruleErrorReported = new Set<string>();
   const reportRuleError = (expr: string, err: unknown) => {
+    // Embedded rules: see SchematronSchema.embedded — never warn per document.
+    if (schema.embedded) return;
     if (ruleErrorReported.has(expr)) return;
     ruleErrorReported.add(expr);
     errors.push({

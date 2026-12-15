@@ -29,7 +29,9 @@ import { openFile, saveFile, saveAsFile, isUserCancelledError } from './file/fil
 import { startAutoSave, stopAutoSave, saveSnapshotToIDB, loadRecoverableSnapshots, clearSnapshotByKey, initAutosaveLiveness, type RecoverableSnapshot, type AutosavedDocument } from './file/autoSave';
 import { createNewDocument } from './types/workspace';
 import { useConfirmedTabClose } from './hooks/useConfirmedTabClose';
-import { detectSchemaDeclarations, analyzeSchemaDeclarations, buildSchemaAlertMessage, detectSchemaIdFromContent } from './utils/schemaDetector';
+import { detectSchemaIdFromContent } from './utils/schemaDetector';
+import { SchemaIntakeProvider } from './components/SchemaIntake/SchemaIntake';
+import { useSchemaIntake } from './components/SchemaIntake/useSchemaIntake';
 import { undo, redo } from '@codemirror/commands';
 import { openSearchPanel } from '@codemirror/search';
 
@@ -52,16 +54,15 @@ function EditorLayout() {
     setFile,
     markSaved,
     openTab,
-    openFileAsTab,
     createNewTab,
     getActiveDocument,
     setActiveTab,
     editorViewRef,
   } = useEditor();
   const toast = useToast();
+  const { openDocument, pickSchemaFile } = useSchemaIntake();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [showExplorer, setShowExplorer] = useState(true);
   const [recoveryData, setRecoveryData] = useState<RecoverableSnapshot | null>(null);
@@ -76,23 +77,17 @@ function EditorLayout() {
   const handleOpenFile = useCallback(async () => {
     try {
       const result = await openFile();
-      openFileAsTab(result.content, result.fileName, result.fileHandle, null);
-      toast.info(`Opened ${result.fileName}`);
-
-      const declarations = detectSchemaDeclarations(result.content);
-      if (declarations.length > 0) {
-        const analysis = analyzeSchemaDeclarations(declarations);
-        const message = buildSchemaAlertMessage(analysis);
-        if (message) {
-          setTimeout(() => setAlertMessage(message), 100);
-        }
+      // openDocument resolves the declared schema and asks before turning a
+      // RELAX NG schema file into a document tab.
+      if (openDocument(result.content, result.fileName, result.fileHandle, null)) {
+        toast.info(`Opened ${result.fileName}`);
       }
     } catch (error) {
       if (!isUserCancelledError(error)) {
         toast.error(`Could not open file: ${error instanceof Error ? error.message : 'unknown error'}`, 8000);
       }
     }
-  }, [openFileAsTab, toast]);
+  }, [openDocument, toast]);
 
   const handleSave = useCallback(async () => {
     try {
@@ -280,12 +275,13 @@ function EditorLayout() {
       { id: 'file:open', label: 'Open File', category: 'File', shortcut: 'Ctrl+O', icon: '📂', action: handleOpenFile },
       { id: 'file:save', label: 'Save', category: 'File', shortcut: 'Ctrl+S', icon: '💾', action: handleSave },
       { id: 'file:save-as', label: 'Save As...', category: 'File', shortcut: 'Ctrl+Shift+S', icon: '💾', action: handleSaveAs },
+      { id: 'schema:load', label: 'Load Schema (.rng)...', category: 'Schema', icon: '📋', action: pickSchemaFile },
       { id: 'edit:close-tab', label: 'Close Tab', category: 'Edit', shortcut: 'Ctrl+W', icon: '✕', action: handleCloseTab },
       { id: 'view:toggle-explorer', label: 'Toggle File Explorer', category: 'View', shortcut: 'Ctrl+B', icon: '📁', action: handleToggleExplorer },
       { id: 'help:shortcuts', label: 'Keyboard Shortcuts', category: 'Help', icon: '⌨️', action: handleKeyboardShortcuts },
       { id: 'help:about', label: 'About oXide TEI Editor', category: 'Help', icon: 'ℹ️', action: handleAbout },
     ];
-  }, [createNewTab, handleOpenFile, handleSave, handleSaveAs, handleCloseTab, handleToggleExplorer, handleKeyboardShortcuts, handleAbout, handleNewDocument]);
+  }, [createNewTab, handleOpenFile, handleSave, handleSaveAs, handleCloseTab, handleToggleExplorer, handleKeyboardShortcuts, handleAbout, handleNewDocument, pickSchemaFile]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
@@ -463,7 +459,7 @@ function EditorLayout() {
         />
       }>
         <MainLayout
-          left={<FileExplorer onSchemaAlert={setAlertMessage} />}
+          left={<FileExplorer />}
           center={
             <div className="editor-container">
               <EditorTabBar />
@@ -485,12 +481,6 @@ function EditorLayout() {
       </AppShell>
       <NewDocumentDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
-      <AlertDialog
-        open={alertMessage !== null}
-        title="스키마 알림"
-        message={alertMessage ?? ''}
-        onClose={() => setAlertMessage(null)}
-      />
       <AlertDialog
         open={aboutOpen}
         logo={logoUrl}
@@ -543,7 +533,9 @@ export default function App() {
           <EditorProvider>
             <CursorProvider>
               <AIProvider>
-                <EditorLayout />
+                <SchemaIntakeProvider>
+                  <EditorLayout />
+                </SchemaIntakeProvider>
               </AIProvider>
             </CursorProvider>
           </EditorProvider>

@@ -8,6 +8,7 @@ import { useCursor } from '../../store/useCursor';
 import { useFileDrop } from '../../hooks/useFileDrop';
 import { useWrapSelection } from '../../hooks/useWrapSelection';
 import { useToast } from '../../components/Toast/useToast';
+import { useSchemaIntake } from '../SchemaIntake/useSchemaIntake';
 import { createEditorExtensions, FILE_DROP_EVENT, QUICK_TAG_MENU_EVENT } from './extensions';
 import { validationErrorsCompartment, validationErrorsFacet } from './scrollbarMarkers';
 import { isValidXmlFile, getDragData } from '../../utils/dragDropUtils';
@@ -37,8 +38,8 @@ export function XmlEditor() {
     setTabCursor,
     setErrors,
     editorViewRef,
-    openFileAsTab,
   } = useEditor();
+  const { openDocument } = useSchemaIntake();
   const schema = useActiveSchema();
   const { schematron } = useSchema();
   const { setLiveCursor } = useCursor();
@@ -207,8 +208,9 @@ export function XmlEditor() {
           try {
             const file = await dragData.fileHandle.getFile();
             const content = await file.text();
-            openFileAsTab(content, dragData.fileName, dragData.fileHandle, dragData.filePath);
-            toast.success(`Opened ${dragData.fileName}`);
+            if (openDocument(content, dragData.fileName, dragData.fileHandle, dragData.filePath)) {
+              toast.success(`Opened ${dragData.fileName}`);
+            }
           } catch {
             toast.error(`Failed to open ${dragData.fileName}`);
           }
@@ -229,9 +231,11 @@ export function XmlEditor() {
           }
           try {
             const content = await file.text();
-            openFileAsTab(content, file.name, null, null);
-            openedCount++;
-            lastOpenedName = file.name;
+            // A dropped .rng is offered as the schema instead of becoming a tab.
+            if (openDocument(content, file.name, null, null)) {
+              openedCount++;
+              lastOpenedName = file.name;
+            }
           } catch {
             toast.error(`Failed to open ${file.name}`);
           }
@@ -253,7 +257,7 @@ export function XmlEditor() {
     // Listen on document to catch events bubbling from CodeMirror
     document.addEventListener(FILE_DROP_EVENT, handleFileDrop);
     return () => document.removeEventListener(FILE_DROP_EVENT, handleFileDrop);
-  }, [openFileAsTab, toast, resetDragState]);
+  }, [openDocument, toast, resetDragState]);
 
   // Extensions는 schema, schematron, isDarkMode 변경 시에만 재생성
   // (reconfigure는 교체 방식 — tests/editorExtensions.test.ts가 고정)
@@ -405,7 +409,7 @@ export function XmlEditor() {
           <div className="drop-overlay">
             <div className="drop-overlay-content">
               <span className="drop-icon">📄</span>
-              <span className="drop-text">Drop XML file to open</span>
+              <span className="drop-text">Drop an XML file to open it — or a .rng schema to use it</span>
             </div>
           </div>
         )}
@@ -454,7 +458,7 @@ export function XmlEditor() {
         <div className="drop-overlay">
           <div className="drop-overlay-content">
             <span className="drop-icon">📄</span>
-            <span className="drop-text">Drop XML file to open</span>
+            <span className="drop-text">Drop an XML file to open it — or a .rng schema to use it</span>
           </div>
         </div>
       )}

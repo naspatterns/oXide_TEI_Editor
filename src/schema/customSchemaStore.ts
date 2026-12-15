@@ -1,0 +1,77 @@
+/**
+ * Persistence of uploaded schemas (v0.3.2).
+ *
+ * Custom schemas used to live in memory only: after a reload the schema was
+ * gone and the user had to find and upload the .rng again. The SOURCE text is
+ * kept in IndexedDB (same idb-keyval store as autosave) and re-parsed on
+ * start, so a parser fix reaches stored schemas too.
+ *
+ * Every function swallows storage errors (Private Mode, quota) — losing
+ * persistence must never break loading a schema for the current session.
+ */
+
+import { get, set } from 'idb-keyval';
+
+const STORE_KEY = 'tei-editor-custom-schemas';
+/** Keep the most recently used schemas only. */
+export const MAX_STORED_SCHEMAS = 8;
+/** Do not persist absurdly large sources (characters). */
+const MAX_SOURCE_LENGTH = 12_000_000;
+
+export interface StoredSchema {
+  /** Registry id (`custom_<name>`). */
+  id: string;
+  /** Display name. */
+  name: string;
+  /** Original file name. */
+  fileName: string;
+  /** RELAX NG source text. */
+  rngXml: string;
+  savedAt: number;
+}
+
+function isStoredSchema(v: unknown): v is StoredSchema {
+  if (!v || typeof v !== 'object') return false;
+  const r = v as Record<string, unknown>;
+  return typeof r.id === 'string' && typeof r.name === 'string' && typeof r.rngXml === 'string';
+}
+
+/** Insert/replace a record, newest first, bounded to MAX_STORED_SCHEMAS. */
+export function upsertStoredSchema(list: StoredSchema[], record: StoredSchema): StoredSchema[] {
+  return [record, ...list.filter((s) => s.id !== record.id)].slice(0, MAX_STORED_SCHEMAS);
+}
+
+/** All stored schemas, newest first. Empty on any storage failure. */
+export async function loadStoredSchemas(): Promise<StoredSchema[]> {
+  try {
+    const raw = await get<unknown>(STORE_KEY);
+    return Array.isArray(raw) ? raw.filter(isStoredSchema) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Remember a schema across reloads. Resolves false when it was not stored. */
+export async function saveStoredSchema(record: Omit<StoredSchema, 'savedAt'>): Promise<boolean> {
+  if (record.rngXml.length > MAX_SOURCE_LENGTH) return false;
+  try {
+    const list = await loadStoredSchemas();
+    await set(STORE_KEY, upsertStoredSchema(list, { ...record, savedAt: Date.now() }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Forget a stored schema. */
+export async function removeStoredSchema(id: string): Promise<void> {
+  try {
+    const list = await loadStoredSchemas();
+    await set(
+      STORE_KEY,
+      list.filter((s) => s.id !== id),
+    );
+  } catch {
+    // storage unavailable — nothing to forget
+  }
+}

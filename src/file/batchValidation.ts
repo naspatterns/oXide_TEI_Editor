@@ -12,7 +12,9 @@ import type { FileTreeNode } from '../types/workspace';
 import type { SchemaInfo, ValidationError } from '../types/schema';
 import { validateXml } from '../schema/xmlValidator';
 import { validateSchematron, type SchematronSchema } from '../schema/schematron';
-import { detectSchemaIdFromContent } from '../utils/schemaDetector';
+import { getActiveEmbeddedRules } from '../schema/schemaQuery';
+import { isRelaxNgSchema } from '../schema/schemaFile';
+import { detectSchemaIdFromContent, isCustomSchemaId } from '../utils/schemaDetector';
 import { readFileContent } from './fileSystemAccess';
 
 export interface BatchFileResult {
@@ -26,7 +28,14 @@ export interface BatchFileResult {
   warningCount: number;
 }
 
-export type SchemaResolver = (schemaId: string) => Promise<SchemaInfo | null>;
+/**
+ * Resolve the schema for one file. `file` lets the resolver look for a
+ * project schema next to the document that declares it.
+ */
+export type SchemaResolver = (
+  schemaId: string,
+  file: { path: string; content: string },
+) => Promise<SchemaInfo | null>;
 
 export interface BatchProgress {
   done: number;
@@ -72,9 +81,26 @@ export async function runBatchValidation(
       // FileTreeNode.handle is typed FileSystemHandle; file nodes always
       // carry a FileSystemFileHandle (buildFileTree only stores files here).
       const content = await readFileContent(node.handle as FileSystemFileHandle);
+      // A schema file sitting in the project is not a document to validate —
+      // it used to be reported as hundreds of "Unknown element" errors.
+      if (isRelaxNgSchema(content, node.name)) continue;
+
       schemaId = detectSchemaIdFromContent(content) ?? 'tei_lite';
-      const schema = await resolveSchema(schemaId);
+      const schema = await resolveSchema(schemaId, { path: node.path, content });
       errors = validateXml(content, schema);
+      if (!schema && isCustomSchemaId(schemaId)) {
+        // Never a silent pass: say that only well-formedness was checked.
+        errors.push({
+          message: `Schema "${schemaId.replace(/^custom_/, '')}.rng" is not loaded — only well-formedness was checked`,
+          line: 1,
+          column: 1,
+          severity: 'warning',
+        });
+      }
+      const embedded = getActiveEmbeddedRules(schema);
+      if (embedded) {
+        errors.push(...validateSchematron(content, embedded));
+      }
       if (schematron) {
         errors.push(...validateSchematron(content, schematron));
       }

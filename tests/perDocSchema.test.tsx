@@ -44,10 +44,12 @@ describe('detectSchemaIdFromContent', () => {
     expect(detectSchemaIdFromContent(noPiDoc)).toBeNull();
   });
 
-  it('returns null for a local custom .rng (cannot auto-load from disk)', () => {
+  it('maps a project .rng to the id that file gets when loaded (v0.3.2)', () => {
+    // Was null → the document fell back to TEI Lite and drowned in false
+    // errors. Now the id matches the uploaded file's, so loading mySchema.rng
+    // attaches it to this document with no further step.
     const doc = `<?xml-model href="./mySchema.rng" type="application/xml" schematypens="http://relaxng.org/ns/structure/1.0"?>\n<r/>`;
-    expect(detectSchemaIdFromContent(doc)).toBeNull();
-    // ...but the declaration itself is still detected (alert flow relies on it)
+    expect(detectSchemaIdFromContent(doc)).toBe('custom_mySchema');
     expect(detectSchemaDeclarations(doc)).toHaveLength(1);
   });
 
