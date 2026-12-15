@@ -5,20 +5,29 @@
  * and a click beside the dialog to the same handler — so merely closing the
  * prompt DELETED the autosaved documents. Dismissing must keep the record;
  * only the explicit "Discard" button deletes it.
+ *
+ * v0.6.2: every recoverable record is offered in ONE prompt; on Recover the
+ * old records are deleted only after this instance stored its own copy, and a
+ * document that could not be opened stays in its record.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ConfirmDialog } from '../src/components/FileDialog/ConfirmDialog';
 import { RecoveryDialog } from '../src/components/FileDialog/RecoveryDialog';
 import type { RecoverableSnapshot } from '../src/file/autoSave';
 
 const clearSnapshotByKey = vi.fn<(key: string) => Promise<void>>(async () => {});
+const keepSnapshotDocuments = vi.fn(async () => {});
 vi.mock('../src/file/autoSave', () => ({
   clearSnapshotByKey: (key: string) => clearSnapshotByKey(key),
+  keepSnapshotDocuments: (...args: unknown[]) => keepSnapshotDocuments(...(args as [])),
 }));
 
 afterEach(cleanup);
-beforeEach(() => clearSnapshotByKey.mockClear());
+beforeEach(() => {
+  clearSnapshotByKey.mockClear();
+  keepSnapshotDocuments.mockClear();
+});
 
 const snapshot: RecoverableSnapshot = {
   documents: [
@@ -30,10 +39,20 @@ const snapshot: RecoverableSnapshot = {
   instanceId: 'dead-instance',
 };
 
-function renderPrompt() {
-  const onRecover = vi.fn();
+const older: RecoverableSnapshot = {
+  documents: [{ fileName: 'friday.xml', content: '<f/>' }],
+  timestamp: Date.now() - 3 * 24 * 3600_000,
+  sourceKey: 'tei-editor-autosave:older-instance',
+  instanceId: 'older-instance',
+};
+
+function renderPrompt(
+  snapshots: RecoverableSnapshot[] = [snapshot],
+  outcome: { failed: RecoverableSnapshot['documents']; persisted: boolean } = { failed: [], persisted: true },
+) {
+  const onRecover = vi.fn(async () => outcome);
   const onClose = vi.fn();
-  render(<RecoveryDialog snapshot={snapshot} onRecover={onRecover} onClose={onClose} />);
+  render(<RecoveryDialog snapshots={snapshots} onRecover={onRecover} onClose={onClose} />);
   return {
     onRecover,
     onClose,
@@ -44,23 +63,53 @@ function renderPrompt() {
 describe('RecoveryDialog', () => {
   it('names the documents it offers', () => {
     const { dialog } = renderPrompt();
-    expect(dialog).toHaveAccessibleDescription(/2 autosaved documents \(a\.xml, Untitled\)/);
+    expect(dialog).toHaveAccessibleDescription(/2 autosaved documents .*: a\.xml, Untitled \(/);
   });
 
-  it('Recover opens the documents and clears that record', () => {
+  it('Recover opens the documents and clears that record once they are stored again', async () => {
     const { onRecover, onClose } = renderPrompt();
     fireEvent.click(screen.getByRole('button', { name: 'Recover' }));
     expect(onRecover).toHaveBeenCalledWith(snapshot.documents);
-    expect(clearSnapshotByKey).toHaveBeenCalledTimes(1);
-    expect(clearSnapshotByKey).toHaveBeenCalledWith(snapshot.sourceKey);
     expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(clearSnapshotByKey).toHaveBeenCalledTimes(1));
+    expect(clearSnapshotByKey).toHaveBeenCalledWith(snapshot.sourceKey);
   });
 
-  it('the Discard button deletes the record', () => {
-    const { onRecover, onClose } = renderPrompt();
+  it('offers every record in one prompt and recovers them all (v0.6.2)', async () => {
+    const { onRecover } = renderPrompt([snapshot, older]);
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(/3 autosaved documents.*friday\.xml/);
+    fireEvent.click(screen.getByRole('button', { name: 'Recover' }));
+    expect(onRecover).toHaveBeenCalledWith([...snapshot.documents, ...older.documents]);
+    await waitFor(() => expect(clearSnapshotByKey).toHaveBeenCalledTimes(2));
+    expect(clearSnapshotByKey.mock.calls.map((c) => c[0]).sort()).toEqual(
+      [older.sourceKey, snapshot.sourceKey].sort(),
+    );
+  });
+
+  it('keeps every record when this instance could not store its own copy (v0.6.2 #4)', async () => {
+    const { onRecover } = renderPrompt([snapshot], { failed: [], persisted: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Recover' }));
+    await waitFor(() => expect(onRecover).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(clearSnapshotByKey).not.toHaveBeenCalled();
+    expect(keepSnapshotDocuments).not.toHaveBeenCalled();
+  });
+
+  it('keeps the documents that could not be opened (v0.6.2 #5)', async () => {
+    renderPrompt([snapshot, older], { failed: [snapshot.documents[1]], persisted: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Recover' }));
+    await waitFor(() => expect(keepSnapshotDocuments).toHaveBeenCalledTimes(1));
+    expect(keepSnapshotDocuments).toHaveBeenCalledWith(snapshot, [snapshot.documents[1]]);
+    expect(clearSnapshotByKey).toHaveBeenCalledWith(older.sourceKey);
+    expect(clearSnapshotByKey).not.toHaveBeenCalledWith(snapshot.sourceKey);
+  });
+
+  it('the Discard button deletes every offered record', () => {
+    const { onRecover, onClose } = renderPrompt([snapshot, older]);
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     expect(onRecover).not.toHaveBeenCalled();
     expect(clearSnapshotByKey).toHaveBeenCalledWith(snapshot.sourceKey);
+    expect(clearSnapshotByKey).toHaveBeenCalledWith(older.sourceKey);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

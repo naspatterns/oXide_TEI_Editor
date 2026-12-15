@@ -200,3 +200,23 @@ describe('a .rng handed over as a document (File › Open, drop, file tree)', ()
     expect(api.schema.schemasById['custom_poem']).toBeUndefined();
   });
 });
+
+describe('one prompt at a time (v0.6.2 #13)', () => {
+  it('a dropped schema plus a document declaring an unusable schema: the notice first, then the question', async () => {
+    const api = mount();
+    const xsdDoc = `<?xml-model href="doc.xsd" type="application/xml" schematypens="http://www.w3.org/2001/XMLSchema"?>\n<doc/>`;
+    act(() => {
+      api.intake.openDocument(POEM_RNG, 'poem.rng', null, null); // asks "use as schema?"
+      api.intake.openDocument(xsdDoc, 'doc.xml', null, null); // explains the XSD
+    });
+    await waitFor(() => expect(screen.getAllByRole('alertdialog')).toHaveLength(1));
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleName('스키마 알림');
+
+    // One Escape answers only the notice — it must not also pick
+    // "open as document" for the schema.
+    const tabs = api.editor.multiTabState.openDocuments.length;
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.getByRole('alertdialog')).toHaveAccessibleName('RELAX NG 스키마'));
+    expect(api.editor.multiTabState.openDocuments).toHaveLength(tabs);
+  });
+});

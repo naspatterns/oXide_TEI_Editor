@@ -119,3 +119,15 @@
 .problems-file .diag-list {
   padding: 2px 4px 4px 8px;
 }
+
+.problems-cancel-btn {
+  margin-left: 6px;
+}
+
+.problems-partial {
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--color-text);
+  border-left: 3px solid var(--color-warning);
+  border-bottom: 1px solid var(--color-border);
+}

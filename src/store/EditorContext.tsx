@@ -10,7 +10,8 @@ import { generateDocumentId, createNewDocument } from '../types/workspace';
 import { detectSchemaIdFromContent } from '../utils/schemaDetector';
 import { validationErrorsEqual } from '../utils/validationErrors';
 import { goToLineInView } from '../utils/goToLineInView';
-import { EditorContext, type LegacyEditorState } from './useEditor';
+import { contentFingerprint } from '../utils/contentFingerprint';
+import { EditorContext, type LegacyEditorState, type SaveResult } from './useEditor';
 
 const DEFAULT_CONTENT = `<?xml version="1.0" encoding="UTF-8"?>
 <?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_lite.rng" type="application/xml" schematypens="http://relaxng.org/ns/structure/1.0"?>
@@ -74,6 +75,7 @@ type Action =
   // Specific tab updates
   | { type: 'UPDATE_TAB_CONTENT'; id: string; content: string }
   | { type: 'MARK_TAB_SAVED'; id: string }
+  | { type: 'APPLY_SAVE_RESULT'; id: string; result: SaveResult }
   | { type: 'SET_TAB_ERRORS'; id: string; errors: ValidationError[] }
   | { type: 'SET_TAB_CURSOR'; id: string; line: number; column: number }
   | { type: 'SET_TAB_SCHEMA'; id: string; schemaId: string }
@@ -171,7 +173,10 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
         openDocuments: updateDocument(state.openDocuments, state.activeDocumentId, {
           fileName: action.fileName ?? 'Untitled.xml',
           fileHandle: action.fileHandle,
-          filePath: action.filePath ?? null,
+          // `undefined` = keep the path. Saving used to pass no path and
+          // so erased it: the explorer / Problems panel then opened a second
+          // tab on the same file and relative schema lookup lost its base.
+          ...(action.filePath !== undefined ? { filePath: action.filePath } : {}),
         }),
       };
     }
@@ -268,6 +273,33 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
           isDirty: false,
         }),
       };
+
+    // The outcome of a save, applied to the document that was SAVED — not the
+    // active one, which may have changed during the write (v0.6.2). The tab
+    // becomes clean only if its text is still exactly what was written.
+    case 'APPLY_SAVE_RESULT': {
+      const doc = state.openDocuments.find(d => d.id === action.id);
+      if (!doc) return state;
+      const { result } = action;
+      if (result.downloaded) {
+        // Best-effort browser download: nothing durable to point at; the
+        // document stays dirty (audit #14).
+        return {
+          ...state,
+          openDocuments: updateDocument(state.openDocuments, action.id, { fileName: result.fileName }),
+        };
+      }
+      return {
+        ...state,
+        openDocuments: updateDocument(state.openDocuments, action.id, {
+          fileName: result.fileName,
+          fileHandle: result.fileHandle,
+          ...(result.filePath !== undefined ? { filePath: result.filePath } : {}),
+          diskFingerprint: result.fileHandle ? contentFingerprint(result.savedContent) : null,
+          isDirty: doc.content !== result.savedContent,
+        }),
+      };
+    }
 
     case 'SET_TAB_ERRORS': {
       const target = state.openDocuments.find(d => d.id === action.id);
@@ -419,6 +451,8 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       const doc = createNewDocument(fileName, content, detectSchemaIdFromContent(content) ?? 'tei_lite');
       doc.fileHandle = fileHandle;
       doc.filePath = filePath;
+      // What this tab believes is on disk (save-conflict check, v0.6.2).
+      doc.diskFingerprint = fileHandle ? contentFingerprint(content) : null;
       dispatch({ type: 'OPEN_TAB', document: doc });
     },
     [],
@@ -449,6 +483,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
 
   const updateTabContent = useCallback((id: string, content: string) => dispatch({ type: 'UPDATE_TAB_CONTENT', id, content }), []);
   const markTabSaved = useCallback((id: string) => dispatch({ type: 'MARK_TAB_SAVED', id }), []);
+  const applySaveResult = useCallback((id: string, result: SaveResult) => dispatch({ type: 'APPLY_SAVE_RESULT', id, result }), []);
   const setTabErrors = useCallback((id: string, errors: ValidationError[]) => dispatch({ type: 'SET_TAB_ERRORS', id, errors }), []);
   const setTabCursor = useCallback((id: string, line: number, column: number) => dispatch({ type: 'SET_TAB_CURSOR', id, line, column }), []);
   const setDocumentSchemaId = useCallback((id: string, schemaId: string) => dispatch({ type: 'SET_TAB_SCHEMA', id, schemaId }), []);
@@ -495,6 +530,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       setViewMode,
       updateTabContent,
       markTabSaved,
+      applySaveResult,
       setTabErrors,
       setTabCursor,
       setDocumentSchemaId,
@@ -525,6 +561,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       setViewMode,
       updateTabContent,
       markTabSaved,
+      applySaveResult,
       setTabErrors,
       setTabCursor,
       setDocumentSchemaId,

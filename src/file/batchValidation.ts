@@ -66,13 +66,17 @@ export async function runBatchValidation(
   resolveSchema: SchemaResolver,
   schematron: SchematronSchema | null,
   onProgress?: (progress: BatchProgress) => void,
+  options: { signal?: AbortSignal; stats?: { skipped: number } } = {},
 ): Promise<BatchFileResult[]> {
   const files = flattenFileNodes(tree);
   const results: BatchFileResult[] = [];
+  const { signal, stats } = options;
 
   for (let i = 0; i < files.length; i++) {
     const node = files[i];
     onProgress?.({ done: i, total: files.length, currentPath: node.path });
+    // Cancelled (or the workspace went away): stop with what was checked.
+    if (signal?.aborted) return results;
 
     let errors: ValidationError[];
     let schemaId = 'tei_lite';
@@ -83,7 +87,10 @@ export async function runBatchValidation(
       const content = await readFileContent(node.handle as FileSystemFileHandle);
       // A schema file sitting in the project is not a document to validate —
       // it used to be reported as hundreds of "Unknown element" errors.
-      if (isRelaxNgSchema(content, node.name)) continue;
+      if (isRelaxNgSchema(content, node.name)) {
+        if (stats) stats.skipped++;
+        continue;
+      }
 
       schemaId = detectSchemaIdFromContent(content) ?? 'tei_lite';
       const schema = await resolveSchema(schemaId, { path: node.path, content });

@@ -19,24 +19,29 @@ const ws = vi.hoisted(() => ({
     total: 0,
   },
   findFileNode: vi.fn(),
+  cancelBatch: vi.fn(),
 }));
-const ed = vi.hoisted(() => ({ openFileAsTab: vi.fn(), goToLine: vi.fn() }));
+const ed = vi.hoisted(() => ({ goToLine: vi.fn() }));
 const runBatch = vi.hoisted(() => vi.fn());
-const readFileContent = vi.hoisted(() => vi.fn());
+const intake = vi.hoisted(() => ({ openFileHandle: vi.fn() }));
+const toast = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn() }));
 
 vi.mock('../src/store/useWorkspace', () => ({ useWorkspace: () => ws }));
 vi.mock('../src/store/useEditor', () => ({ useEditor: () => ed }));
 vi.mock('../src/hooks/useBatchValidation', () => ({ useBatchValidation: () => runBatch }));
-vi.mock('../src/file/fileSystemAccess', () => ({ readFileContent }));
+vi.mock('../src/components/SchemaIntake/useSchemaIntake', () => ({ useSchemaIntake: () => intake }));
+vi.mock('../src/components/Toast/useToast', () => ({ useToast: () => toast }));
 
 function resetState() {
   ws.state = { rootHandle: null };
   ws.batch = { results: null, running: false, done: 0, total: 0 };
   ws.findFileNode.mockReset();
-  ed.openFileAsTab.mockReset();
+  ws.cancelBatch.mockReset();
   ed.goToLine.mockReset();
   runBatch.mockReset();
-  readFileContent.mockReset();
+  intake.openFileHandle.mockReset();
+  toast.error.mockReset();
+  toast.warning.mockReset();
 }
 
 beforeEach(resetState);
@@ -125,7 +130,7 @@ describe('ProblemsPanel diagnostic navigation (#U6)', () => {
     ws.state = { rootHandle: {} };
     const handle = { kind: 'file' };
     ws.findFileNode.mockReturnValue({ type: 'file', name: 'poem.xml', handle });
-    readFileContent.mockResolvedValue('<TEI/>');
+    intake.openFileHandle.mockResolvedValue('opened');
     ws.batch = {
       results: [
         {
@@ -143,14 +148,15 @@ describe('ProblemsPanel diagnostic navigation (#U6)', () => {
     };
     render(<ProblemsPanel />);
 
-    // Click the diagnostic; the async readFileContent → openFileAsTab chain
-    // must settle before the goToLine timers.
+    // Click the diagnostic; the async openFileHandle chain must settle
+    // before the goToLine timers.
     await act(async () => {
       fireEvent.click(screen.getByText('Unknown element <foo>'));
     });
 
     expect(ws.findFileNode).toHaveBeenCalledWith('nested/poem.xml');
-    expect(ed.openFileAsTab).toHaveBeenCalledWith('<TEI/>', 'poem.xml', handle, 'nested/poem.xml');
+    // Through SchemaIntake: deduped by path AND by file identity (v0.6.2).
+    expect(intake.openFileHandle).toHaveBeenCalledWith(handle, { filePath: 'nested/poem.xml' });
 
     // goToLine fires on 50ms + 400ms timers.
     await act(async () => {
@@ -172,7 +178,7 @@ describe('ProblemsPanel grouping (v0.5.2)', () => {
     ws.state = { rootHandle: {} };
     const handle = { kind: 'file' };
     ws.findFileNode.mockReturnValue({ type: 'file', name: 'poem.xml', handle });
-    readFileContent.mockResolvedValue('<TEI/>');
+    intake.openFileHandle.mockResolvedValue('opened');
     const errors = [3, 7, 11].map((line) => ({ line, column: 1, message: 'Unknown element <foo>', severity: 'error' }));
     ws.batch = {
       results: [
@@ -194,5 +200,71 @@ describe('ProblemsPanel grouping (v0.5.2)', () => {
       vi.advanceTimersByTime(500);
     });
     expect(ed.goToLine).toHaveBeenCalledWith(7);
+  });
+});
+
+describe('ProblemsPanel v0.6.2 (cancel, partial results, dead clicks)', () => {
+  const result = {
+    path: 'nested/poem.xml',
+    fileName: 'poem.xml',
+    schemaId: 'tei_all',
+    errorCount: 1,
+    warningCount: 0,
+    errors: [{ line: 12, column: 3, message: 'Unknown element <foo>', severity: 'error' }],
+  };
+
+  it('offers Cancel while a run is going', () => {
+    ws.state = { rootHandle: {} };
+    ws.batch = { results: null, running: true, done: 2, total: 5 };
+    render(<ProblemsPanel />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel workspace validation' }));
+    expect(ws.cancelBatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('labels the results of a cancelled run as partial and never says "All files valid"', () => {
+    ws.state = { rootHandle: {} };
+    ws.batch = {
+      results: [{ path: 'a.xml', fileName: 'a.xml', schemaId: 'tei_lite', errors: [], errorCount: 0, warningCount: 0 }],
+      running: false,
+      done: 1,
+      total: 4,
+      cancelled: true,
+      skipped: 0,
+    } as typeof ws.batch;
+    render(<ProblemsPanel />);
+    expect(screen.getByRole('status')).toHaveTextContent('Cancelled — partial results: only 1 of 4 files were checked.');
+    expect(screen.queryByText('✓ All files valid')).toBeNull();
+    expect(screen.getByText('No problems in the files checked so far')).toBeInTheDocument();
+  });
+
+  it('says how many schema files were skipped', () => {
+    ws.state = { rootHandle: {} };
+    ws.batch = { results: [], running: false, done: 2, total: 2, cancelled: false, skipped: 2 } as typeof ws.batch;
+    render(<ProblemsPanel />);
+    expect(screen.getByText(/0 files checked \(2 schema files skipped\)/)).toBeInTheDocument();
+  });
+
+  it('a row whose file cannot be read is not a dead click: it explains (#8)', async () => {
+    ws.state = { rootHandle: {} };
+    ws.findFileNode.mockReturnValue({ type: 'file', name: 'poem.xml', handle: {} });
+    intake.openFileHandle.mockRejectedValue(new Error('A requested file could not be found'));
+    ws.batch = { results: [result], running: false, done: 1, total: 1 };
+    render(<ProblemsPanel />);
+    await act(async () => {
+      fireEvent.click(screen.getByText('Unknown element <foo>'));
+    });
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Could not open nested/poem.xml'), 8000);
+    expect(ed.goToLine).not.toHaveBeenCalled();
+  });
+
+  it('a row whose file left the folder explains instead of doing nothing (#8)', async () => {
+    ws.state = { rootHandle: {} };
+    ws.findFileNode.mockReturnValue(null);
+    ws.batch = { results: [result], running: false, done: 1, total: 1 };
+    render(<ProblemsPanel />);
+    await act(async () => {
+      fireEvent.click(screen.getByText('Unknown element <foo>'));
+    });
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('no longer in the open folder'), 8000);
   });
 });

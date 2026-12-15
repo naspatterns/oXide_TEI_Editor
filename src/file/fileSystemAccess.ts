@@ -199,6 +199,33 @@ export async function openDirectory(): Promise<{
   return { handle, name: handle.name };
 }
 
+/** Folders a tree scan could not show completely (v0.6.2). */
+export interface FileTreeScanReport {
+  /** Paths ('' = the root) whose listing failed. */
+  unreadable: string[];
+  /** Paths of folders below the depth limit, which were not scanned. */
+  tooDeep: string[];
+}
+
+/** One user-facing sentence about folders the tree could not show (or null). */
+export function describeTreeScanProblems(report: FileTreeScanReport): string | null {
+  const parts: string[] = [];
+  if (report.unreadable.length > 0) {
+    const names = report.unreadable.slice(0, 3).join(', ');
+    parts.push(
+      `${report.unreadable.length} folder${report.unreadable.length === 1 ? '' : 's'} could not be read (${names}${report.unreadable.length > 3 ? ', …' : ''})`,
+    );
+  }
+  if (report.tooDeep.length > 0) {
+    parts.push(
+      `${report.tooDeep.length} folder${report.tooDeep.length === 1 ? ' is' : 's are'} nested too deeply to scan (${report.tooDeep[0]}${report.tooDeep.length > 1 ? ', …' : ''})`,
+    );
+  }
+  return parts.length > 0
+    ? `The file tree is incomplete: ${parts.join('; ')}. Files there are not shown and not validated.`
+    : null;
+}
+
 /**
  * Build a file tree from a directory handle.
  * Only includes XML files and directories containing XML files.
@@ -206,13 +233,20 @@ export async function openDirectory(): Promise<{
  * @param dirHandle - The directory handle to scan
  * @param basePath - Base path for relative paths (empty for root)
  * @param maxDepth - Maximum depth to scan (default 10)
+ * @param report - Collects the folders that could not be read or were too
+ *   deep, so the caller can say the tree is incomplete instead of silently
+ *   showing part of it.
  */
 export async function buildFileTree(
   dirHandle: FileSystemDirectoryHandle,
   basePath: string = '',
   maxDepth: number = 10,
+  report?: FileTreeScanReport,
 ): Promise<FileTreeNode[]> {
-  if (maxDepth <= 0) return [];
+  if (maxDepth <= 0) {
+    report?.tooDeep.push(basePath || dirHandle.name);
+    return [];
+  }
 
   const nodes: FileTreeNode[] = [];
 
@@ -229,6 +263,7 @@ export async function buildFileTree(
           handle as FileSystemDirectoryHandle,
           path,
           maxDepth - 1,
+          report,
         );
 
         // Only include directories that have XML files (directly or nested)
@@ -257,6 +292,7 @@ export async function buildFileTree(
     }
   } catch (error) {
     console.warn('Error scanning directory:', error);
+    report?.unreadable.push(basePath || dirHandle.name);
   }
 
   // Sort: directories first, then files, both alphabetically

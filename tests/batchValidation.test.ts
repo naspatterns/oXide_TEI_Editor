@@ -196,3 +196,35 @@ describe('runBatchValidation', () => {
     expect(results[0].errors[0].message).toMatch(/"TEI All" could not be loaded — only well-formedness/);
   });
 });
+
+describe('cancellation and skipped files (v0.6.2 #7)', () => {
+  const RNG = `<grammar xmlns="http://relaxng.org/ns/structure/1.0"><start><element name="a"><empty/></element></start></grammar>`;
+
+  it('stops at the next file once the signal is aborted and returns what was checked', async () => {
+    const tree = [1, 2, 3, 4].map((n) => fakeFile(`f${n}.xml`, `f${n}.xml`, VALID_TEI));
+    const controller = new AbortController();
+    const results = await runBatchValidation(
+      tree,
+      async () => teiLite,
+      null,
+      ({ done }) => {
+        if (done === 2) controller.abort();
+      },
+      { signal: controller.signal },
+    );
+    expect(results.map((r) => r.path)).toEqual(['f1.xml', 'f2.xml']);
+  });
+
+  it('counts the schema files it skips', async () => {
+    const stats = { skipped: 0 };
+    const results = await runBatchValidation(
+      [fakeFile('doc.xml', 'doc.xml', VALID_TEI), fakeFile('s.rng', 's.rng', RNG)],
+      async () => teiLite,
+      null,
+      undefined,
+      { stats },
+    );
+    expect(results).toHaveLength(1);
+    expect(stats.skipped).toBe(1);
+  });
+});

@@ -2,7 +2,8 @@ import { useCallback } from 'react';
 import { useWorkspace } from '../../store/useWorkspace';
 import { useEditor } from '../../store/useEditor';
 import { useBatchValidation } from '../../hooks/useBatchValidation';
-import { readFileContent } from '../../file/fileSystemAccess';
+import { useSchemaIntake } from '../SchemaIntake/useSchemaIntake';
+import { useToast } from '../Toast/useToast';
 import type { BatchFileResult } from '../../file/batchValidation';
 import type { ValidationError } from '../../types/schema';
 import { GroupedDiagnosticList } from '../Diagnostics/GroupedDiagnosticList';
@@ -17,22 +18,28 @@ import './ProblemsPanel.css';
  * opens the file (deduped by path) at the offending line.
  */
 export function ProblemsPanel() {
-  const { state, batch, findFileNode } = useWorkspace();
-  const { openFileAsTab, goToLine } = useEditor();
+  const { state, batch, findFileNode, cancelBatch } = useWorkspace();
+  const { goToLine } = useEditor();
+  const { openFileHandle } = useSchemaIntake();
+  const toast = useToast();
   const runBatch = useBatchValidation();
 
   const handleDiagnosticClick = useCallback(
     async (result: BatchFileResult, error: ValidationError) => {
       const node = findFileNode(result.path);
-      if (!node || node.type !== 'file') return;
+      if (!node || node.type !== 'file') {
+        toast.warning(`${result.path} is no longer in the open folder — refresh the file tree or validate again.`, 8000);
+        return;
+      }
 
       try {
-        const content = await readFileContent(node.handle as FileSystemFileHandle);
-        // OPEN_TAB dedupes by filePath: an already-open (possibly dirty) tab
-        // is simply activated — its content is NOT overwritten.
-        openFileAsTab(content, node.name, node.handle as FileSystemFileHandle, result.path);
-      } catch {
-        return; // File unreadable (moved/permission) — nothing to navigate to.
+        // An already-open (possibly dirty) tab on the same file is simply
+        // activated — its content is NOT overwritten.
+        const outcome = await openFileHandle(node.handle as FileSystemFileHandle, { filePath: result.path });
+        if (outcome === 'schema') return;
+      } catch (err) {
+        toast.error(`Could not open ${result.path}: ${err instanceof Error ? err.message : 'unknown error'}`, 8000);
+        return;
       }
 
       // The editor remounts asynchronously when a new tab opens, and
@@ -41,7 +48,7 @@ export function ProblemsPanel() {
       setTimeout(() => goToLine(error.line), 50);
       setTimeout(() => goToLine(error.line), 400);
     },
-    [findFileNode, openFileAsTab, goToLine],
+    [findFileNode, openFileHandle, goToLine, toast],
   );
 
   const hasWorkspace = state.rootHandle !== null;
@@ -56,12 +63,21 @@ export function ProblemsPanel() {
         <span className="problems-title">Problems</span>
         <button
           className="problems-run-btn"
-          onClick={runBatch}
+          onClick={() => void runBatch()}
           disabled={!hasWorkspace || batch.running}
           title={hasWorkspace ? 'Validate every XML file in the workspace' : 'Open a project folder first'}
         >
           {batch.running ? `Validating… ${batch.done}/${batch.total}` : 'Validate workspace'}
         </button>
+        {batch.running && (
+          <button
+            className="problems-run-btn problems-cancel-btn"
+            onClick={cancelBatch}
+            aria-label="Cancel workspace validation"
+          >
+            Cancel
+          </button>
+        )}
       </div>
 
       {!hasWorkspace && (
@@ -77,14 +93,22 @@ export function ProblemsPanel() {
 
       {results !== null && !batch.running && (
         <>
+          {batch.cancelled && (
+            <div className="problems-partial" role="status">
+              Cancelled — partial results: only {results.length} of {batch.total} file{batch.total === 1 ? '' : 's'} were checked.
+            </div>
+          )}
           <div className="problems-summary">
-            {results.length} file{results.length === 1 ? '' : 's'} checked ·{' '}
+            {results.length} file{results.length === 1 ? '' : 's'} checked
+            {batch.skipped > 0 && ` (${batch.skipped} schema file${batch.skipped === 1 ? '' : 's'} skipped)`} ·{' '}
             <span className="problems-count-error">{totalErrors} error{totalErrors === 1 ? '' : 's'}</span> ·{' '}
             <span className="problems-count-warning">{totalWarnings} warning{totalWarnings === 1 ? '' : 's'}</span>
           </div>
 
           {dirtyResults.length === 0 ? (
-            <div className="problems-clean">✓ All files valid</div>
+            <div className="problems-clean">
+              {batch.cancelled ? 'No problems in the files checked so far' : '✓ All files valid'}
+            </div>
           ) : (
             <div className="problems-list">
               {dirtyResults.map(result => (

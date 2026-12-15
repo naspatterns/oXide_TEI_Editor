@@ -23,6 +23,18 @@ export interface LegacyEditorState {
   outlineFontSize: number;
 }
 
+/** What a save wrote, for `applySaveResult` (v0.6.2). */
+export interface SaveResult {
+  fileName: string;
+  fileHandle: FileSystemFileHandle | null;
+  /** New workspace path; `undefined` keeps the current one, null clears it. */
+  filePath?: string | null;
+  /** The exact text that was written. */
+  savedContent: string;
+  /** Browser-download fallback: nothing durable was written. */
+  downloaded?: boolean;
+}
+
 export interface EditorContextValue {
   /** Multi-tab state */
   multiTabState: MultiTabEditorState;
@@ -65,6 +77,12 @@ export interface EditorContextValue {
   // Specific tab updates
   updateTabContent: (id: string, content: string) => void;
   markTabSaved: (id: string) => void;
+  /**
+   * Record a finished save on the document `id` (not the active one): file
+   * name/handle/path, the on-disk fingerprint, and clean only if the tab's
+   * text still equals what was written.
+   */
+  applySaveResult: (id: string, result: SaveResult) => void;
   setTabErrors: (id: string, errors: ValidationError[]) => void;
   setTabCursor: (id: string, line: number, column: number) => void;
   /** Associate a schema id with a specific document (M3 per-doc schema) */

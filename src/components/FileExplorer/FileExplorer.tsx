@@ -11,7 +11,7 @@ import './FileExplorer.css';
 
 export function FileExplorer() {
   const { state, isSupported, openWorkspace, closeWorkspace, refreshFileTree } = useWorkspace();
-  const { openDocument, loadSchemaText } = useSchemaIntake();
+  const { openDocument, openFileHandle, loadSchemaText } = useSchemaIntake();
   const toast = useToast();
 
   // Context menu state
@@ -26,13 +26,14 @@ export function FileExplorer() {
       if (handle.kind !== 'file') return;
 
       try {
-        const content = await readFileContent(handle as FileSystemFileHandle);
-        openDocument(content, handle.name, handle as FileSystemFileHandle, path);
+        // An already-open file (also one opened through the picker) is
+        // switched to, never opened in a second tab.
+        await openFileHandle(handle as FileSystemFileHandle, { filePath: path });
       } catch (error) {
         toast.error(`Could not open ${handle.name}: ${error instanceof Error ? error.message : 'unknown error'}`, 8000);
       }
     },
-    [openDocument, toast],
+    [openFileHandle, toast],
   );
 
   // Use a schema file from the tree for the active document
@@ -111,13 +112,14 @@ export function FileExplorer() {
   const handleOpenSingleFile = useCallback(async () => {
     try {
       const { content, fileName, fileHandle } = await openFile();
-      openDocument(content, fileName, fileHandle, null);
+      if (fileHandle) await openFileHandle(fileHandle, { content });
+      else openDocument(content, fileName, null, null);
     } catch (error) {
       if (!isUserCancelledError(error)) {
         toast.error(`Could not open file: ${error instanceof Error ? error.message : 'unknown error'}`, 8000);
       }
     }
-  }, [openDocument, toast]);
+  }, [openDocument, openFileHandle, toast]);
 
   // Not supported in this browser (directory picker)
   if (!isSupported) {

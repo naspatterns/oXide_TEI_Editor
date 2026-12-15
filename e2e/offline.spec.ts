@@ -89,3 +89,137 @@ test('a new version waits, is announced, and takes over only on "Reload"', async
     writeFileSync(swPath, original);
   }
 });
+
+// ─── v0.6.2: several deploys, several tabs ──────────────────────────────────
+
+/**
+ * "Deploy" build N: a new cache stamp in sw.js and a marker in index.html, so
+ * the build a page runs can be told apart. Returns a restore function.
+ */
+function deployer() {
+  const swPath = 'dist/sw.js';
+  const htmlPath = 'dist/index.html';
+  const sw = readFileSync(swPath, 'utf8');
+  const html = readFileSync(htmlPath, 'utf8');
+  const stamp = /const CACHE_VERSION = '([^']+)'/.exec(sw)![1];
+  return {
+    original: `oxide-tei-v${stamp}`,
+    cacheOf: (n: number) => `oxide-tei-v${stamp}z${n}`,
+    deploy(n: number) {
+      writeFileSync(swPath, sw.replace(`'${stamp}'`, `'${stamp}z${n}'`));
+      writeFileSync(htmlPath, html.replace('<head>', `<head><!-- e2e-build-${n} -->`));
+    },
+    restore() {
+      writeFileSync(swPath, sw);
+      writeFileSync(htmlPath, html);
+    },
+  };
+}
+
+async function controlled(page: import('@playwright/test').Page) {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await expect
+    .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
+    .toBe(true);
+}
+
+const checkForUpdate = (page: import('@playwright/test').Page) =>
+  page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    await registration?.update();
+  });
+
+const notices = (page: import('@playwright/test').Page) =>
+  page.getByRole('alert').filter({ hasText: /new version of oXide is ready|oXide was updated in another tab/ });
+
+test('two deploys, two tabs: Reload works in both, the other tab’s build stays cached, offline serves the new build', async ({
+  page,
+  context,
+}) => {
+  const build = deployer();
+  await gotoApp(page);
+  await controlled(page);
+  await page.reload();
+  await controlled(page);
+  const other = await context.newPage();
+  await gotoApp(other);
+  await controlled(other);
+
+  try {
+    build.deploy(2);
+    await checkForUpdate(page);
+    await expect(notices(page)).toHaveCount(1);
+    build.deploy(3); // a second deploy before anyone clicks
+    await checkForUpdate(page);
+    await expect
+      .poll(() =>
+        page.evaluate(async () => {
+          const registration = await navigator.serviceWorker.getRegistration();
+          return registration?.waiting ? 'waiting' : 'none';
+        }),
+      )
+      .toBe('waiting');
+    await page.waitForTimeout(500);
+    await expect(notices(page)).toHaveCount(1); // never stacked
+
+    // Reload in the first tab activates the NEWEST version (build 3).
+    const reloaded = page.waitForEvent('load');
+    await notices(page).getByRole('button', { name: 'Reload' }).click();
+    await reloaded;
+    await expect(page.locator('html')).toBeAttached();
+    expect(await page.content()).toContain('e2e-build-3');
+
+    // The other tab still runs build 1: its cache is kept, the never-activated
+    // build 2 is gone.
+    await expect
+      .poll(() => other.evaluate(async () => (await caches.keys()).sort()))
+      .toEqual(expect.arrayContaining([build.original, build.cacheOf(3)]));
+    const keys = await other.evaluate(async () => caches.keys());
+    expect(keys).not.toContain(build.cacheOf(2));
+    // …and still works: TEI All (a lazily loaded chunk) loads there.
+    await openDocument(other, 'all.xml', teiDoc('<p>x</p>'));
+    await expect(statusBar(other)).toContainText('TEI All (588)');
+
+    // The other tab is told, and its Reload is not a no-op.
+    await expect(notices(other)).toHaveCount(1);
+    const otherReloaded = other.waitForEvent('load');
+    await notices(other).getByRole('button', { name: 'Reload' }).click();
+    await otherReloaded;
+    expect(await other.content()).toContain('e2e-build-3');
+
+    // Offline start after the update: the NEW build's shell, not the old one.
+    await context.setOffline(true);
+    await other.reload();
+    await expect(statusBar(other)).toContainText('TEI Lite (140)');
+    expect(await other.content()).toContain('e2e-build-3');
+  } finally {
+    await context.setOffline(false);
+    build.restore();
+    await other.close();
+  }
+});
+
+test('a tab that never clicks Reload keeps working across deploys', async ({ page, context }) => {
+  const build = deployer();
+  await gotoApp(page);
+  await controlled(page);
+  await page.reload();
+  await controlled(page);
+  try {
+    build.deploy(2);
+    await checkForUpdate(page);
+    build.deploy(3);
+    await checkForUpdate(page);
+    await expect(notices(page)).toHaveCount(1);
+    // Never clicked: the page keeps running its own build, lazy chunks included,
+    // also offline.
+    await context.setOffline(true);
+    await openDocument(page, 'all.xml', teiDoc('<p>x</p>'));
+    await expect(statusBar(page)).toContainText('TEI All (588)');
+  } finally {
+    await context.setOffline(false);
+    build.restore();
+  }
+});

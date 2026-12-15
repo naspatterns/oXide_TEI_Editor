@@ -6,7 +6,7 @@
  *  - the snapshot function is re-read at every tick (ref pattern in App)
  *  - an empty snapshot clears this instance's record instead of writing one
  *  - collectSnapshots reads OTHER instances' records, migrates the legacy
- *    formats, and GC's records older than 24h
+ *    formats, and never deletes a record for its age (v0.6.2)
  *  - pickRecoverable never offers a record owned by a live instance, always
  *    offers legacy (instanceId null), and picks the most recent otherwise
  */
@@ -20,6 +20,7 @@ import {
   pickRecoverable,
   clearSnapshotByKey,
   clearAutoSave,
+  keepSnapshotDocuments,
   INSTANCE_ID,
   type AutosavedDocument,
   type RecoverableSnapshot,
@@ -144,13 +145,15 @@ describe('collectSnapshots', () => {
     expect(result[0].documents).toEqual([{ fileName: 'old.xml', content: '<old/>' }]);
   });
 
-  it('GC deletes records older than 24h and does not return them', async () => {
+  it('never deletes a record for its age (v0.6.2: a Friday crash is still offered on Monday)', async () => {
     stubStore({
-      [`${PREFIX}:stale`]: { instanceId: 'stale', documents: [{ fileName: 's.xml', content: 'q' }], timestamp: BASE - DAY - 1 },
+      [`${PREFIX}:weekend`]: { instanceId: 'weekend', documents: [{ fileName: 's.xml', content: 'q' }], timestamp: BASE - 3 * DAY },
+      [`${PREFIX}:ancient`]: { instanceId: 'ancient', documents: [{ fileName: 'o.xml', content: 'r' }], timestamp: BASE - 400 * DAY },
+      [PREFIX]: { documents: [{ fileName: 'legacy.xml', content: 'l' }], timestamp: BASE - 30 * DAY },
     });
     const result = await collectSnapshots();
-    expect(result).toHaveLength(0);
-    expect(mockDel).toHaveBeenCalledWith(`${PREFIX}:stale`);
+    expect(result.map((r) => r.sourceKey).sort()).toEqual([PREFIX, `${PREFIX}:ancient`, `${PREFIX}:weekend`]);
+    expect(mockDel).not.toHaveBeenCalled();
   });
 
   it('reports read failures through onError and returns empty', async () => {
@@ -174,33 +177,70 @@ describe('pickRecoverable', () => {
 
   it('never offers a record owned by a live instance', () => {
     const live = new Set(['A']);
-    expect(pickRecoverable([mk('A', BASE)], live)).toBeNull();
+    expect(pickRecoverable([mk('A', BASE)], live)).toEqual([]);
   });
 
   it('offers a crashed (non-live) instance record even if recent', () => {
     const live = new Set(['A']); // A is live, B crashed
     const picked = pickRecoverable([mk('B', BASE)], live);
-    expect(picked?.instanceId).toBe('B');
+    expect(picked.map((p) => p.instanceId)).toEqual(['B']);
   });
 
   it('always offers legacy records (instanceId null)', () => {
-    expect(pickRecoverable([mk(null, BASE)], new Set())?.instanceId).toBeNull();
+    expect(pickRecoverable([mk(null, BASE)], new Set()).map((p) => p.instanceId)).toEqual([null]);
   });
 
-  it('picks the most recent eligible record', () => {
+  it('offers EVERY eligible record, newest first (v0.6.2: an older one cannot hide behind a newer one)', () => {
     const picked = pickRecoverable(
       [mk('B', BASE - 10_000), mk('C', BASE), mk('D', BASE - 5000)],
       new Set(),
     );
-    expect(picked?.instanceId).toBe('C');
+    expect(picked.map((p) => p.instanceId)).toEqual(['C', 'D', 'B']);
   });
 
-  it('skips live and picks the newest of the rest', () => {
+  it('skips live records and offers the rest', () => {
     const picked = pickRecoverable(
-      [mk('A', BASE), mk('B', BASE - 1000)],
+      [mk('A', BASE), mk('B', BASE - 1000), mk(null, BASE - 9 * DAY)],
       new Set(['A']),
     );
-    expect(picked?.instanceId).toBe('B');
+    expect(picked.map((p) => p.instanceId)).toEqual(['B', null]);
+  });
+});
+
+describe('keepSnapshotDocuments (v0.6.2)', () => {
+  const snap: RecoverableSnapshot = {
+    instanceId: 'dead',
+    timestamp: BASE - DAY,
+    sourceKey: `${PREFIX}:dead`,
+    documents: [
+      { fileName: 'a.xml', content: 'A' },
+      { fileName: 'b.xml', content: 'B' },
+    ],
+  };
+
+  it('rewrites the record with only the documents left', async () => {
+    await keepSnapshotDocuments(snap, [snap.documents[1]]);
+    expect(mockSet).toHaveBeenCalledWith(`${PREFIX}:dead`, {
+      instanceId: 'dead',
+      documents: [{ fileName: 'b.xml', content: 'B' }],
+      timestamp: BASE - DAY,
+    });
+  });
+
+  it('deletes the record when nothing is left', async () => {
+    await keepSnapshotDocuments(snap, []);
+    expect(mockDel).toHaveBeenCalledWith(`${PREFIX}:dead`);
+    expect(mockSet).not.toHaveBeenCalled();
+  });
+});
+
+describe('saveSnapshotToIDB result (v0.6.2)', () => {
+  it('resolves true when written and false when storage fails', async () => {
+    expect(await saveSnapshotToIDB([{ fileName: 'a.xml', content: 'A' }])).toBe(true);
+    mockSet.mockRejectedValueOnce(new Error('quota'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await saveSnapshotToIDB([{ fileName: 'a.xml', content: 'A' }])).toBe(false);
+    warn.mockRestore();
   });
 });
 

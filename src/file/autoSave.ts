@@ -12,6 +12,12 @@
  * timestamp heuristic (a just-crashed instance's record is recent yet must
  * still be offered; a live sibling's record is recent and must NOT be).
  *
+ * RETENTION (v0.6.2): a record is deleted only when its documents were
+ * recovered into a live instance (and that instance's own copy is stored) or
+ * the user pressed Discard. Never by age: a crash on Friday must still be
+ * offered on Monday. Every recoverable record is offered at once, so an older
+ * one cannot hide behind a newer one. Dismissing the prompt keeps them all.
+ *
  * All read/write entry points accept an optional `onError` callback so the
  * UI layer can surface failures (e.g. Private Mode in Firefox/Safari)
  * instead of relying on console warnings nobody will see.
@@ -24,7 +30,6 @@ const LIVENESS_CHANNEL = 'oxide-autosave-liveness';
 // deterministic). Kept generous so a briefly-busy sibling still answers in time.
 const LIVENESS_WAIT_MS = 1000;
 const AUTOSAVE_INTERVAL = 30_000; // 30 seconds
-const MAX_AGE_MS = 24 * 60 * 60 * 1000; // records older than this are GC'd
 
 /** Stable per-page-load identifier for this app instance. */
 function generateInstanceId(): string {
@@ -106,19 +111,21 @@ export function stopAutoSave() {
 export async function saveSnapshotToIDB(
   documents: AutosavedDocument[],
   onError?: AutosaveErrorHandler,
-): Promise<void> {
+): Promise<boolean> {
   try {
     if (documents.length === 0) {
       await del(SELF_KEY);
-      return;
+      return true;
     }
     const data: InstanceSnapshot = { instanceId: INSTANCE_ID, documents, timestamp: Date.now() };
     await set(SELF_KEY, data);
+    return true;
   } catch (error) {
     // IndexedDB unavailable (Private Mode, quota exceeded, ...) — log and
     // hand the error to the caller so the UI can decide how to react.
     console.warn('Autosave unavailable (IndexedDB error):', error);
     onError?.('save', error);
+    return false;
   }
 }
 
@@ -257,7 +264,7 @@ function migrateLegacy(value: LegacyMultiDoc | LegacySingleDoc | undefined): { d
 
 /**
  * Read every OTHER instance's snapshot from IndexedDB (plus a migrated legacy
- * record if present). GC's records older than 24h as a side effect. Pure of
+ * record if present). Deletes nothing — see RETENTION above. Pure of
  * liveness — see {@link pickRecoverable}.
  *
  * Exported for tests.
@@ -266,7 +273,6 @@ export async function collectSnapshots(onError?: AutosaveErrorHandler): Promise<
   try {
     const allKeys = await keys();
     const out: RecoverableSnapshot[] = [];
-    const now = Date.now();
 
     for (const rawKey of allKeys) {
       if (typeof rawKey !== 'string') continue;
@@ -275,22 +281,14 @@ export async function collectSnapshots(onError?: AutosaveErrorHandler): Promise<
       if (rawKey === AUTOSAVE_PREFIX) {
         // Pre-P2 legacy single record
         const migrated = migrateLegacy(await get(rawKey));
-        if (migrated && now - migrated.timestamp < MAX_AGE_MS) {
-          out.push({ ...migrated, sourceKey: rawKey, instanceId: null });
-        } else if (migrated) {
-          await del(rawKey); // stale — GC
-        }
+        if (migrated) out.push({ ...migrated, sourceKey: rawKey, instanceId: null });
         continue;
       }
 
       if (rawKey.startsWith(`${AUTOSAVE_PREFIX}:`)) {
         const snap = await get<InstanceSnapshot>(rawKey);
         if (snap?.documents?.length) {
-          if (now - snap.timestamp < MAX_AGE_MS) {
-            out.push({ documents: snap.documents, timestamp: snap.timestamp, sourceKey: rawKey, instanceId: snap.instanceId ?? null });
-          } else {
-            await del(rawKey); // stale — GC
-          }
+          out.push({ documents: snap.documents, timestamp: snap.timestamp, sourceKey: rawKey, instanceId: snap.instanceId ?? null });
         }
       }
     }
@@ -303,27 +301,24 @@ export async function collectSnapshots(onError?: AutosaveErrorHandler): Promise<
 }
 
 /**
- * Choose the most recent snapshot whose owning instance is NOT currently
- * alive. Legacy records (instanceId null) are always eligible. Pure —
- * exported for tests.
+ * Every snapshot whose owning instance is NOT currently alive, newest first.
+ * Legacy records (instanceId null) are always eligible. Pure — exported for
+ * tests.
  */
-export function pickRecoverable(candidates: RecoverableSnapshot[], liveIds: Set<string>): RecoverableSnapshot | null {
-  let best: RecoverableSnapshot | null = null;
-  for (const c of candidates) {
-    if (c.instanceId !== null && liveIds.has(c.instanceId)) continue; // owned by a live tab
-    if (!best || c.timestamp > best.timestamp) best = c;
-  }
-  return best;
+export function pickRecoverable(candidates: RecoverableSnapshot[], liveIds: Set<string>): RecoverableSnapshot[] {
+  return candidates
+    .filter((c) => c.instanceId === null || !liveIds.has(c.instanceId)) // not owned by a live tab
+    .sort((a, b) => b.timestamp - a.timestamp);
 }
 
 /**
- * Retrieve a recoverable snapshot from a crashed/closed instance, or null.
- * Waits briefly for live instances to answer a liveness ping so that a
- * document open in another tab is not offered here.
+ * Retrieve every recoverable snapshot from crashed/closed instances (newest
+ * first; empty when there is none). Live instances are detected first so that
+ * a document open in another tab is not offered here.
  */
-export async function loadRecoverableSnapshots(onError?: AutosaveErrorHandler): Promise<RecoverableSnapshot | null> {
+export async function loadRecoverableSnapshots(onError?: AutosaveErrorHandler): Promise<RecoverableSnapshot[]> {
   const candidates = await collectSnapshots(onError);
-  if (candidates.length === 0) return null;
+  if (candidates.length === 0) return [];
   // Only real (non-legacy) instance ids can be probed for liveness; legacy
   // records (instanceId null) are always eligible via pickRecoverable.
   const candidateIds = candidates
@@ -331,6 +326,29 @@ export async function loadRecoverableSnapshots(onError?: AutosaveErrorHandler): 
     .filter((id): id is string => id !== null);
   const liveIds = await getLiveInstanceIds(candidateIds);
   return pickRecoverable(candidates, liveIds);
+}
+
+/**
+ * Keep only `documents` in a dead instance's record (the ones that could not
+ * be recovered), so they are offered again instead of being lost.
+ */
+export async function keepSnapshotDocuments(
+  snapshot: RecoverableSnapshot,
+  documents: AutosavedDocument[],
+): Promise<void> {
+  try {
+    if (documents.length === 0) {
+      await del(snapshot.sourceKey);
+      return;
+    }
+    await set(snapshot.sourceKey, {
+      instanceId: snapshot.instanceId,
+      documents,
+      timestamp: snapshot.timestamp,
+    });
+  } catch {
+    // Private Mode / storage gone — the record (if any) stays as it was.
+  }
 }
 
 /** Delete a specific snapshot record (used when recovering or discarding). */

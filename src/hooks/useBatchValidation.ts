@@ -1,9 +1,8 @@
 import { useCallback } from 'react';
-import type { FileTreeNode } from '../types/workspace';
 import type { SchemaInfo } from '../types/schema';
 import { useWorkspace } from '../store/useWorkspace';
 import { useSchema } from '../store/useSchema';
-import { runBatchValidation } from '../file/batchValidation';
+import { flattenFileNodes, runBatchValidation } from '../file/batchValidation';
 import { readFileContent } from '../file/fileSystemAccess';
 import { collectWorkspaceSchemaFiles, findSchemaNode } from '../file/workspaceSchema';
 import { schemaEngine } from '../schema/SchemaEngine';
@@ -21,7 +20,15 @@ import {
  * SchemaContext (per-file schema resolution via the M3 registry + the
  * app-level Schematron ruleset) — the usual two-provider join hook so the
  * providers stay decoupled.
+ *
+ * Each run carries a token from `startBatch` (v0.6.2): progress is reported at
+ * most every PROGRESS_INTERVAL_MS (one context update per file re-rendered
+ * every workspace consumer), and a run that was cancelled, or whose workspace
+ * was closed or switched, stops at the next file and cannot write its results
+ * into the new state.
  */
+export const PROGRESS_INTERVAL_MS = 100;
+
 export function useBatchValidation(): () => Promise<void> {
   const { state, batch, startBatch, reportBatchProgress, finishBatch } = useWorkspace();
   const { ensureSchema, resolveSchema, registerCustomSchema, schematron } = useSchema();
@@ -30,9 +37,9 @@ export function useBatchValidation(): () => Promise<void> {
     if (batch.running) return;
 
     // Count first so the progress bar has a stable total.
-    const countFiles = (nodes: FileTreeNode[]): number =>
-      nodes.reduce((n, node) => n + (node.type === 'file' ? 1 : 0) + (node.children ? countFiles(node.children) : 0), 0);
-    startBatch(countFiles(state.fileTree));
+    const run = startBatch(flattenFileNodes(state.fileTree).length);
+    let lastReport = 0;
+    const stats = { skipped: 0 };
 
     // Project schemas found in the workspace during THIS run (null = looked,
     // not there) so each .rng is read and parsed once, not once per file.
@@ -90,9 +97,16 @@ export function useBatchValidation(): () => Promise<void> {
         return info;
       },
       schematron,
-      ({ done }) => reportBatchProgress(done),
+      ({ done }) => {
+        const now = Date.now();
+        if (now - lastReport < PROGRESS_INTERVAL_MS) return;
+        lastReport = now;
+        reportBatchProgress(run.token, done);
+      },
+      { signal: run.signal, stats },
     );
 
-    finishBatch(results);
+    // Ignored by the provider when this run is no longer the current one.
+    finishBatch(run.token, results, { cancelled: run.signal.aborted, skipped: stats.skipped });
   }, [batch.running, state.fileTree, startBatch, reportBatchProgress, finishBatch, ensureSchema, resolveSchema, registerCustomSchema, schematron]);
 }

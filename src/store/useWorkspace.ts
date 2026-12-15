@@ -9,6 +9,21 @@ export interface BatchValidationState {
   total: number;
   /** null = never run (or cleared); [] = ran on an empty workspace. */
   results: BatchFileResult[] | null;
+  /** The user stopped the run: `results` covers only the files checked so far. */
+  cancelled: boolean;
+  /** Files in the tree that were not checked because they are schema files. */
+  skipped: number;
+}
+
+/**
+ * One batch run (v0.6.2). Progress and results are accepted only from the
+ * CURRENT run: closing/switching the workspace or clearing the results
+ * invalidates the token and aborts `signal`, so a run that is still going
+ * can never write into the next workspace's state.
+ */
+export interface BatchRun {
+  token: number;
+  signal: AbortSignal;
 }
 
 export interface WorkspaceContextValue {
@@ -27,9 +42,16 @@ export interface WorkspaceContextValue {
   findFileNode: (path: string) => FileTreeNode | null;
   /** Batch-validation state (results shown in the Problems panel) */
   batch: BatchValidationState;
-  startBatch: (total: number) => void;
-  reportBatchProgress: (done: number) => void;
-  finishBatch: (results: BatchFileResult[]) => void;
+  startBatch: (total: number) => BatchRun;
+  reportBatchProgress: (token: number, done: number) => void;
+  finishBatch: (
+    token: number,
+    results: BatchFileResult[],
+    outcome?: { cancelled?: boolean; skipped?: number },
+  ) => void;
+  /** Stop the running batch; the files checked so far stay, marked partial. */
+  cancelBatch: () => void;
+  /** Forget the results and abandon any running batch. */
   clearBatch: () => void;
 }
 

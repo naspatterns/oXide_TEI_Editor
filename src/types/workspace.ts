@@ -41,6 +41,14 @@ export interface OpenDocument {
    * document's own xml-model declaration.
    */
   schemaId?: string;
+  /**
+   * Fingerprint (contentFingerprint) of the text that was last read from or
+   * written to `fileHandle` — i.e. what this tab believes is on disk. Saving
+   * compares it with the file's current text so a file changed by another
+   * program or another tab is never overwritten silently (v0.6.2).
+   * Undefined/null when the document has no file handle.
+   */
+  diskFingerprint?: string | null;
 }
 
 /**

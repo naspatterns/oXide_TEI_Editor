@@ -11,6 +11,11 @@ const pkg = JSON.parse(
   readFileSync(resolve(__dirname, 'package.json'), 'utf8'),
 ) as { version: string };
 
+// Per-build stamp `<version>-<base36 time>`: the service worker's cache name
+// (`oxide-tei-v<stamp>`) AND, via `__BUILD_STAMP__`, what the page reports to
+// the worker as the build it runs (v0.6.2 — the worker keeps that cache).
+const BUILD_STAMP = `${pkg.version}-${Date.now().toString(36)}`;
+
 /**
  * Post-processes the emitted `dist/sw.js`:
  *   - `__BUILD_HASH__` → a per-build stamp (`<version>-<base36 timestamp>`),
@@ -22,7 +27,7 @@ const pkg = JSON.parse(
  * Pure logic lives in ./vite-sw.ts (unit-tested); this hook does the IO.
  */
 function injectServiceWorkerBuildData(): Plugin {
-  const stamp = `${pkg.version}-${Date.now().toString(36)}`;
+  const stamp = BUILD_STAMP;
   return {
     name: 'inject-sw-build-data',
     apply: 'build',
@@ -49,6 +54,7 @@ export default defineConfig({
   // surfaces (About dialog, etc.) stay in lockstep with package.json.
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+    __BUILD_STAMP__: JSON.stringify(BUILD_STAMP),
   },
   esbuild: {
     drop: ['console', 'debugger'],  // Remove console.* and debugger in production

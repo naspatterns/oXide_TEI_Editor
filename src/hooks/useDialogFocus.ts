@@ -4,12 +4,26 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
+ * Open dialogs, oldest first (v0.6.2). Only the LAST one — the dialog on top —
+ * answers keys: with one capture listener per dialog, a single Escape used to
+ * answer every open dialog at once, and Tab was pinned to one of them.
+ */
+const dialogStack: object[] = [];
+
+/** Number of open dialogs (for tests). */
+export function openDialogCount(): number {
+  return dialogStack.length;
+}
+
+/**
  * Keyboard behaviour every modal dialog needs (WAI-ARIA dialog pattern):
  *
  * - on open, focus moves INTO the dialog — to the element marked
  *   `data-autofocus`, else the first focusable control, else the dialog;
  * - Tab / Shift+Tab cycle inside it (the page behind is not reachable);
- * - Escape closes it;
+ * - Escape closes it (not while an IME composition is in progress — that
+ *   Escape cancels the composition, e.g. Korean input);
+ * - when several dialogs are open, only the topmost one reacts;
  * - on close, focus returns to whatever had it before (the menu item or
  *   button that opened the dialog), so keyboard users are not dropped at
  *   the top of the page.
@@ -38,8 +52,13 @@ export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(
       dialog.querySelector<HTMLElement>('[data-autofocus]') ?? focusables()[0] ?? dialog;
     initial.focus();
 
+    const entry = {};
+    dialogStack.push(entry);
+
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (dialogStack[dialogStack.length - 1] !== entry) return; // not on top
       if (e.key === 'Escape') {
+        if (e.isComposing || e.keyCode === 229) return;
         e.preventDefault();
         e.stopPropagation();
         onCloseRef.current();
@@ -71,6 +90,8 @@ export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(
     document.addEventListener('keydown', handleKeyDown, true);
     return () => {
       document.removeEventListener('keydown', handleKeyDown, true);
+      const index = dialogStack.indexOf(entry);
+      if (index >= 0) dialogStack.splice(index, 1);
       // Only restore when focus is still inside (or lost to <body>): if the
       // close handler deliberately focused something else, leave it there.
       const active = document.activeElement;

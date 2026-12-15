@@ -5,6 +5,68 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.2] - 2026-12-16 — Data integrity
+
+A patch release about not losing or silently overwriting text: saving,
+opening the same file twice, crash recovery, workspace validation, the
+offline/update service worker, stacked dialogs and file drops.
+
+### Fixed
+
+- **Saving no longer forgets where the file lives.** Every save cleared the
+  tab's workspace path, so opening the same file again from the file tree or
+  the Problems panel made a second tab on the same file. Save keeps the path;
+  Save As records the new path when the file is inside the open folder and
+  none when it is outside.
+- **The same file opened twice switches to its tab.** Opening a file that is
+  already open — from the picker, the file tree, the Problems panel or a
+  drop from the file tree — now activates the existing tab (matched by path,
+  then by `isSameEntry`) instead of opening a duplicate or replacing its
+  text. A toast says so.
+- **Changed-on-disk check before saving.** If the file was changed by
+  another program or another tab since this tab opened or last saved it,
+  saving asks first ("File Changed on Disk": Overwrite or Cancel; Cancel
+  writes nothing). Unreadable files are not treated as changed.
+- **A save is applied to the tab that was saved.** The result used to be
+  applied to whichever tab was active when the write finished; it is now
+  applied by document id, and the tab is marked clean only if its text still
+  equals what was written ("Saved X — edits made while saving are not saved
+  yet" otherwise). The download fallback (no File System Access) still
+  leaves the tab unsaved.
+- **Crash recovery never drops the only copy.** Recover first writes the
+  recovered documents into this window's own autosave record and only then
+  deletes the crashed window's record; if that write fails, the old record
+  stays. A document that cannot be opened keeps its record and is offered
+  again ("Could not recover … — the autosaved copy is kept"). Records are no
+  longer deleted after 24 hours without being offered: every record of a
+  window that is no longer running is offered (newest first, all in one
+  prompt); a record is deleted only by Recover (after the copy is safe) or
+  Discard.
+- **Workspace validation.** A run started earlier can no longer write its
+  results after the folder was closed or switched, or over a newer run. A
+  running check can be cancelled (Cancel button); a cancelled run says
+  "Cancelled — partial results: only N of M files were checked." Progress is
+  updated about ten times a second instead of once per file. Schema files
+  that were skipped are counted separately.
+- **Errors that used to be silent are reported:** a folder that cannot be
+  opened (cancelling the picker stays silent), sub-folders that cannot be
+  read or are nested too deeply ("The file tree is incomplete: …"), a
+  Problems-panel file that is no longer in the folder or cannot be read.
+- **Service worker.** Old cache generations are kept while an open tab still
+  runs them (each page reports its generation), and a generation whose
+  precache failed is deleted instead of looking complete. Offline page loads
+  and unhashed files come from the newest complete cache first. "Reload"
+  works with two tabs and after two deploys (it looks for the waiting worker
+  when clicked); when another tab activated the update, this tab offers a
+  reload instead of reloading on its own. First installs never show the
+  notice, and repeated update checks show at most one.
+- **Stacked dialogs.** Only the topmost dialog reacts to Escape and
+  Tab, and Escape is ignored while an input method is composing. Schema
+  prompts are shown one at a time.
+- **Dropping a file anywhere** (preview, outline, status bar) opens it the
+  same way as dropping it on the editor, instead of the browser navigating
+  away from the app.
+
 ## [0.6.1] - 2026-12-15 — Validator correctness and robustness
 
 A patch release for the RELAX NG validator: documents that `xmllint

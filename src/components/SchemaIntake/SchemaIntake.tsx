@@ -15,6 +15,7 @@ import {
   SchemaLoadError,
 } from '../../schema/schemaFile';
 import { readFileContent } from '../../file/fileSystemAccess';
+import { findDocumentForHandle } from '../../file/fileIdentity';
 import { collectWorkspaceSchemaFiles, findSchemaNode } from '../../file/workspaceSchema';
 import { splitSchemaFileSet } from '../../schema/schemaFileSet';
 import type { RngFile } from '../../schema/relaxng';
@@ -65,7 +66,7 @@ function describeLoadedSchema(info: SchemaInfo, appliedTo: number): string {
  */
 export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
   const { schemasById, registerCustomSchema, loadSchematron, customSchemasRestored } = useSchema();
-  const { multiTabState, openFileAsTab, setDocumentSchemaId } = useEditor();
+  const { multiTabState, openFileAsTab, setDocumentSchemaId, setActiveTab } = useEditor();
   const { state: workspace } = useWorkspace();
   const toast = useToast();
 
@@ -231,6 +232,22 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
     [openFileAsTab, resolveDeclaredSchema],
   );
 
+  const openFileHandle = useCallback<SchemaIntakeContextValue['openFileHandle']>(
+    async (handle, options = {}) => {
+      const filePath = options.filePath ?? null;
+      const existing = await findDocumentForHandle(latest.current.documents, handle, filePath);
+      if (existing) {
+        // Never a second tab on the same file (two tabs saving over each
+        // other), and never replace what the open tab holds.
+        setActiveTab(existing.id);
+        return 'activated';
+      }
+      const content = options.content ?? (await readFileContent(handle));
+      return openDocument(content, handle.name, handle, filePath) ? 'opened' : 'schema';
+    },
+    [openDocument, setActiveTab],
+  );
+
   const loadSchemaFiles = useCallback<SchemaIntakeContextValue['loadSchemaFiles']>(
     async (files, options = {}) => {
       if (files.length === 0) return;
@@ -367,6 +384,7 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
       offerSchemaFiles,
       openDroppedFiles,
       openDocument,
+      openFileHandle,
     }),
     [
       pickSchemaFile,
@@ -375,6 +393,7 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
       offerSchemaFiles,
       openDroppedFiles,
       openDocument,
+      openFileHandle,
     ],
   );
 
@@ -401,8 +420,10 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
         message={notice ?? ''}
         onClose={() => setNotice(null)}
       />
+      {/* One prompt at a time (v0.6.2): the schema question waits until the
+          notice above is closed — two stacked dialogs shared one Escape. */}
       <ConfirmDialog
-        open={pending !== null}
+        open={pending !== null && notice === null}
         title="RELAX NG 스키마"
         message={
           pending

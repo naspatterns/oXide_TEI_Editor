@@ -7,11 +7,8 @@ import { useSchema } from '../../store/useSchema';
 import { useCursor } from '../../store/useCursor';
 import { useFileDrop } from '../../hooks/useFileDrop';
 import { useWrapSelection } from '../../hooks/useWrapSelection';
-import { useToast } from '../../components/Toast/useToast';
-import { useSchemaIntake } from '../SchemaIntake/useSchemaIntake';
 import { createEditorExtensions, FILE_DROP_EVENT, QUICK_TAG_MENU_EVENT } from './extensions';
 import { validationErrorsCompartment, validationErrorsFacet } from './scrollbarMarkers';
-import { isValidXmlFile, getDragData } from '../../utils/dragDropUtils';
 
 // Subscribe to theme changes via MutationObserver
 function subscribeToTheme(callback: () => void) {
@@ -39,13 +36,11 @@ export function XmlEditor() {
     setErrors,
     editorViewRef,
   } = useEditor();
-  const { openDocument, openDroppedFiles } = useSchemaIntake();
   const schema = useActiveSchema();
   const { schematron } = useSchema();
   const { setLiveCursor } = useCursor();
   const wrapSelection = useWrapSelection();
   const { isDragOver, resetDragState, dragProps } = useFileDrop();
-  const toast = useToast();
 
   // Cursor handling — see C7 in CHANGELOG. CursorContext is updated on every
   // selection change for live display (StatusBar / BreadcrumbBar). The
@@ -188,72 +183,14 @@ export function XmlEditor() {
     return () => document.removeEventListener(QUICK_TAG_MENU_EVENT, handleQuickTagMenuEvent);
   }, []);
 
-  // Listen for custom file drop events from CodeMirror extension
-  // This bridges CodeMirror's drop handling to React's file open logic
+  // CodeMirror stops a drop from bubbling to this component's own drop
+  // handler and re-dispatches it as FILE_DROP_EVENT, which the app-level
+  // <WindowDropGuard> opens (one drop handler for the whole app, v0.6.2).
+  // Here only the drag-over overlay has to be cleared.
   useEffect(() => {
-    const handleFileDrop = async (e: Event) => {
-      // Reset drag state immediately (CodeMirror stops propagation, so parent handlers won't run)
-      resetDragState();
-
-      const customEvent = e as CustomEvent<{
-        files?: File[];
-        internalDragId?: string;
-      }>;
-      const { files, internalDragId } = customEvent.detail;
-
-      // Handle internal drag (from FileExplorer)
-      if (internalDragId) {
-        const dragData = getDragData(internalDragId);
-        if (dragData) {
-          try {
-            const file = await dragData.fileHandle.getFile();
-            const content = await file.text();
-            if (openDocument(content, dragData.fileName, dragData.fileHandle, dragData.filePath)) {
-              toast.success(`Opened ${dragData.fileName}`);
-            }
-          } catch {
-            toast.error(`Failed to open ${dragData.fileName}`);
-          }
-        }
-        return;
-      }
-
-      // Handle external file drop (from OS)
-      if (files && files.length > 0) {
-        let skippedCount = 0;
-        const read: { content: string; fileName: string }[] = [];
-        for (const file of files) {
-          if (!isValidXmlFile(file.name)) {
-            skippedCount++;
-            continue;
-          }
-          try {
-            read.push({ content: await file.text(), fileName: file.name });
-          } catch {
-            toast.error(`Failed to open ${file.name}`);
-          }
-        }
-        // A dropped .rng (or several, as one multi-file schema) is offered as
-        // the schema instead of becoming a tab.
-        const { opened: openedCount, lastOpened: lastOpenedName } = openDroppedFiles(read);
-
-        // Show toast
-        if (openedCount === 1) {
-          toast.success(`Opened ${lastOpenedName}`);
-        } else if (openedCount > 1) {
-          toast.success(`Opened ${openedCount} files`);
-        }
-
-        if (skippedCount > 0) {
-          toast.warning(`Skipped ${skippedCount} non-XML file${skippedCount > 1 ? 's' : ''}`);
-        }
-      }
-    };
-
-    // Listen on document to catch events bubbling from CodeMirror
-    document.addEventListener(FILE_DROP_EVENT, handleFileDrop);
-    return () => document.removeEventListener(FILE_DROP_EVENT, handleFileDrop);
-  }, [openDocument, openDroppedFiles, toast, resetDragState]);
+    document.addEventListener(FILE_DROP_EVENT, resetDragState);
+    return () => document.removeEventListener(FILE_DROP_EVENT, resetDragState);
+  }, [resetDragState]);
 
   // Extensions는 schema, schematron, isDarkMode 변경 시에만 재생성
   // (reconfigure는 교체 방식 — tests/editorExtensions.test.ts가 고정)

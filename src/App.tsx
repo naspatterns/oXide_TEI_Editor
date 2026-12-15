@@ -22,15 +22,18 @@ import { NewDocumentDialog } from './components/FileDialog/NewDocumentDialog';
 const PreviewPanel = lazy(() => import('./components/Preview/PreviewPanel').then(m => ({ default: m.PreviewPanel })));
 import { AlertDialog } from './components/FileDialog/AlertDialog';
 import { ConfirmDialog } from './components/FileDialog/ConfirmDialog';
-import { RecoveryDialog } from './components/FileDialog/RecoveryDialog';
+import { RecoveryDialog, type RecoverOutcome } from './components/FileDialog/RecoveryDialog';
 import { HelpDialog } from './components/Toolbar/HelpDialog';
 import { ProblemReportDialog } from './components/ProblemReport/ProblemReportDialog';
 import { UpdateNotifier } from './pwa/UpdateNotifier';
+import { WindowDropGuard } from './components/DropGuard/WindowDropGuard';
 import logoUrl from '../imgs/logo-oxygen-style-transparent.svg';
 import type { Command } from './components/CommandPalette/CommandPalette';
-import { openFile, saveFile, saveAsFile, isUserCancelledError } from './file/fileSystemAccess';
+import { openFile, isUserCancelledError } from './file/fileSystemAccess';
+import { useDocumentSave } from './hooks/useDocumentSave';
 import { startAutoSave, stopAutoSave, saveSnapshotToIDB, loadRecoverableSnapshots, initAutosaveLiveness, type RecoverableSnapshot, type AutosavedDocument } from './file/autoSave';
 import { createNewDocument } from './types/workspace';
+import { recoverDocuments } from './file/recovery';
 import { useConfirmedTabClose } from './hooks/useConfirmedTabClose';
 import { detectSchemaIdFromContent } from './utils/schemaDetector';
 import { SchemaIntakeProvider } from './components/SchemaIntake/SchemaIntake';
@@ -54,22 +57,23 @@ function EditorLayout() {
   const {
     state,
     multiTabState,
-    setFile,
-    markSaved,
     openTab,
     createNewTab,
-    getActiveDocument,
     setActiveTab,
     editorViewRef,
   } = useEditor();
   const toast = useToast();
-  const { openDocument, pickSchemaFile } = useSchemaIntake();
+  const { openDocument, openFileHandle, pickSchemaFile } = useSchemaIntake();
+  const { save, saveAs, conflict: saveConflict, overwrite: overwriteOnDisk, cancelConflict: cancelSaveConflict } = useDocumentSave();
+  // Always the ACTIVE document: menu/toolbar/palette callers may pass an event.
+  const handleSave = useCallback(() => { void save(); }, [save]);
+  const handleSaveAs = useCallback(() => { void saveAs(); }, [saveAs]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [showExplorer, setShowExplorer] = useState(true);
-  const [recoveryData, setRecoveryData] = useState<RecoverableSnapshot | null>(null);
+  const [recoveryData, setRecoveryData] = useState<RecoverableSnapshot[]>([]);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   // Dirty-guarded tab closing shared by menu / Ctrl+W / command palette
   const { pending: pendingTabClose, requestClose, confirm: confirmTabClose, cancel: cancelTabClose } = useConfirmedTabClose();
@@ -82,8 +86,13 @@ function EditorLayout() {
     try {
       const result = await openFile();
       // openDocument resolves the declared schema and asks before turning a
-      // RELAX NG schema file into a document tab.
-      if (openDocument(result.content, result.fileName, result.fileHandle, null)) {
+      // RELAX NG schema file into a document tab. With a real file handle, a
+      // file that is already open is switched to instead of opened twice.
+      if (result.fileHandle) {
+        const outcome = await openFileHandle(result.fileHandle, { content: result.content });
+        if (outcome === 'opened') toast.info(`Opened ${result.fileName}`);
+        else if (outcome === 'activated') toast.info(`${result.fileName} is already open — switched to its tab`);
+      } else if (openDocument(result.content, result.fileName, null, null)) {
         toast.info(`Opened ${result.fileName}`);
       }
     } catch (error) {
@@ -91,54 +100,7 @@ function EditorLayout() {
         toast.error(`Could not open file: ${error instanceof Error ? error.message : 'unknown error'}`, 8000);
       }
     }
-  }, [openDocument, toast]);
-
-  const handleSave = useCallback(async () => {
-    try {
-      const activeDoc = getActiveDocument();
-      if (!activeDoc) return;
-      const result = await saveFile(activeDoc.content, activeDoc.fileHandle, activeDoc.fileName);
-      setFile(result.fileName, result.fileHandle);
-      if (result.downloaded) {
-        // No File System Access API (Firefox/Safari): the only save is a
-        // best-effort download to the Downloads folder, which cannot be
-        // confirmed. Keep the document dirty so the unsaved-changes guard
-        // stays active, and don't claim it was durably saved (audit #14).
-        toast.success(`Downloaded ${result.fileName} — check your Downloads folder`);
-      } else {
-        markSaved();
-        toast.success(`Saved ${result.fileName}`);
-      }
-    } catch (error) {
-      if (!isUserCancelledError(error)) {
-        // Real failure (revoked permission, locked/removed file, disk full):
-        // the document stays dirty — tell the user instead of pretending
-        // the save was cancelled.
-        toast.error(`Save failed: ${error instanceof Error ? error.message : 'unknown error'}`, 8000);
-      }
-    }
-  }, [getActiveDocument, setFile, markSaved, toast]);
-
-  const handleSaveAs = useCallback(async () => {
-    try {
-      const activeDoc = getActiveDocument();
-      if (!activeDoc) return;
-      const result = await saveAsFile(activeDoc.content, activeDoc.fileName);
-      setFile(result.fileName, result.fileHandle);
-      if (result.downloaded) {
-        // Download fallback (no File System Access API): keep the document
-        // dirty and report the download honestly (audit #14).
-        toast.success(`Downloaded ${result.fileName} — check your Downloads folder`);
-      } else {
-        markSaved();
-        toast.success(`Saved as ${result.fileName}`);
-      }
-    } catch (error) {
-      if (!isUserCancelledError(error)) {
-        toast.error(`Save failed: ${error instanceof Error ? error.message : 'unknown error'}`, 8000);
-      }
-    }
-  }, [getActiveDocument, setFile, markSaved, toast]);
+  }, [openDocument, openFileHandle, toast]);
 
   const handleCloseTab = useCallback(() => {
     if (multiTabState.activeDocumentId) {
@@ -380,31 +342,27 @@ function EditorLayout() {
     initAutosaveLiveness();
 
     (async () => {
+      // Every record of a crashed/closed instance, whatever its age (v0.6.2).
       const saved = await loadRecoverableSnapshots(handleAutosaveError);
-      if (saved) {
-        const age = Date.now() - saved.timestamp;
-        if (age < 24 * 60 * 60 * 1000) {
-          // Less than 24 hours old - show recovery dialog
-          setRecoveryData(saved);
-        }
-      }
+      if (saved.length > 0) setRecoveryData(saved);
     })();
   // Only run on mount
 
   }, [handleAutosaveError]);
 
-  const handleRecoverDocuments = useCallback((documents: AutosavedDocument[]) => {
+  const handleRecoverDocuments = useCallback(async (documents: AutosavedDocument[]): Promise<RecoverOutcome> => {
     // Recover into NEW tabs (never overwrite whatever is currently active)
     // and keep them dirty — the recovered content exists nowhere on disk.
     // schemaId is re-detected from the content's xml-model PI: autosave
     // deliberately does not persist it (a manual override without a PI is
-    // lost across recovery — acceptable). RecoveryDialog then clears the
-    // crashed instance's record — its docs now live in this instance's tabs
-    // (and will be re-snapshotted under our own key).
-    documents.forEach(saved => {
-      // Guard each document so one that can't be processed can't abort recovery
-      // of the rest (defense in depth alongside the schemaDetector fix — audit #11).
-      try {
+    // lost across recovery — acceptable).
+    // Each document is guarded so one that can't be processed can't abort
+    // recovery of the rest (audit #11). This instance's own snapshot (with
+    // the recovered documents) is stored BEFORE RecoveryDialog deletes the
+    // crashed instance's record — otherwise a second crash within 30 s would
+    // lose them (v0.6.2).
+    const { opened, failed, persisted } = await recoverDocuments(documents, {
+      open: saved => {
         const doc = createNewDocument(
           saved.fileName ?? 'Recovered.xml',
           saved.content,
@@ -412,18 +370,27 @@ function EditorLayout() {
         );
         doc.isDirty = true;
         openTab(doc);
-      } catch (err) {
-        console.error('Failed to recover a document:', err);
-      }
+      },
+      dirtySnapshot: collectDirtySnapshot,
+      persist: snapshot => saveSnapshotToIDB(snapshot, handleAutosaveError),
     });
-    toast.success(
-      documents.length === 1
-        ? 'Document recovered successfully'
-        : `${documents.length} documents recovered successfully`,
-    );
-  }, [openTab, toast]);
+    if (opened.length > 0) {
+      toast.success(
+        opened.length === 1
+          ? 'Document recovered successfully'
+          : `${opened.length} documents recovered successfully`,
+      );
+    }
+    if (failed.length > 0) {
+      toast.error(
+        `Could not recover ${failed.map(d => d.fileName ?? 'Untitled').join(', ')} — the autosaved copy is kept and offered again next time.`,
+        12000,
+      );
+    }
+    return { failed, persisted };
+  }, [openTab, toast, collectDirtySnapshot, handleAutosaveError]);
 
-  const closeRecovery = useCallback(() => setRecoveryData(null), []);
+  const closeRecovery = useCallback(() => setRecoveryData([]), []);
 
   // Warn before closing with unsaved changes
   useEffect(() => {
@@ -485,6 +452,7 @@ function EditorLayout() {
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       <ProblemReportDialog open={reportOpen} onClose={() => setReportOpen(false)} />
       <UpdateNotifier />
+      <WindowDropGuard />
       <AlertDialog
         open={aboutOpen}
         logo={logoUrl}
@@ -492,9 +460,19 @@ function EditorLayout() {
         onClose={() => setAboutOpen(false)}
       />
       <RecoveryDialog
-        snapshot={recoveryData}
+        snapshots={recoveryData}
         onRecover={handleRecoverDocuments}
         onClose={closeRecovery}
+      />
+      <ConfirmDialog
+        open={saveConflict !== null}
+        title="File Changed on Disk"
+        message={`"${saveConflict?.fileName}" was changed on disk after this tab opened or last saved it — by another program or another tab. Overwrite the file with this tab's text? (Cancel writes nothing; use Save As to keep both.)`}
+        confirmLabel="Overwrite"
+        cancelLabel="Cancel"
+        variant="danger"
+        onConfirm={overwriteOnDisk}
+        onCancel={cancelSaveConflict}
       />
       <ConfirmDialog
         open={pendingTabClose !== null}

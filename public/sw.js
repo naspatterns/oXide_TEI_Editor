@@ -23,37 +23,75 @@ const PRECACHE_URLS = [
 
 const CACHE_PREFIX = 'oxide-tei-v';
 
-/**
- * Which caches to drop when this version takes over: every older generation
- * EXCEPT the most recent one.
- *
- * The previous generation is kept on purpose. A tab that is still running
- * the previous build asks for its own hashed lazy chunks (TEI All, the
- * Preview panel, …) only when they are first needed; deleting its cache the
- * moment a new version activates broke those loads right after a deploy and
- * made that tab unusable offline (audit H-3). `caches.match()` in the fetch
- * handler searches every cache, so the old tab keeps working until it is
- * reloaded; the generation before that is gone by then.
- *
- * Cache names end in the build stamp `<version>-<base36 time>`, which gives
- * the order. Anything that does not look like one of our caches is dropped.
- */
-function cachesToDelete(keys, current) {
-  const stampTime = (key) => {
-    if (!key.startsWith(CACHE_PREFIX)) return NaN;
-    return parseInt(key.slice(key.lastIndexOf('-') + 1), 36);
-  };
-  let previous = null;
-  let previousTime = -Infinity;
-  for (const key of keys) {
-    if (key === current) continue;
-    const time = stampTime(key);
-    if (!Number.isNaN(time) && time > previousTime) {
-      previous = key;
-      previousTime = time;
-    }
+// Small bookkeeping cache shared by every version of this worker (v0.6.2):
+//   ACTIVE_KEY  → the cache name of the generation that was last ACTIVATED;
+//   CLIENTS_KEY → { clientId: cache name } — which build each open tab runs
+//                 (pages report it, see src/pwa/serviceWorkerUpdates.ts).
+const META_CACHE = 'oxide-tei-meta';
+const ACTIVE_KEY = './__oxide-meta/active';
+const CLIENTS_KEY = './__oxide-meta/clients';
+
+async function readMeta(key, fallback) {
+  try {
+    const cache = await caches.open(META_CACHE);
+    const response = await cache.match(key);
+    return response ? await response.json() : fallback;
+  } catch (e) {
+    return fallback;
   }
-  return keys.filter((key) => key !== current && key !== previous);
+}
+
+async function writeMeta(key, value) {
+  const cache = await caches.open(META_CACHE);
+  await cache.put(key, new Response(JSON.stringify(value), {
+    headers: { 'Content-Type': 'application/json' },
+  }));
+}
+
+/**
+ * Which caches to drop when this version takes over (pure — unit-tested).
+ *
+ * Kept:
+ *  - the current generation;
+ *  - every generation an open tab is still running (`clientGenerations`): a
+ *    tab of an older build asks for its own hashed lazy chunks (TEI All, the
+ *    Preview panel, …) only when first needed, and `caches.match()` finds
+ *    them in its generation's cache (audit H-3);
+ *  - the generation that was active until now (`previousActive`) — the one
+ *    tabs that never reported their build run on.
+ * Dropped: everything else, in particular generations that installed but
+ * were never activated (superseded while waiting) and leftovers of failed
+ * installs — previously "the newest other cache" was kept, which could be a
+ * never-used waiting generation while the build open tabs ran was deleted.
+ *
+ * Without bookkeeping (the first update from a version that kept none), the
+ * old rule applies: keep the newest other generation by build stamp
+ * (`<version>-<base36 time>`). Caches that are not ours are dropped; the
+ * bookkeeping cache is kept.
+ */
+function cachesToDelete(keys, current, previousActive, clientGenerations) {
+  const keep = new Set([current, META_CACHE]);
+  for (const name of clientGenerations || []) keep.add(name);
+  if (previousActive) {
+    keep.add(previousActive);
+  } else {
+    const stampTime = (key) => {
+      if (!key.startsWith(CACHE_PREFIX)) return NaN;
+      return parseInt(key.slice(key.lastIndexOf('-') + 1), 36);
+    };
+    let newest = null;
+    let newestTime = -Infinity;
+    for (const key of keys) {
+      if (key === current) continue;
+      const time = stampTime(key);
+      if (!Number.isNaN(time) && time > newestTime) {
+        newest = key;
+        newestTime = time;
+      }
+    }
+    if (newest) keep.add(newest);
+  }
+  return keys.filter((key) => !keep.has(key));
 }
 
 self.addEventListener('install', (event) => {
@@ -62,23 +100,67 @@ self.addEventListener('install', (event) => {
   // every tab of the old version is closed. Taking over a running page
   // mid-session swapped the code under it. The very first install has no
   // predecessor and activates immediately on its own.
+  //
+  // A failed precache deletes its partial cache, so no half-filled cache is
+  // left looking like a valid generation (v0.6.2); the install then fails.
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .catch((error) => caches.delete(CACHE_NAME).then(() => { throw error; }))
   );
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  const data = event.data;
+  if (!data) return;
+  if (data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  } else if (data.type === 'CLIENT_GENERATION' && typeof data.cache === 'string' && event.source) {
+    // A tab tells us which build it runs, so activation keeps that cache.
+    const clientId = event.source.id;
+    event.waitUntil(
+      readMeta(CLIENTS_KEY, {}).then((map) => {
+        map[clientId] = data.cache;
+        return writeMeta(CLIENTS_KEY, map);
+      })
+    );
+  }
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(cachesToDelete(keys, CACHE_NAME).map((k) => caches.delete(k)))
-    )
+async function activate() {
+  const previousActive = await readMeta(ACTIVE_KEY, null);
+  const reported = await readMeta(CLIENTS_KEY, {});
+  const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const openIds = new Set(open.map((c) => c.id));
+  const live = {};
+  for (const [id, name] of Object.entries(reported)) {
+    if (openIds.has(id)) live[id] = name;
+  }
+  const keys = await caches.keys();
+  await Promise.all(
+    cachesToDelete(keys, CACHE_NAME, previousActive === CACHE_NAME ? null : previousActive, Object.values(live))
+      .map((k) => caches.delete(k))
   );
+  await writeMeta(CLIENTS_KEY, live);
+  await writeMeta(ACTIVE_KEY, CACHE_NAME);
+}
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(activate());
   self.clients.claim();
 });
+
+/**
+ * Look in THIS generation's cache first, then in any. `caches.match()` alone
+ * searches caches in creation order, so after an update it served the OLDER
+ * build's copy of unhashed files (index.html, manifest, icons) — an offline
+ * start then ran the previous build (v0.6.2).
+ */
+function matchCurrentFirst(request, options) {
+  return caches.open(CACHE_NAME)
+    .then((cache) => cache.match(request, options))
+    .then((hit) => hit || caches.match(request, options));
+}
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
@@ -86,7 +168,7 @@ self.addEventListener('fetch', (event) => {
   // Network-first strategy for HTML navigation requests
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match('./index.html'))
+      fetch(event.request).catch(() => matchCurrentFirst('./index.html'))
     );
     return;
   }
@@ -126,7 +208,7 @@ self.addEventListener('fetch', (event) => {
     // page's module request (which has one), and lazily loaded parts of the
     // app — e.g. the TEI All schema — failed offline.
     event.respondWith(
-      caches.match(event.request, { ignoreVary: true }).then((cached) =>
+      matchCurrentFirst(event.request, { ignoreVary: true }).then((cached) =>
         cached || fetch(event.request).then((response) => {
           if (response.ok) {
             const clone = response.clone();

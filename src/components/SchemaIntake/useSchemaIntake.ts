@@ -67,7 +67,23 @@ export interface SchemaIntakeContextValue {
     fileHandle: FileSystemFileHandle | null,
     filePath: string | null,
   ) => boolean;
+  /**
+   * Open a file the user picked or clicked, given its handle (v0.6.2). If a
+   * tab is already attached to the same file (same workspace path, or the
+   * browser says `isSameEntry`), that tab is activated and its text — dirty
+   * or not — is left alone; otherwise the file is read (unless `content` is
+   * supplied) and opened like `openDocument`. Reading errors reject.
+   *
+   * 'opened' = new tab, 'activated' = existing tab, 'schema' = the file is a
+   * RELAX NG schema and the user is being asked what to do with it.
+   */
+  openFileHandle: (
+    handle: FileSystemFileHandle,
+    options?: { filePath?: string | null; content?: string },
+  ) => Promise<OpenFileOutcome>;
 }
+
+export type OpenFileOutcome = 'opened' | 'activated' | 'schema';
 
 export const SchemaIntakeContext = createContext<SchemaIntakeContextValue | null>(null);
 
