@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- No ns here: the element is in the including context's namespace. -->
+<element name="note" xmlns="http://relaxng.org/ns/structure/1.0">
+  <optional><attribute name="resp"><data type="NCName" datatypeLibrary="http://www.w3.org/2001/XMLSchema-datatypes"/></attribute></optional>
+  <text/>
+</element>

@@ -39,7 +39,7 @@ export function XmlEditor() {
     setErrors,
     editorViewRef,
   } = useEditor();
-  const { openDocument } = useSchemaIntake();
+  const { openDocument, openDroppedFiles } = useSchemaIntake();
   const schema = useActiveSchema();
   const { schematron } = useSchema();
   const { setLiveCursor } = useCursor();
@@ -220,26 +220,22 @@ export function XmlEditor() {
 
       // Handle external file drop (from OS)
       if (files && files.length > 0) {
-        let openedCount = 0;
         let skippedCount = 0;
-        let lastOpenedName = '';
-
+        const read: { content: string; fileName: string }[] = [];
         for (const file of files) {
           if (!isValidXmlFile(file.name)) {
             skippedCount++;
             continue;
           }
           try {
-            const content = await file.text();
-            // A dropped .rng is offered as the schema instead of becoming a tab.
-            if (openDocument(content, file.name, null, null)) {
-              openedCount++;
-              lastOpenedName = file.name;
-            }
+            read.push({ content: await file.text(), fileName: file.name });
           } catch {
             toast.error(`Failed to open ${file.name}`);
           }
         }
+        // A dropped .rng (or several, as one multi-file schema) is offered as
+        // the schema instead of becoming a tab.
+        const { opened: openedCount, lastOpened: lastOpenedName } = openDroppedFiles(read);
 
         // Show toast
         if (openedCount === 1) {
@@ -257,7 +253,7 @@ export function XmlEditor() {
     // Listen on document to catch events bubbling from CodeMirror
     document.addEventListener(FILE_DROP_EVENT, handleFileDrop);
     return () => document.removeEventListener(FILE_DROP_EVENT, handleFileDrop);
-  }, [openDocument, toast, resetDragState]);
+  }, [openDocument, openDroppedFiles, toast, resetDragState]);
 
   // Extensions는 schema, schematron, isDarkMode 변경 시에만 재생성
   // (reconfigure는 교체 방식 — tests/editorExtensions.test.ts가 고정)

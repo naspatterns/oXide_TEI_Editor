@@ -2,15 +2,34 @@ import type { SchemaInfo, ElementSpec } from '../types/schema';
 import { getTeiLiteElements, getTeiAllElements, getElementCounts } from './teiStaticSchema';
 import { parseRng } from './rngParser';
 import { extractEmbeddedSchematron } from './schematron';
-import { RngGrammar } from './relaxng';
+import {
+  fileSetResolver,
+  flattenRng,
+  hasExternalReferences,
+  IncludeError,
+  RngGrammar,
+  type RngFile,
+} from './relaxng';
 import {
   classifySchemaFile,
   explainEmptyRng,
+  explainIncludeProblem,
+  explainMissingIncludes,
   explainNotWellFormed,
   explainUnusableSchemaFile,
-  findExternalRngReferences,
   SchemaLoadError,
 } from './schemaFile';
+
+/** Where a multi-file schema's other files come from (v0.6.0). */
+export interface CustomRngFiles {
+  /**
+   * Files selected/dropped together with the schema, or read from the open
+   * folder. Paths are relative to the same root as `mainPath`.
+   */
+  companions?: RngFile[];
+  /** Path of the main file (default: its file name). */
+  mainPath?: string;
+}
 
 /**
  * SchemaEngine is the central module for loading, parsing, and managing TEI schemas.
@@ -116,15 +135,27 @@ export class SchemaEngine {
    *
    * @param name      display name; the schema id is `custom_<name>`
    * @param fileName  original file name, used in error messages
+   * @param files     the other files of a multi-file schema (<include>,
+   *                  <externalRef>); they are merged into one grammar
    * @throws SchemaLoadError with a user-facing explanation whenever the file
-   *   cannot serve as a schema — it is never registered as an empty schema.
+   *   cannot serve as a schema — it is never registered as an empty schema,
+   *   and a multi-file schema with a missing file is never registered partly
+   *   (the message names every missing file).
    */
-  async loadCustomRng(rngXml: string, name: string, fileName: string = `${name}.rng`): Promise<SchemaInfo> {
+  async loadCustomRng(
+    rngXml: string,
+    name: string,
+    fileName: string = `${name}.rng`,
+    files: CustomRngFiles = {},
+  ): Promise<SchemaInfo> {
     const id = `custom_${name}`;
+    const companions = files.companions ?? [];
     // Cache by CONTENT, not by name: re-uploading an edited schema with the
     // same file name must reflect the edits (previously it returned the
     // stale first parse until a full page reload).
-    const cacheKey = `${id}#${hashString(rngXml)}`;
+    const cacheKey = `${id}#${hashString(
+      [rngXml, ...companions.map((f) => `\u0000${f.path}\u0000${f.text}`)].join(''),
+    )}`;
     const cached = this.customCache.get(cacheKey);
     if (cached) return cached;
 
@@ -138,33 +169,45 @@ export class SchemaEngine {
       );
     }
 
+    // A multi-file schema is merged into ONE source first, so the completion
+    // tables, the embedded rules and the grammar all see the same schema.
+    let source = rngXml;
+    if (hasExternalReferences(rngXml)) {
+      try {
+        source = flattenRng(rngXml, files.mainPath ?? fileName, fileSetResolver(companions));
+      } catch (err) {
+        if (err instanceof IncludeError) {
+          if (err.code === 'missing') throw explainMissingIncludes(fileName, err.files);
+          if (err.code === 'not-well-formed') {
+            throw explainNotWellFormed(err.files[0] ?? fileName, err.message);
+          }
+          throw explainIncludeProblem(fileName, err.message);
+        }
+        throw explainNotWellFormed(fileName, err instanceof Error ? err.message : '');
+      }
+    }
+
     let elements: ElementSpec[];
     try {
-      elements = parseRng(rngXml);
+      elements = parseRng(source);
     } catch (err) {
       throw explainNotWellFormed(fileName, err instanceof Error ? err.message.replace(/^RNG parse error:\s*/, '') : '');
     }
 
-    const externalRefs = findExternalRngReferences(rngXml);
     if (elements.length === 0) {
-      throw explainEmptyRng(fileName, externalRefs);
+      throw explainEmptyRng(fileName);
     }
 
     const info = this.buildSchemaInfo(id, name, elements);
     info.sourceFileName = fileName;
-    info.embeddedRules = extractEmbeddedSchematron(rngXml, name);
+    if (companions.length > 0) info.sourceFileCount = 1 + companions.length;
+    info.embeddedRules = extractEmbeddedSchematron(source, name);
     try {
-      info.grammar = new RngGrammar(rngXml);
+      info.grammar = new RngGrammar(source);
     } catch (err) {
-      // Not compilable (e.g. it refers to other files): the heuristic checks
-      // still apply. Never a reason to refuse the schema.
+      // Not compilable: the heuristic checks still apply. Never a reason to
+      // refuse the schema.
       console.warn(`Grammar-based validation unavailable for ${fileName}:`, err);
-    }
-    if (externalRefs.length > 0) {
-      // Usable, but the definitions living in the other files are missing.
-      info.loadWarnings = [
-        `다른 파일(${externalRefs.slice(0, 3).join(', ')}${externalRefs.length > 3 ? ' …' : ''})을 불러오는 스키마입니다. 그 파일에 정의된 요소는 검사에서 빠집니다.`,
-      ];
     }
 
     // Bound the cache — schema-iteration workflows would otherwise

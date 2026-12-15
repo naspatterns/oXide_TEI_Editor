@@ -40,7 +40,7 @@ export function FileExplorer() {
     async (node: FileTreeNode) => {
       try {
         const content = await readFileContent(node.handle as FileSystemFileHandle);
-        await loadSchemaText(content, node.name, { assign: 'active' });
+        await loadSchemaText(content, node.name, { assign: 'active', workspacePath: node.path });
       } catch (error) {
         toast.error(`Could not read ${node.name}: ${error instanceof Error ? error.message : 'unknown error'}`, 8000);
       }

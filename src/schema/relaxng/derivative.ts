@@ -11,7 +11,18 @@
  */
 
 import { datatypeAllows, datatypeEqual } from './datatypes';
-import { nameClassContains, nameClassNames, type Pattern, type PatternBuilder } from './pattern';
+import { XSD_LIBRARY } from './datatypes';
+import {
+  nameClassContains,
+  nameClassNames,
+  type IdKind,
+  type Pattern,
+  type PatternBuilder,
+} from './pattern';
+
+/** RELAX NG DTD Compatibility datatype library (also has ID/IDREF/IDREFS). */
+const COMPAT_LIBRARY = 'http://relaxng.org/ns/compatibility/datatypes/1.0';
+const ID_TYPES = new Set(['ID', 'IDREF', 'IDREFS']);
 
 const isWhitespace = (s: string): boolean => /^[ \t\n\r]*$/.test(s);
 
@@ -380,6 +391,71 @@ export class Derivatives {
         break;
     }
     return out;
+  }
+
+  /**
+   * ID-type of an attribute of this name here, from every attribute
+   * declaration that can match it (see IdKind). Memoized.
+   */
+  attributeIdKind(p: Pattern, ns: string, local: string): IdKind {
+    const key = `{${ns}}${local}`;
+    const hit = p.idk?.get(key);
+    if (hit) return hit;
+    const kinds = new Set<string>();
+    this.collectIdKinds(p, ns, local, kinds, new Set());
+    let kind: IdKind = 'none';
+    if (kinds.size === 1) {
+      const only = [...kinds][0];
+      if (ID_TYPES.has(only)) kind = only as IdKind;
+    } else if (kinds.has('ID')) {
+      kind = 'maybeID';
+    }
+    (p.idk ??= new Map()).set(key, kind);
+    return kind;
+  }
+
+  private collectIdKinds(
+    p: Pattern,
+    ns: string,
+    local: string,
+    out: Set<string>,
+    seen: Set<number>,
+  ): void {
+    if (seen.has(p.id)) return;
+    seen.add(p.id);
+    switch (p.t) {
+      case 'after':
+        this.collectIdKinds(p.a, ns, local, out, seen);
+        break;
+      case 'choice':
+        for (const q of p.alts) this.collectIdKinds(q, ns, local, out, seen);
+        break;
+      case 'group':
+      case 'interleave':
+        this.collectIdKinds(p.a, ns, local, out, seen);
+        this.collectIdKinds(p.b, ns, local, out, seen);
+        break;
+      case 'oneOrMore':
+        this.collectIdKinds(p.p, ns, local, out, seen);
+        break;
+      case 'attribute': {
+        if (!nameClassContains(p.nc, ns, local)) break;
+        const v = p.p;
+        // DTD compatibility: an ID-typed attribute is a NAMED attribute whose
+        // content is exactly one <data> of the type (no params, no except).
+        const typed =
+          p.nc.t === 'name' &&
+          v.t === 'data' &&
+          (v.lib === XSD_LIBRARY || v.lib === COMPAT_LIBRARY) &&
+          ID_TYPES.has(v.type) &&
+          v.params.length === 0 &&
+          v.except === null;
+        out.add(typed ? (v as { type: string }).type : 'other');
+        break;
+      }
+      default:
+        break;
+    }
   }
 
   /** Enumerated values an attribute of this name may take (for messages). */

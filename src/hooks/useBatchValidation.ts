@@ -5,7 +5,7 @@ import { useWorkspace } from '../store/useWorkspace';
 import { useSchema } from '../store/useSchema';
 import { runBatchValidation } from '../file/batchValidation';
 import { readFileContent } from '../file/fileSystemAccess';
-import { findSchemaNode } from '../file/workspaceSchema';
+import { collectWorkspaceSchemaFiles, findSchemaNode } from '../file/workspaceSchema';
 import { schemaEngine } from '../schema/SchemaEngine';
 import {
   detectSchemaDeclarations,
@@ -68,8 +68,19 @@ export function useBatchValidation(): () => Promise<void> {
         if (declaration && node) {
           try {
             const rngXml = await readFileContent(node.handle as FileSystemFileHandle);
-            info = await schemaEngine.loadCustomRng(rngXml, schemaNameFromFileName(declaration.href), node.name);
-            registerCustomSchema(info, { rngXml, fileName: node.name });
+            // A multi-file schema: its included files are next to it.
+            const companions = await collectWorkspaceSchemaFiles(state.fileTree, node.path, rngXml, (n) =>
+              readFileContent(n.handle as FileSystemFileHandle),
+            );
+            info = await schemaEngine.loadCustomRng(rngXml, schemaNameFromFileName(declaration.href), node.name, {
+              companions,
+              mainPath: node.path,
+            });
+            registerCustomSchema(info, {
+              rngXml,
+              fileName: node.name,
+              ...(companions.length > 0 ? { companions, mainPath: node.path } : {}),
+            });
           } catch {
             info = null; // unusable schema file — reported per document as "not loaded"
           }

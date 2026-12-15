@@ -11,11 +11,12 @@
  */
 
 import { get, set } from 'idb-keyval';
+import type { RngFile } from './relaxng';
 
 const STORE_KEY = 'tei-editor-custom-schemas';
 /** Keep the most recently used schemas only. */
 export const MAX_STORED_SCHEMAS = 8;
-/** Do not persist absurdly large sources (characters). */
+/** Do not persist absurdly large sources (characters, all files of a schema). */
 const MAX_SOURCE_LENGTH = 12_000_000;
 
 export interface StoredSchema {
@@ -25,15 +26,42 @@ export interface StoredSchema {
   name: string;
   /** Original file name. */
   fileName: string;
-  /** RELAX NG source text. */
+  /** RELAX NG source text (the main file). */
   rngXml: string;
+  /**
+   * The other files of a multi-file schema (v0.6.0). Stored and removed with
+   * the main file as ONE record, so the set is restored whole or not at all.
+   */
+  companions?: RngFile[];
+  /** Path of the main file relative to the companions' root. */
+  mainPath?: string;
   savedAt: number;
+}
+
+/** Characters of all files of a record. */
+export function storedSchemaSize(record: Pick<StoredSchema, 'rngXml' | 'companions'>): number {
+  return (
+    record.rngXml.length +
+    (record.companions ?? []).reduce((sum, f) => sum + f.path.length + f.text.length, 0)
+  );
 }
 
 function isStoredSchema(v: unknown): v is StoredSchema {
   if (!v || typeof v !== 'object') return false;
   const r = v as Record<string, unknown>;
-  return typeof r.id === 'string' && typeof r.name === 'string' && typeof r.rngXml === 'string';
+  return (
+    typeof r.id === 'string' &&
+    typeof r.name === 'string' &&
+    typeof r.rngXml === 'string' &&
+    (r.companions === undefined ||
+      (Array.isArray(r.companions) &&
+        r.companions.every(
+          (f: unknown) =>
+            !!f &&
+            typeof (f as RngFile).path === 'string' &&
+            typeof (f as RngFile).text === 'string',
+        )))
+  );
 }
 
 /** Insert/replace a record, newest first, bounded to MAX_STORED_SCHEMAS. */
@@ -63,7 +91,7 @@ function enqueueWrite<T>(write: () => Promise<T>): Promise<T> {
 
 /** Remember a schema across reloads. Resolves false when it was not stored. */
 export async function saveStoredSchema(record: Omit<StoredSchema, 'savedAt'>): Promise<boolean> {
-  if (record.rngXml.length > MAX_SOURCE_LENGTH) return false;
+  if (storedSchemaSize(record) > MAX_SOURCE_LENGTH) return false;
   return enqueueWrite(async () => {
     try {
       const list = await loadStoredSchemas();

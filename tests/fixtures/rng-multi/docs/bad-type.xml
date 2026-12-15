@@ -1,0 +1,4 @@
+<poem xmlns="urn:x-poem">
+  <header><title>Test</title></header>
+  <stanza type="chorus"><line n="1">One</line></stanza>
+</poem>

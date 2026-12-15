@@ -151,10 +151,12 @@ export interface SchemaInfo {
   grammarLoadError?: string;
   /** File the schema was loaded from (custom schemas only). */
   sourceFileName?: string;
+  /** Number of files a multi-file custom schema was assembled from (v0.6.0). */
+  sourceFileCount?: number;
   /** Schematron rules embedded in the RELAX NG schema, if any. */
   embeddedRules?: SchematronSchema | null;
   /** User switched the embedded rules off for this schema. */
   embeddedRulesDisabled?: boolean;
-  /** Non-fatal remarks from loading (e.g. unresolved <include>s). */
+  /** Non-fatal remarks from loading (shown as toasts; none are produced today). */
   loadWarnings?: string[];
 }

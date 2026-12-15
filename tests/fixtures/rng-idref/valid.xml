@@ -1,0 +1,13 @@
+<doc xml:id="d1">
+  <person id="p1">Ann</person>
+  <person id="p2" sameAs="p1">Anne</person>
+  <place xml:id="pl1" key="paris">Paris</place>
+  <mention target="pl1">there</mention>
+  <mention target="d1">this doc</mention>
+  <group members="p1 p2  pl1" type="family"/>
+  <loose ref="p1"/>
+  <loose ref="p1"/>
+  <either code="c1"/>
+  <either code="c1"/>
+  <link to="p2"/>
+</doc>

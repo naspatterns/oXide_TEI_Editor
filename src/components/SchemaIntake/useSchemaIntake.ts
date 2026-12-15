@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { SchemaInfo } from '../../types/schema';
+import type { RngFile } from '../../schema/relaxng';
 
 export interface LoadSchemaOptions {
   /**
@@ -11,6 +12,15 @@ export interface LoadSchemaOptions {
   assign?: 'active' | 'auto' | 'none';
   /** Registry name override (defaults to the file name without extension). */
   name?: string;
+  /** Other files of a multi-file schema, supplied together with it (v0.6.0). */
+  companions?: RngFile[];
+  /** Path of the main file relative to the companions' root (default: file name). */
+  mainPath?: string;
+  /**
+   * Workspace path of the schema file when it comes from the open folder: the
+   * files it includes are then looked up next to it (v0.6.0).
+   */
+  workspacePath?: string;
 }
 
 export interface SchemaIntakeContextValue {
@@ -25,6 +35,27 @@ export interface SchemaIntakeContextValue {
     fileName: string,
     options?: LoadSchemaOptions,
   ) => Promise<SchemaInfo | null>;
+  /**
+   * Load several files picked together as ONE schema set: the main schema is
+   * the file the others do not refer to (v0.6.0). Files that do not refer to
+   * each other are loaded one by one.
+   */
+  loadSchemaFiles: (files: RngFile[], options?: LoadSchemaOptions) => Promise<void>;
+  /**
+   * Several RELAX NG files dropped together: ask once whether to use them as
+   * the schema (set), like `openDocument` does for a single dropped .rng.
+   */
+  offerSchemaFiles: (files: RngFile[]) => void;
+  /**
+   * Open files dropped together (from the OS). Two or more RELAX NG files in
+   * the drop are offered as ONE schema set (v0.6.0); every other file goes
+   * through `openDocument`. Returns how many document tabs were opened and
+   * the last one's name.
+   */
+  openDroppedFiles: (files: { content: string; fileName: string }[]) => {
+    opened: number;
+    lastOpened: string;
+  };
   /**
    * Open a file the user chose/dropped. A RELAX NG schema is not opened as a
    * document tab straight away — the user is asked whether to use it as the

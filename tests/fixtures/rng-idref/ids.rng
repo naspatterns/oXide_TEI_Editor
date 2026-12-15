@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ID / IDREF / IDREFS test schema (v0.6.0 fixtures). -->
+<grammar xmlns="http://relaxng.org/ns/structure/1.0"
+         datatypeLibrary="http://www.w3.org/2001/XMLSchema-datatypes">
+  <start>
+    <element name="doc">
+      <optional><attribute name="xml:id"><data type="ID"/></attribute></optional>
+      <zeroOrMore>
+        <choice>
+          <ref name="person"/>
+          <ref name="place"/>
+          <ref name="mention"/>
+          <ref name="group"/>
+          <ref name="loose"/>
+          <ref name="either"/>
+          <ref name="compat"/>
+        </choice>
+      </zeroOrMore>
+    </element>
+  </start>
+  <define name="person">
+    <element name="person">
+      <attribute name="id"><data type="ID"/></attribute>
+      <optional><attribute name="sameAs"><data type="IDREF"/></attribute></optional>
+      <text/>
+    </element>
+  </define>
+  <define name="place">
+    <element name="place">
+      <optional><attribute name="xml:id"><data type="ID"/></attribute></optional>
+      <attribute name="key"><data type="NCName"/></attribute>
+      <text/>
+    </element>
+  </define>
+  <define name="mention">
+    <element name="mention">
+      <attribute name="target"><data type="IDREF"/></attribute>
+      <text/>
+    </element>
+  </define>
+  <define name="group">
+    <element name="group">
+      <attribute name="members"><data type="IDREFS"/></attribute>
+      <optional><attribute name="type"><choice><value>family</value><value>circle</value></choice></attribute></optional>
+    </element>
+  </define>
+  <!-- NOT an ID type: anything goes, never a duplicate -->
+  <define name="loose">
+    <element name="loose">
+      <attribute name="ref"><text/></attribute>
+    </element>
+  </define>
+  <!-- ambiguous: the same attribute is ID in one branch, NCName in another -->
+  <define name="either">
+    <element name="either">
+      <choice>
+        <attribute name="code"><data type="ID"/></attribute>
+        <attribute name="code"><data type="NCName"/></attribute>
+      </choice>
+    </element>
+  </define>
+  <!-- IDREF mixed with a value: libxml2 checks "none" as an IDREF anyway -->
+  <define name="compat">
+    <element name="link">
+      <attribute name="to"><choice><data type="IDREF"/><value>none</value></choice></attribute>
+    </element>
+  </define>
+</grammar>

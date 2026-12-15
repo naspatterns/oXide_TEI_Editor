@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<grammar xmlns="http://relaxng.org/ns/structure/1.0"
+         xmlns:sch="http://purl.oclc.org/dsdl/schematron"
+         datatypeLibrary="http://www.w3.org/2001/XMLSchema-datatypes">
+  <include href="../common/datatypes.rng"/>
+  <div>
+    <define name="stanza">
+      <element name="stanza">
+        <optional><attribute name="type"><choice><value>refrain</value><value>verse</value></choice></attribute></optional>
+        <oneOrMore><ref name="line"/></oneOrMore>
+      </element>
+    </define>
+    <define name="line">
+      <element name="line"><text/></element>
+    </define>
+  </div>
+  <sch:ns prefix="p" uri="urn:x-poem"/>
+  <sch:pattern>
+    <sch:rule context="p:stanza">
+      <sch:assert test="count(p:line) &lt;= 8">A stanza has at most 8 lines.</sch:assert>
+    </sch:rule>
+  </sch:pattern>
+</grammar>

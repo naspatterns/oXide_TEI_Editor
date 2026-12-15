@@ -267,5 +267,75 @@ export const MUTATIONS: Mutation[] = [
     label: 'empty element that requires content (<body/>)',
     apply: (d) => d.replace(/<body>[\s\S]*<\/body>/, '<body/>'),
     detected: true,
+  },  // ── Datatype checks added in v0.6.0 ──
+  {
+    label: 'a day that does not exist (@when="2026-02-30")',
+    apply: (d) => d.replace('when="2026-01-01"', 'when="2026-02-30"'),
+    detected: true,
+  },
+  {
+    label: 'year zero (@when="0000")',
+    apply: (d) => d.replace('<date when="1900">', '<date when="0000">'),
+    detected: true,
+  },
+  {
+    label: 'probability that is not a number (@cert="NaN")',
+    apply: (d) => d.replace('<date when="1900">', '<date when="1900" cert="NaN">'),
+    detected: true,
+  },
+];
+
+/**
+ * v0.6.0 non-TEI fixtures (tests/fixtures/rng-multi, rng-idref): mutations of
+ * their valid.xml, each confirmed invalid with xmllint --relaxng.
+ */
+export const MULTI_FILE_MUTATIONS: Omit<Mutation, 'base'>[] = [
+  {
+    label: 'include override: required @n missing',
+    apply: (d) => d.replace('<line n="3">', '<line>'),
+    detected: true,
+  },
+  {
+    label: 'nested include datatype: positiveInteger @n="0"',
+    apply: (d) => d.replace('n="1"', 'n="0"'),
+    detected: true,
+  },
+  {
+    label: 'xml:base externalRef: <author> before <title>',
+    apply: (d) => d.replace('<title>Test</title><author>Anon</author>', '<author>Anon</author><title>Test</title>'),
+    detected: true,
+  },
+  {
+    label: 'externalRef inherits the namespace: <note> in no namespace',
+    apply: (d) => d.replace('<note resp="ed">', '<note xmlns="" resp="ed">'),
+    detected: true,
+  },
+];
+
+export const ID_MUTATIONS: Omit<Mutation, 'base'>[] = [
+  {
+    label: 'duplicate value of an attribute typed ID',
+    apply: (d) => d.replace('<person id="p2"', '<person id="p1"'),
+    detected: true,
+  },
+  {
+    label: 'ID-typed attribute repeating an xml:id',
+    apply: (d) => d.replace('<person id="p2"', '<person id="pl1"'),
+    detected: true,
+  },
+  {
+    label: 'IDREF to no ID',
+    apply: (d) => d.replace('<mention target="pl1">', '<mention target="pl9">'),
+    detected: true,
+  },
+  {
+    label: 'IDREFS with one dangling token',
+    apply: (d) => d.replace('members="p1 p2  pl1"', 'members="p1 p3  pl1"'),
+    detected: true,
+  },
+  {
+    label: 'IDREF to a non-ID attribute value (@key)',
+    apply: (d) => d.replace('<mention target="pl1">', '<mention target="paris">'),
+    detected: true,
   },
 ];

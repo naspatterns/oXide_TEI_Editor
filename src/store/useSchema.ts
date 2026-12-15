@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react';
+import type { RngFile } from '../schema/relaxng';
 import type { SchemaInfo } from '../types/schema';
 import type { SchematronSchema } from '../schema/schematron';
 
@@ -6,6 +7,10 @@ import type { SchematronSchema } from '../schema/schematron';
 export interface CustomSchemaSource {
   rngXml: string;
   fileName: string;
+  /** The other files of a multi-file schema (v0.6.0) — stored with it. */
+  companions?: RngFile[];
+  /** Path of the main file relative to the companions' root (default: fileName). */
+  mainPath?: string;
 }
 
 export interface SchemaContextValue {

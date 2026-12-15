@@ -1,8 +1,25 @@
 import type { ValidationError } from '../../types/schema';
-import { compileGrammar, type Grammar } from './compile';
+import { compileGrammar, type CompileOptions, type Grammar } from './compile';
+import { flattenRng, hasExternalReferences } from './includes';
 import { validateWithGrammar } from './validate';
 
-export { compileGrammar, GrammarUnsupportedError, type Grammar } from './compile';
+export {
+  compileGrammar,
+  GrammarUnsupportedError,
+  type CompileOptions,
+  type Grammar,
+} from './compile';
+export {
+  fileSetResolver,
+  flattenRng,
+  hasExternalReferences,
+  IncludeError,
+  listRngReferences,
+  resolveRngHref,
+  rngFileName,
+  type RngFile,
+  type RngResolver,
+} from './includes';
 export { validateWithGrammar } from './validate';
 
 /**
@@ -15,10 +32,19 @@ const MAX_PATTERNS = 400_000;
 /** A compiled RELAX NG schema, ready to validate documents. */
 export class RngGrammar {
   private compiled: Grammar;
+  /** Single-document source (multi-file schemas are flattened once, here). */
+  private readonly source: string;
 
-  /** @throws GrammarUnsupportedError when the schema cannot be compiled. */
-  constructor(private readonly source: string) {
-    this.compiled = compileGrammar(source);
+  /**
+   * @throws GrammarUnsupportedError when the schema cannot be compiled, or
+   *   IncludeError when a multi-file schema cannot be assembled.
+   */
+  constructor(source: string, options: CompileOptions = {}) {
+    this.source =
+      options.resolve && hasExternalReferences(source)
+        ? flattenRng(source, options.path ?? 'schema.rng', options.resolve)
+        : source;
+    this.compiled = compileGrammar(this.source);
   }
 
   validate(xml: string): ValidationError[] {

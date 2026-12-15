@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Main file of a multi-file test schema (v0.6.0 fixtures). -->
+<grammar xmlns="http://relaxng.org/ns/structure/1.0" ns="urn:x-poem"
+         datatypeLibrary="http://www.w3.org/2001/XMLSchema-datatypes">
+  <include href="modules/core.rng">
+    <!-- override: a line carries a required @n (number) -->
+    <define name="line">
+      <element name="line">
+        <attribute name="n"><ref name="data.count"/></attribute>
+        <text/>
+      </element>
+    </define>
+  </include>
+  <include href="modules/header.rng"/>
+  <start>
+    <element name="poem">
+      <ref name="header"/>
+      <oneOrMore><ref name="stanza"/></oneOrMore>
+      <zeroOrMore><externalRef href="parts/note.rng"/></zeroOrMore>
+    </element>
+  </start>
+</grammar>

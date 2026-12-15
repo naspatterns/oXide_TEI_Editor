@@ -1,0 +1,4 @@
+<grammar xmlns="http://relaxng.org/ns/structure/1.0">
+  <include href="../modules/header.rng"><define name="nosuch"><empty/></define></include>
+  <start><ref name="header"/></start>
+</grammar>

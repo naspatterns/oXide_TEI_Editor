@@ -162,7 +162,7 @@ export function StatusBar() {
           {basicChecking && (
             <span
               className="statusbar-schema statusbar-schema-basic"
-              title="This schema could not be compiled into a full grammar (for example, it includes other files), so documents are checked with simpler rules."
+              title="This schema could not be compiled into a full grammar (it uses a RELAX NG construct the editor does not support), so documents are checked with simpler rules."
             >
               basic checking
             </span>

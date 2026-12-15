@@ -76,6 +76,8 @@ project_description
 # User data files (not part of the project)
 data/
 *.xml
+# hand-written test fixtures are part of the test suite
+!tests/fixtures/**/*.xml
 !public/*.xml
 śāstra_network_analysis.*
 

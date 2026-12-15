@@ -1,0 +1,4 @@
+<grammar xmlns="http://relaxng.org/ns/structure/1.0">
+  <include href="gone-one.rng"/>
+  <start><element name="a"><externalRef href="sub/gone-two.rng"/></element></start>
+</grammar>

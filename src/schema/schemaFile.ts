@@ -36,7 +36,9 @@ export type SchemaLoadErrorCode =
   | SchemaFileKind
   | 'not-well-formed'
   | 'no-elements'
-  | 'needs-includes';
+  | 'needs-includes'
+  | 'include-error'
+  | 'ambiguous-set';
 
 /** A schema load failure whose `message` is ready to show to the user. */
 export class SchemaLoadError extends Error {
@@ -242,43 +244,68 @@ export function explainUnusableSchemaFile(
   }
 }
 
-/** Collect href targets of <include>/<externalRef> in an RNG source. */
-export function findExternalRngReferences(rngXml: string): string[] {
-  const out: string[] = [];
-  const re = /<(?:[\w.-]+:)?(?:include|externalRef)\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(rngXml)) !== null) {
-    const href = m[1] ?? m[2] ?? '';
-    if (href && !out.includes(href)) out.push(href);
-  }
-  return out;
-}
-
 /** Error for a well-formed RNG grammar from which no element could be read. */
-export function explainEmptyRng(fileName: string, externalRefs: string[]): SchemaLoadError {
+export function explainEmptyRng(fileName: string): SchemaLoadError {
   const file = fileName || '선택한 파일';
-  if (externalRefs.length > 0) {
-    const shown = externalRefs
-      .slice(0, 5)
-      .map((h) => `• ${h}`)
-      .join('\n');
-    const more = externalRefs.length > 5 ? `\n• … 외 ${externalRefs.length - 5}개` : '';
-    return new SchemaLoadError(
-      'needs-includes',
-      `⚠️ ${file}: 여러 파일로 나뉜 스키마입니다.\n\n` +
-        '이 파일은 요소 정의를 직접 담지 않고 다른 파일을 불러옵니다:\n' +
-        `${shown}${more}\n\n` +
-        '브라우저는 그 파일들을 읽을 수 없어서 요소를 하나도 찾지 못했습니다.\n\n' +
-        '💡 해결 방법:\n' +
-        '• 하나로 합친 스키마를 올리세요: java -jar jing.jar -s schema.rng > flat.rng\n' +
-        `• ${ROMA_HINT}`,
-    );
-  }
   return new SchemaLoadError(
     'no-elements',
     `⚠️ ${file}: 스키마에서 요소 정의(<element>)를 하나도 찾지 못했습니다.\n\n` +
       '파일이 비어 있거나 RELAX NG 문법이 아닌 것 같습니다.\n\n' +
       `💡 ${ROMA_HINT}`,
+  );
+}
+
+/** Display form of a referenced path: the name, plus the path when it differs. */
+function describeReferencedFile(path: string): string {
+  const name =
+    path
+      .split(/[?#]/)[0]
+      .replace(/[\\/]+$/, '')
+      .split(/[\\/]/)
+      .pop() || path;
+  return name === path ? name : `${name}  (${path})`;
+}
+
+/**
+ * Multi-file schema (v0.6.0) whose referenced files were not supplied: names
+ * EVERY missing file and says how to supply them.
+ */
+export function explainMissingIncludes(fileName: string, missing: string[]): SchemaLoadError {
+  const file = fileName || '선택한 파일';
+  const shown = missing
+    .slice(0, 12)
+    .map((p) => `• ${describeReferencedFile(p)}`)
+    .join('\n');
+  const more = missing.length > 12 ? `\n• … 외 ${missing.length - 12}개` : '';
+  return new SchemaLoadError(
+    'needs-includes',
+    `⚠️ ${file}: 여러 파일로 나뉜 스키마인데, 불러오는 파일 ${missing.length}개가 없습니다:\n` +
+      `${shown}${more}\n\n` +
+      '스키마를 등록하지 않았습니다(일부만으로는 검사할 수 없습니다).\n\n' +
+      '💡 해결 방법:\n' +
+      `• 스키마를 다시 올릴 때 ${file}와(과) 위 파일들을 파일 선택 창에서 함께 고르세요(Ctrl/⌘+클릭). 끌어다 놓을 때도 함께 놓으면 됩니다.\n` +
+      '• 또는 스키마 파일들이 든 폴더를 프로젝트로 연 뒤(Open Project) 그 안의 스키마를 사용하세요.\n' +
+      '• 하나로 합친 스키마를 올려도 됩니다: java -jar jing.jar -s schema.rng > flat.rng',
+  );
+}
+
+/** Multi-file schema that is broken in itself (cycle, bad override, …). */
+export function explainIncludeProblem(fileName: string, detail: string): SchemaLoadError {
+  const file = fileName || '선택한 파일';
+  return new SchemaLoadError(
+    'include-error',
+    `⚠️ ${file}: 여러 파일로 나뉜 스키마를 하나로 합치지 못했습니다.\n\n${detail}\n\n` +
+      '스키마를 등록하지 않았습니다. RELAX NG 명세(4.6 externalRef, 4.7 include)에 맞지 않는 구성입니다 — 스키마 작성자에게 알리거나 하나로 합친 스키마를 쓰세요.',
+  );
+}
+
+/** Several schema files picked at once without one clear main schema. */
+export function explainAmbiguousSchemaSet(candidates: string[]): SchemaLoadError {
+  return new SchemaLoadError(
+    'ambiguous-set',
+    '⚠️ 여러 스키마 파일을 함께 골랐는데, 어느 것이 주 스키마인지 정할 수 없습니다:\n' +
+      candidates.map((c) => `• ${c}`).join('\n') +
+      '\n\n주 스키마 하나와 그 스키마가 불러오는(include/externalRef) 파일들만 함께 고르세요.',
   );
 }
 

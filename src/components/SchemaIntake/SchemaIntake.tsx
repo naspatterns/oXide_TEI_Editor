@@ -8,9 +8,16 @@ import { useToast } from '../Toast/useToast';
 import { AlertDialog } from '../FileDialog/AlertDialog';
 import { ConfirmDialog } from '../FileDialog/ConfirmDialog';
 import { schemaEngine } from '../../schema/SchemaEngine';
-import { classifySchemaFile, isRelaxNgSchema, SchemaLoadError } from '../../schema/schemaFile';
+import {
+  classifySchemaFile,
+  explainUnusableSchemaFile,
+  isRelaxNgSchema,
+  SchemaLoadError,
+} from '../../schema/schemaFile';
 import { readFileContent } from '../../file/fileSystemAccess';
-import { findSchemaNode } from '../../file/workspaceSchema';
+import { collectWorkspaceSchemaFiles, findSchemaNode } from '../../file/workspaceSchema';
+import { splitSchemaFileSet } from '../../schema/schemaFileSet';
+import type { RngFile } from '../../schema/relaxng';
 import {
   analyzeSchemaDeclarations,
   buildSchemaAlertMessage,
@@ -30,11 +37,14 @@ interface PendingSchemaFile {
   fileName: string;
   fileHandle: FileSystemFileHandle | null;
   filePath: string | null;
+  /** Dropped together with it (multi-file schema, v0.6.0). */
+  companions?: RngFile[];
 }
 
 /** One-line summary of what a freshly loaded schema brought with it. */
 function describeLoadedSchema(info: SchemaInfo, appliedTo: number): string {
   let text = `Schema loaded: ${info.name} — ${info.elements.length} elements`;
+  if (info.sourceFileCount) text += ` from ${info.sourceFileCount} files`;
   const rules = info.embeddedRules;
   if (rules) {
     text += `, ${rules.testCount} embedded rule${rules.testCount === 1 ? '' : 's'}`;
@@ -106,9 +116,22 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
         return null;
       }
 
+      // A schema from the open folder: its included files are next to it.
+      let companions = options.companions;
+      let mainPath = options.mainPath;
+      if (!companions && options.workspacePath) {
+        mainPath = options.workspacePath;
+        companions = await collectWorkspaceSchemaFiles(
+          latest.current.fileTree,
+          options.workspacePath,
+          text,
+          (node) => readFileContent(node.handle as FileSystemFileHandle),
+        );
+      }
+
       let info: SchemaInfo;
       try {
-        info = await schemaEngine.loadCustomRng(text, name, fileName);
+        info = await schemaEngine.loadCustomRng(text, name, fileName, { companions, mainPath });
       } catch (err) {
         setNotice(
           err instanceof SchemaLoadError
@@ -118,7 +141,12 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
         return null;
       }
 
-      registerCustomSchema(info, { rngXml: text, fileName });
+      registerCustomSchema(info, {
+        rngXml: text,
+        fileName,
+        ...(companions?.length ? { companions } : {}),
+        ...(companions?.length && mainPath ? { mainPath } : {}),
+      });
 
       const { documents, activeId } = latest.current;
       const declaring = documents.filter((d) => d.schemaId === info.id);
@@ -164,6 +192,7 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
             await loadSchemaText(text, node.name, {
               assign: 'none',
               name: schemaNameFromFileName(custom.href),
+              workspacePath: node.path,
             });
             return;
           }
@@ -196,6 +225,88 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
     [openFileAsTab, resolveDeclaredSchema],
   );
 
+  const loadSchemaFiles = useCallback<SchemaIntakeContextValue['loadSchemaFiles']>(
+    async (files, options = {}) => {
+      if (files.length === 0) return;
+      if (files.length === 1) {
+        await loadSchemaText(files[0].text, files[0].path, options);
+        return;
+      }
+      // Every file of a set must be a RELAX NG schema — say which one is not.
+      for (const file of files) {
+        const kind = classifySchemaFile(file.text, file.path);
+        if (kind === 'rng') continue;
+        const why =
+          kind === 'schematron'
+            ? `⚠️ ${file.path}: Schematron 규칙 파일입니다. 스키마 파일들과 따로, 도구 모음의 "Rules..." 버튼으로 올려 주세요.`
+            : (explainUnusableSchemaFile(kind, file.path)?.message ??
+              `⚠️ ${file.path}: 스키마가 아닙니다.`);
+        setNotice(`${why}\n\n(함께 고른 다른 파일도 불러오지 않았습니다.)`);
+        return;
+      }
+      let set;
+      try {
+        set = splitSchemaFileSet(files);
+      } catch (err) {
+        setNotice(err instanceof SchemaLoadError ? err.message : String(err));
+        return;
+      }
+      if (!set) {
+        // Independent schemas: load them one after another.
+        for (const file of files) await loadSchemaText(file.text, file.path, options);
+        return;
+      }
+      await loadSchemaText(set.main.text, set.main.path, {
+        ...options,
+        companions: set.companions,
+        mainPath: set.main.path,
+      });
+    },
+    [loadSchemaText],
+  );
+
+  const offerSchemaFiles = useCallback<SchemaIntakeContextValue['offerSchemaFiles']>((files) => {
+    if (files.length === 0) return;
+    let set: ReturnType<typeof splitSchemaFileSet>;
+    try {
+      set = splitSchemaFileSet(files);
+    } catch (err) {
+      setNotice(err instanceof SchemaLoadError ? err.message : String(err));
+      return;
+    }
+    const entries: PendingSchemaFile[] = set
+      ? [
+          {
+            content: set.main.text,
+            fileName: set.main.path,
+            fileHandle: null,
+            filePath: null,
+            companions: set.companions,
+          },
+        ]
+      : files.map((f) => ({ content: f.text, fileName: f.path, fileHandle: null, filePath: null }));
+    setPendingSchemaFiles((queue) => [...queue, ...entries]);
+  }, []);
+
+  const openDroppedFiles = useCallback<SchemaIntakeContextValue['openDroppedFiles']>(
+    (files) => {
+      const schemas = files.filter((f) => isRelaxNgSchema(f.content, f.fileName));
+      const asSet = schemas.length >= 2;
+      if (asSet) offerSchemaFiles(schemas.map((f) => ({ path: f.fileName, text: f.content })));
+      let opened = 0;
+      let lastOpened = '';
+      for (const f of files) {
+        if (asSet && schemas.includes(f)) continue;
+        if (openDocument(f.content, f.fileName, null, null)) {
+          opened++;
+          lastOpened = f.fileName;
+        }
+      }
+      return { opened, lastOpened };
+    },
+    [offerSchemaFiles, openDocument],
+  );
+
   const pickSchemaFile = useCallback(() => {
     fileInputRef.current?.click();
   }, []);
@@ -203,20 +314,25 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
   const handleFilePicked = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       const input = e.target;
-      const file = input.files?.[0];
-      if (!file) return;
-      try {
-        const text = await file.text();
-        await loadSchemaText(text, file.name, { assign: 'active' });
-      } catch (err) {
-        setNotice(
-          `⚠️ ${file.name}: 파일을 읽지 못했습니다.\n\n${err instanceof Error ? err.message : ''}`,
-        );
+      const picked = Array.from(input.files ?? []);
+      if (picked.length === 0) return;
+      const files: RngFile[] = [];
+      for (const file of picked) {
+        try {
+          files.push({ path: file.name, text: await file.text() });
+        } catch (err) {
+          setNotice(
+            `⚠️ ${file.name}: 파일을 읽지 못했습니다.\n\n${err instanceof Error ? err.message : ''}`,
+          );
+          input.value = '';
+          return;
+        }
       }
+      await loadSchemaFiles(files, { assign: 'active' });
       // Reset so the same file can be picked again after editing it.
       input.value = '';
     },
-    [loadSchemaText],
+    [loadSchemaFiles],
   );
 
   const pending = pendingSchemaFiles[0] ?? null;
@@ -224,18 +340,36 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
   const useAsSchema = useCallback(() => {
     if (!pending) return;
     setPendingSchemaFiles((queue) => queue.slice(1));
-    void loadSchemaText(pending.content, pending.fileName, { assign: 'auto' });
+    void loadSchemaText(pending.content, pending.fileName, {
+      assign: 'auto',
+      ...(pending.companions ? { companions: pending.companions, mainPath: pending.fileName } : {}),
+    });
   }, [pending, loadSchemaText]);
 
   const openAsDocument = useCallback(() => {
     if (!pending) return;
     setPendingSchemaFiles((queue) => queue.slice(1));
     openFileAsTab(pending.content, pending.fileName, pending.fileHandle, pending.filePath);
+    for (const file of pending.companions ?? []) openFileAsTab(file.text, file.path, null, null);
   }, [pending, openFileAsTab]);
 
   const value = useMemo<SchemaIntakeContextValue>(
-    () => ({ pickSchemaFile, loadSchemaText, openDocument }),
-    [pickSchemaFile, loadSchemaText, openDocument],
+    () => ({
+      pickSchemaFile,
+      loadSchemaText,
+      loadSchemaFiles,
+      offerSchemaFiles,
+      openDroppedFiles,
+      openDocument,
+    }),
+    [
+      pickSchemaFile,
+      loadSchemaText,
+      loadSchemaFiles,
+      offerSchemaFiles,
+      openDroppedFiles,
+      openDocument,
+    ],
   );
 
   return (
@@ -249,6 +383,7 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
       <input
         ref={fileInputRef}
         type="file"
+        multiple
         aria-label="Schema file"
         data-testid="schema-file-input"
         style={{ display: 'none' }}
@@ -265,7 +400,14 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
         title="RELAX NG 스키마"
         message={
           pending
-            ? `"${pending.fileName}"은(는) RELAX NG 스키마 파일입니다. 이 스키마로 문서를 검사할까요? ("문서로 열기"를 고르면 스키마 파일 자체를 편집합니다.)`
+            ? pending.companions?.length
+              ? `"${pending.fileName}"은(는) RELAX NG 스키마 파일이고, 함께 놓은 ${pending.companions.length}개 파일(${pending.companions
+                  .slice(0, 3)
+                  .map((f) => f.path)
+                  .join(
+                    ', ',
+                  )}${pending.companions.length > 3 ? ' …' : ''})을 불러옵니다. 이 스키마로 문서를 검사할까요? ("문서로 열기"를 고르면 스키마 파일들 자체를 편집합니다.)`
+              : `"${pending.fileName}"은(는) RELAX NG 스키마 파일입니다. 이 스키마로 문서를 검사할까요? ("문서로 열기"를 고르면 스키마 파일 자체를 편집합니다.)`
             : ''
         }
         confirmLabel="스키마로 사용"

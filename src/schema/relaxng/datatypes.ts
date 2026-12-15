@@ -69,6 +69,34 @@ const TIME = '(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?|24:00:00(?:\\.
 
 const INTEGER = /^[+-]?\d+$/;
 const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+// libxml2 DEVIATION (accepted): it takes an exponent without digits ("1e",
+// "1e+"), which XSD does not allow. Accepting keeps "xmllint accepts ⇒ no
+// diagnostic" true.
+const FLOATING = /^(?:[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d*)?|-?INF|NaN)$/;
+
+/**
+ * XSD 1.0 date constraints the lexical patterns cannot express (v0.6.0):
+ * year 0000 does not exist, and the day must exist in its month (29 February
+ * only in leap years). Negative years are not checked for leap days (XSD 1.0
+ * leaves BCE leap years unclear) — accepted.
+ */
+function validDate(year: string | null, month: string, day: string): boolean {
+  if (year !== null && /^-?0+$/.test(year)) return false;
+  const m = Number(month);
+  const d = Number(day);
+  if (m === 2) {
+    if (d > 29) return false;
+    if (d === 29 && year !== null && !year.startsWith('-')) {
+      const y = BigInt(year);
+      const leap = y % 4n === 0n && (y % 100n !== 0n || y % 400n === 0n);
+      if (!leap) return false;
+    }
+    return true;
+  }
+  return d <= ([4, 6, 9, 11].includes(m) ? 30 : 31);
+}
+const DATE_PARTS = /^(-?\d+)-(\d\d)-(\d\d)/;
+const notYearZero = (v: string) => !/^-?0+(?:$|[-+Z])/.test(v);
 
 /** Lexical checks, applied to the whitespace-collapsed value. */
 const LEXICAL: Record<string, (v: string) => boolean> = {
@@ -87,15 +115,24 @@ const LEXICAL: Record<string, (v: string) => boolean> = {
   unsignedInt: (v) => /^\+?\d+$/.test(v) && inRange(v, 0, 4294967295),
   unsignedShort: (v) => /^\+?\d+$/.test(v) && inRange(v, 0, 65535),
   unsignedByte: (v) => /^\+?\d+$/.test(v) && inRange(v, 0, 255),
-  double: (v) => /^(?:[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|-?INF|NaN)$/.test(v),
-  float: (v) => /^(?:[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|-?INF|NaN)$/.test(v),
-  date: re(`${YEAR}-${MONTH}-${DAY}${TZ}`),
+  double: (v) => FLOATING.test(v),
+  float: (v) => FLOATING.test(v),
+  date: (v) => {
+    if (!re(`${YEAR}-${MONTH}-${DAY}${TZ}`)(v)) return false;
+    const [, y, m, d] = DATE_PARTS.exec(v) as RegExpExecArray;
+    return validDate(y, m, d);
+  },
   time: re(`${TIME}${TZ}`),
-  dateTime: re(`${YEAR}-${MONTH}-${DAY}T${TIME}${TZ}`),
-  gYear: re(`${YEAR}${TZ}`),
-  gYearMonth: re(`${YEAR}-${MONTH}${TZ}`),
+  dateTime: (v) => {
+    if (!re(`${YEAR}-${MONTH}-${DAY}T${TIME}${TZ}`)(v)) return false;
+    const [, y, m, d] = DATE_PARTS.exec(v) as RegExpExecArray;
+    return validDate(y, m, d);
+  },
+  gYear: (v) => re(`${YEAR}${TZ}`)(v) && notYearZero(v),
+  gYearMonth: (v) => re(`${YEAR}-${MONTH}${TZ}`)(v) && notYearZero(v),
   gMonth: re(`--${MONTH}${TZ}`),
-  gMonthDay: re(`--${MONTH}-${DAY}${TZ}`),
+  gMonthDay: (v) =>
+    re(`--${MONTH}-${DAY}${TZ}`)(v) && validDate(null, v.slice(2, 4), v.slice(5, 7)),
   gDay: re(`---${DAY}${TZ}`),
   duration: (v) =>
     /^-?P(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?$/.test(v) &&
@@ -113,11 +150,12 @@ const LEXICAL: Record<string, (v: string) => boolean> = {
   },
   NMTOKEN: (v) => NMTOKEN.test(v),
   NMTOKENS: (v) => v !== '' && v.split(' ').every((t) => NMTOKEN.test(t)),
-  IDREFS: (v) => v !== '' && v.split(' ').every((t) => NCNAME.test(t)),
+  // libxml2 DEVIATION (accepted): an empty IDREFS passes xmllint.
+  IDREFS: (v) => v === '' || v.split(' ').every((t) => NCNAME.test(t)),
   ENTITIES: (v) => v !== '' && v.split(' ').every((t) => NCNAME.test(t)),
   hexBinary: (v) => /^(?:[0-9a-fA-F]{2})*$/.test(v),
-  base64Binary: (v) => /^[A-Za-z0-9+/= ]*$/.test(v),
-  // anyURI accepts practically any string; token/normalizedString/string too.
+  // base64Binary: NOT checked — libxml2 accepts strings XSD rejects (and vice
+  // versa); no certain answer. anyURI, token, normalizedString, string: any.
 };
 
 const NUMERIC = new Set([
@@ -147,6 +185,17 @@ function re(source: string): (v: string) => boolean {
   return (v) => r.test(v);
 }
 
+/** Numeric value of a lexical form (INF/-INF for double/float); NaN if unknown. */
+function toNumber(type: string, v: string): number {
+  if (type === 'double' || type === 'float') {
+    if (v === 'INF') return Infinity;
+    if (v === '-INF') return -Infinity;
+    if (v === 'NaN') return NaN;
+  }
+  if (!DECIMAL.test(v) && !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?\d+$/.test(v)) return NaN;
+  return Number(v);
+}
+
 function inRange(v: string, min: number, max: number): boolean {
   const n = Number(v);
   return n >= min && n <= max;
@@ -159,10 +208,32 @@ const regexCache = new Map<string, RegExp | null>();
 /**
  * Translate an XSD regular expression to a JS RegExp, or null when it uses a
  * construct we cannot express faithfully (the caller then accepts the value).
+ *
+ * XSD escapes do NOT mean what they mean in JavaScript (v0.6.0 fix — these
+ * used to give false errors, e.g. a no-break space in a `\S+` value):
+ *   \s = [ \t\n\r] only      \S = everything else (incl. U+00A0, U+2028)
+ *   \d = any Unicode digit   \w = anything but punctuation/separators/other
+ *   .  = anything but \n \r (incl. U+2028/U+2029)
+ * \i \I \c \C (XML name characters), \p{Is…} Unicode blocks and character
+ * class subtraction are not translated → null.
  */
 export function compileXsdRegex(source: string): RegExp | null {
   const cached = regexCache.get(source);
   if (cached !== undefined) return cached;
+
+  const OUTSIDE: Record<string, string> = {
+    d: '\\p{Nd}',
+    D: '\\P{Nd}',
+    s: '[ \\t\\n\\r]',
+    S: '[^ \\t\\n\\r]',
+    w: '[^\\p{P}\\p{Z}\\p{C}]',
+    W: '[\\p{P}\\p{Z}\\p{C}]',
+  };
+  const INSIDE: Record<string, string> = {
+    d: '\\p{Nd}',
+    s: ' \\t\\n\\r',
+    W: '\\p{P}\\p{Z}\\p{C}',
+  };
 
   let out = '';
   let inClass = false;
@@ -170,20 +241,22 @@ export function compileXsdRegex(source: string): RegExp | null {
   for (let i = 0; i < source.length && ok; i++) {
     const c = source[i];
     if (c === '\\') {
-      const next = source[i + 1];
+      const next = source[i + 1] ?? '';
       i++;
-      if (next === 'i' || next === 'I' || next === 'c' || next === 'C') {
-        const set = next.toLowerCase() === 'i' ? '\\p{L}_:' : '\\p{L}\\p{N}._:\\-';
-        if (next === 'I' || next === 'C') {
-          if (inClass) ok = false;
-          else out += `[^${set}]`;
-        } else {
-          out += inClass ? set : `[${set}]`;
-        }
+      if ('iIcC'.includes(next) && next !== '') {
+        ok = false; // XML name-character classes: not translated
       } else if ((next === 'p' || next === 'P') && source.startsWith('{Is', i + 1)) {
         ok = false; // Unicode block escapes have no JS equivalent
+      } else if (inClass && next in INSIDE) {
+        out += INSIDE[next];
+      } else if (inClass && 'DSw'.includes(next) && next !== '') {
+        ok = false; // a negated set inside a class: not expressible
+      } else if (!inClass && next in OUTSIDE) {
+        out += OUTSIDE[next];
+      } else if (!inClass && next === '-') {
+        out += '-'; // '\-' outside a class is a syntax error with the u flag
       } else {
-        out += '\\' + (next ?? '');
+        out += '\\' + next;
       }
     } else if (inClass) {
       if (c === ']') inClass = false;
@@ -192,6 +265,8 @@ export function compileXsdRegex(source: string): RegExp | null {
     } else if (c === '[') {
       inClass = true;
       out += c;
+    } else if (c === '.') {
+      out += '[^\\n\\r]';
     } else if (c === '^' || c === '$') {
       out += '\\' + c; // literals in XSD (matching is implicitly anchored)
     } else {
@@ -204,15 +279,7 @@ export function compileXsdRegex(source: string): RegExp | null {
     try {
       compiled = new RegExp(`^(?:${out})$`, 'u');
     } catch {
-      // The 'u' flag rejects some harmless escapes; without it \p{..} would be
-      // read literally, so only retry when no property escape is involved.
-      if (!/\\[pP]\{/.test(out)) {
-        try {
-          compiled = new RegExp(`^(?:${out})$`);
-        } catch {
-          compiled = null;
-        }
-      }
+      compiled = null; // not valid as translated: accept rather than guess
     }
   }
   regexCache.set(source, compiled);
@@ -270,9 +337,13 @@ export function datatypeAllows(
       case 'minExclusive':
       case 'maxExclusive': {
         if (!NUMERIC.has(type)) break; // date/time comparison: not evaluated
-        const n = Number(v);
-        const limit = Number(param.value);
-        if (!Number.isFinite(n) || !Number.isFinite(limit)) break;
+        const n = toNumber(type, v);
+        const limit = toNumber(type, collapse(param.value));
+        // double/float: NaN is incomparable, so it fails every bound (XSD;
+        // xmllint agrees); INF/-INF compare as infinities.
+        if (Number.isNaN(limit)) break;
+        if ((type === 'double' || type === 'float') && v === 'NaN') return false;
+        if (Number.isNaN(n)) break;
         if (param.name === 'minInclusive' && n < limit) return false;
         if (param.name === 'maxInclusive' && n > limit) return false;
         if (param.name === 'minExclusive' && n <= limit) return false;

@@ -6,6 +6,12 @@
  * the real content model: order, repetition, required content, stray text,
  * attribute values and datatypes.
  *
+ * IDs (v0.6.0, RELAX NG DTD compatibility as libxml2 applies it): values of
+ * attributes typed xsd:ID (and xml:id) must be unique; IDREF/IDREFS attribute
+ * values must name one of them. An attribute counts as ID-typed only when
+ * every declaration that can match it says so — otherwise it is not checked.
+ * ID-typed ELEMENT content is not checked (libxml2 does not either).
+ *
  * After each reported error the validator RECOVERS and carries on, so one
  * mistake does not hide the rest of the document:
  * - element not allowed here → try skipping required content of the parent;
@@ -92,8 +98,18 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
   /** Current pattern; null = inside an element the schema does not know. */
   let cur: Pattern | null = grammar.start;
   const frames: Frame[] = [];
-  /** xml:id values seen so far (IDs must be unique in a document). */
+  // ─── ID / IDREF (RELAX NG DTD compatibility, as libxml2 checks it) ───
+  /** IDs so far: xml:id values and values of attributes certainly typed ID. */
   const ids = new Set<string>();
+  /**
+   * Values that MAY be IDs for another validator (attributes of unknown
+   * elements, attributes typed ID in only some declarations): never reported
+   * as duplicates, but an IDREF to one of them is not reported either.
+   */
+  const maybeIds = new Set<string>();
+  /** IDREF(S) values, checked against the IDs once the document is read. */
+  const idrefs: { token: string; qname: string; offset: number; element: string }[] = [];
+  const tokens = (v: string) => v.split(/[ \t\n\r]+/).filter((t) => t !== '');
   /** Text before the root / between documents is never validated. */
   const top = (): Frame | undefined => frames[frames.length - 1];
 
@@ -339,17 +355,35 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
       }
     }
 
-    for (const attr of attrs) {
-      if (attr.qname !== 'xml:id') continue;
-      const id = attr.value.trim();
-      if (ids.has(id))
-        report(
-          attr.offset,
-          attr.qname.length,
-          `Duplicate xml:id "${id}" — an ID must be unique in the document`,
-        );
-      else ids.add(id);
-    }
+    // ID-types are read from the pattern BEFORE the attributes are consumed.
+    const idKinds = attrs.map((attr) => {
+      if (attr.qname === 'xml:id') return 'ID'; // an ID whatever the schema says (xml:id spec)
+      if (cur === null) return 'maybeID'; // unknown element: cannot tell
+      const c = attr.qname.indexOf(':');
+      return d.attributeIdKind(
+        cur,
+        c === -1 ? '' : lookupNs(attr.qname.slice(0, c)),
+        c === -1 ? attr.qname : attr.qname.slice(c + 1),
+      );
+    });
+    attrs.forEach((attr, k) => {
+      const kind = idKinds[k];
+      if (kind === 'ID') {
+        const id = tokens(attr.value).join(' ');
+        if (ids.has(id))
+          report(
+            attr.offset,
+            attr.qname.length,
+            `Duplicate ${attr.qname === 'xml:id' ? 'xml:id' : 'ID'} "${id}" — an ID must be unique in the document`,
+          );
+        else ids.add(id);
+      } else if (kind === 'maybeID') {
+        maybeIds.add(tokens(attr.value).join(' '));
+      } else if (kind === 'IDREF' || kind === 'IDREFS') {
+        for (const token of tokens(attr.value))
+          idrefs.push({ token, qname: attr.qname, offset: attr.offset, element: qname });
+      }
+    });
 
     if (cur !== null) {
       for (const attr of attrs) {
@@ -396,6 +430,19 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
 
     if (selfClosing) endElement();
   }
+
+  // IDREFs may point forward, so they are resolved at the end; their errors
+  // are then put back into document order.
+  const before = errors.length;
+  for (const ref of idrefs) {
+    if (ids.has(ref.token) || maybeIds.has(ref.token)) continue;
+    report(
+      ref.offset,
+      ref.qname.length,
+      `"${ref.token}" in attribute "${ref.qname}" on <${ref.element}> does not refer to any ID in the document`,
+    );
+  }
+  if (errors.length > before) errors.sort((a, b) => a.line - b.line || a.column - b.column);
 
   return errors;
 }

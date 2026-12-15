@@ -10,7 +10,6 @@ import { describe, it, expect } from 'vitest';
 import { SchemaEngine } from '../src/schema/SchemaEngine';
 import {
   classifySchemaFile,
-  findExternalRngReferences,
   isRelaxNgSchema,
   SchemaLoadError,
   sniffRootElement,
@@ -115,17 +114,14 @@ describe('SchemaEngine.loadCustomRng never registers an unusable file', () => {
     expect(err.code).toBe('needs-includes');
     expect(err.message).toContain('modules/core.rng');
     expect(err.message).toContain('modules/header.rng');
-    expect(findExternalRngReferences(MODULAR_RNG)).toEqual([
-      'modules/core.rng',
-      'modules/header.rng',
-    ]);
+    expect(err.message).toMatch(/함께 고르세요/);
   });
 
-  it('partly modular schema loads, with a warning about the missing part', async () => {
+  it('partly modular schema is refused too (v0.6.0: never a partial grammar)', async () => {
     const partial = GOOD_RNG.replace('<start>', '<include href="extra.rng"/><start>');
-    const info = await new SchemaEngine().loadCustomRng(partial, 'partial', 'partial.rng');
-    expect(info.elements.length).toBe(2);
-    expect(info.loadWarnings?.[0]).toContain('extra.rng');
+    const err = await loadError(partial, 'partial.rng');
+    expect(err.code).toBe('needs-includes');
+    expect(err.message).toContain('extra.rng');
   });
 
   it.each([

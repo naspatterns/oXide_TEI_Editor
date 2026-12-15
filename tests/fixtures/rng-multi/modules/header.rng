@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<grammar xmlns="http://relaxng.org/ns/structure/1.0" xml:base="../common/">
+  <define name="header">
+    <element name="header">
+      <element name="title"><text/></element>
+      <optional><externalRef href="author.rng"/></optional>
+    </element>
+  </define>
+</grammar>

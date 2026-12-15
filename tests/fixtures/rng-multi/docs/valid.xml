@@ -1,0 +1,6 @@
+<poem xmlns="urn:x-poem">
+  <header><title>Test</title><author>Anon</author></header>
+  <stanza type="verse"><line n="1">One</line><line n="2">Two</line></stanza>
+  <stanza><line n="3">Three</line></stanza>
+  <note resp="ed">A note.</note>
+</poem>

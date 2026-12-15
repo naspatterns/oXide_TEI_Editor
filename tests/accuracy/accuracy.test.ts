@@ -25,7 +25,14 @@ import { SchemaEngine } from '../../src/schema/SchemaEngine';
 import { validateXml } from '../../src/schema/xmlValidator';
 import { getTeiAllElements, getTeiLiteElements } from '../../src/schema/teiStaticSchema';
 import type { ElementSpec, SchemaInfo, ValidationError } from '../../src/types/schema';
-import { MINIMAL_DOC, MUTATIONS, RICH_ALL_DOC, RICH_LITE_DOC } from './fixtures';
+import {
+  ID_MUTATIONS,
+  MINIMAL_DOC,
+  MULTI_FILE_MUTATIONS,
+  MUTATIONS,
+  RICH_ALL_DOC,
+  RICH_LITE_DOC,
+} from './fixtures';
 
 const FIXTURE_DIR = path.resolve(__dirname, '../../src/schema/official');
 const LOCAL_DIR = path.resolve(__dirname, 'local');
@@ -184,6 +191,55 @@ describe('accuracy: heuristic fallback stays precise', () => {
 });
 
 // ---------------------------------------------------------------------------
+// v0.6.0: multi-file schema (<include>/<externalRef>) and ID/IDREF fixtures,
+// loaded through the upload path. Ground truth: xmllint --relaxng.
+// ---------------------------------------------------------------------------
+
+describe('accuracy: multi-file and ID fixtures (v0.6.0)', () => {
+  const FIX = path.resolve(__dirname, '../fixtures');
+  const multiFiles = [
+    'modules/core.rng',
+    'modules/header.rng',
+    'common/datatypes.rng',
+    'common/author.rng',
+    'parts/note.rng',
+  ].map((p) => ({ path: p, text: fs.readFileSync(path.join(FIX, 'rng-multi', p), 'utf8') }));
+  let multi: SchemaInfo;
+  let ids: SchemaInfo;
+  const multiDoc = fs.readFileSync(path.join(FIX, 'rng-multi/docs/valid.xml'), 'utf8');
+  const idDoc = fs.readFileSync(path.join(FIX, 'rng-idref/valid.xml'), 'utf8');
+
+  beforeAll(async () => {
+    const engine = new SchemaEngine();
+    multi = await engine.loadCustomRng(
+      fs.readFileSync(path.join(FIX, 'rng-multi/poem.rng'), 'utf8'),
+      'poem',
+      'poem.rng',
+      { companions: multiFiles },
+    );
+    ids = await engine.loadCustomRng(fs.readFileSync(path.join(FIX, 'rng-idref/ids.rng'), 'utf8'), 'ids', 'ids.rng');
+  });
+
+  it('valid documents → zero diagnostics', () => {
+    expectNoDiagnostics(multiDoc, multi);
+    expectNoDiagnostics(idDoc, ids);
+  });
+
+  for (const [name, list, doc, schema] of [
+    ['multi-file', MULTI_FILE_MUTATIONS, multiDoc, () => multi],
+    ['ID/IDREF', ID_MUTATIONS, idDoc, () => ids],
+  ] as const) {
+    for (const mutation of list) {
+      it(`${name}: detects ${mutation.label}`, () => {
+        const mutated = mutation.apply(doc);
+        expect(mutated, 'mutation did not apply — fixture drifted').not.toBe(doc);
+        expect(validateXml(mutated, schema()).length).toBeGreaterThan(0);
+      });
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
 // Private corpus (gitignored): tests/accuracy/local/<name>/schema.rng
 //                              tests/accuracy/local/<name>/valid/*.xml
 // ---------------------------------------------------------------------------
@@ -229,5 +285,16 @@ describe.skipIf(!dumpDir)('accuracy: dump fixtures for external validation', () 
         m.apply(m.base === 'all' ? RICH_ALL_DOC : RICH_LITE_DOC),
       );
     });
+    // v0.6.0 fixtures: check against tests/fixtures/rng-multi/poem.rng and
+    // tests/fixtures/rng-idref/ids.rng respectively.
+    const fix = path.resolve(__dirname, '../fixtures');
+    const multiDoc = fs.readFileSync(path.join(fix, 'rng-multi/docs/valid.xml'), 'utf8');
+    const idDoc = fs.readFileSync(path.join(fix, 'rng-idref/valid.xml'), 'utf8');
+    MULTI_FILE_MUTATIONS.forEach((m, i) =>
+      fs.writeFileSync(path.join(dumpDir!, `invalid-multi-${i + 1}.xml`), m.apply(multiDoc)),
+    );
+    ID_MUTATIONS.forEach((m, i) =>
+      fs.writeFileSync(path.join(dumpDir!, `invalid-ids-${i + 1}.xml`), m.apply(idDoc)),
+    );
   });
 });

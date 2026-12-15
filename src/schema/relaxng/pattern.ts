@@ -82,7 +82,20 @@ interface Memo {
   endR?: Pattern;
   mixed?: Pattern;
   dataPossible?: boolean;
+  /** attributeIdKind memo, by "{ns}local". */
+  idk?: Map<string, IdKind>;
 }
+
+/**
+ * DTD-compatibility ID-type of an attribute (v0.6.0):
+ * - 'ID' | 'IDREF' | 'IDREFS' — EVERY declaration of the attribute that can
+ *   apply here is exactly `<data type="…">` of that type: certain;
+ * - 'maybeID' — some declarations say ID, others do not: the value may be an
+ *   ID target for another validator, so it never counts as dangling, but a
+ *   duplicate is not reported;
+ * - 'none' — not ID-typed.
+ */
+export type IdKind = 'ID' | 'IDREF' | 'IDREFS' | 'maybeID' | 'none';
 
 export type Pattern = Memo &
   (

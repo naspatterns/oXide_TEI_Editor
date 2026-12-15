@@ -6,12 +6,14 @@
  * compiled the first time a document reaches it), which keeps loading a
  * 1 MB schema such as tei_all.rng cheap and handles recursive grammars.
  *
- * Throws GrammarUnsupportedError for what cannot be resolved inside one file
- * (<include>, <externalRef>) — the caller then falls back to the heuristic
- * validator rather than validating against half a grammar.
+ * Multi-file schemas (<include>, <externalRef>) are flattened first by
+ * ./includes.ts, through a resolver the caller supplies. Without one, such a
+ * schema throws GrammarUnsupportedError — the caller then falls back to the
+ * heuristic validator rather than validating against half a grammar.
  */
 
 import { XSD_LIBRARY } from './datatypes';
+import { flattenRng, hasExternalReferences, type RngResolver } from './includes';
 import {
   PatternBuilder,
   type DataParam,
@@ -89,7 +91,22 @@ const isNameClassNode = (el: Element) =>
   el.localName === 'nsName' ||
   el.localName === 'choice';
 
-export function compileGrammar(rngXml: string): Grammar {
+export interface CompileOptions {
+  /** Supplies the files referenced by <include>/<externalRef>. */
+  resolve?: RngResolver;
+  /** Path of the main file, the base for relative hrefs (default "schema.rng"). */
+  path?: string;
+}
+
+/**
+ * @throws GrammarUnsupportedError, or IncludeError (./includes) when a
+ *   multi-file schema cannot be assembled.
+ */
+export function compileGrammar(source: string, options: CompileOptions = {}): Grammar {
+  const rngXml =
+    options.resolve && hasExternalReferences(source)
+      ? flattenRng(source, options.path ?? 'schema.rng', options.resolve)
+      : source;
   const doc = new DOMParser().parseFromString(rngXml, 'application/xml');
   if (doc.querySelector('parsererror'))
     throw new GrammarUnsupportedError('Schema is not well-formed XML');

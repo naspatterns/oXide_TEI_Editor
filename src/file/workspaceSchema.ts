@@ -8,6 +8,7 @@
  */
 
 import type { FileTreeNode } from '../types/workspace';
+import { hasExternalReferences, listRngReferences, type RngFile } from '../schema/relaxng';
 
 function fileNodes(tree: FileTreeNode[]): FileTreeNode[] {
   const out: FileTreeNode[] = [];
@@ -86,4 +87,41 @@ export function findSchemaNode(
   if (!base) return null;
   const sameName = files.filter((f) => f.name.toLowerCase() === base);
   return sameName.length === 1 ? sameName[0] : null;
+}
+
+/**
+ * The other files of a multi-file schema (v0.6.0) found in the open folder:
+ * every file its <include>/<externalRef> elements reach, resolved relative to
+ * the including file — exact workspace paths only (no name guessing inside a
+ * folder). Paths not found are simply left out; loading the schema then
+ * fails with a message that names them.
+ *
+ * @param read  reads a workspace file (rejections count as "not found")
+ */
+export async function collectWorkspaceSchemaFiles(
+  tree: FileTreeNode[],
+  mainPath: string,
+  mainText: string,
+  read: (node: FileTreeNode) => Promise<string>,
+): Promise<RngFile[]> {
+  if (!hasExternalReferences(mainText)) return [];
+  const byPath = new Map(fileNodes(tree).map((f) => [f.path, f]));
+  const known = new Map<string, string>();
+  const tried = new Set<string>();
+  for (;;) {
+    const { missing } = listRngReferences(mainPath, mainText, (p) => known.get(p) ?? null);
+    const next = missing.filter((p) => !tried.has(p));
+    if (next.length === 0) break;
+    for (const path of next) {
+      tried.add(path);
+      const node = byPath.get(path);
+      if (!node) continue;
+      try {
+        known.set(path, await read(node));
+      } catch {
+        // unreadable: reported as missing
+      }
+    }
+  }
+  return [...known.entries()].map(([path, text]) => ({ path, text }));
 }

@@ -78,7 +78,7 @@ npm run dev
 | TEI All | 588 | Full TEI P5 |
 | Custom RNG | User-defined | **Load…** button, drag & drop, or automatic from an open project folder |
 
-> **Custom schemas:** a document that declares `<?xml-model href=".../project.rng"?>` is matched to the loaded file of that name; loaded schemas are remembered across reloads, and Schematron rules embedded in the schema (ODD constraints) are applied when they are XPath 1.0. The schema must be a single RELAX NG file in XML syntax (flatten `<include>`-based schemas first; RNC, XSD and DTD are not supported).
+> **Custom schemas:** a document that declares `<?xml-model href=".../project.rng"?>` is matched to the loaded file of that name; loaded schemas are remembered across reloads, and Schematron rules embedded in the schema (ODD constraints) are applied when they are XPath 1.0. The schema must be RELAX NG in XML syntax; a schema split over several files (`<include>` / `<externalRef>`) works when you select (or drop) all of its files together, or when the schema sits in the project folder you opened — a missing file is named, never silently skipped. Files are never downloaded from the web, so a schema that refers to `http://…` URLs needs those files supplied locally too. RNC, XSD and DTD are not supported. Validation follows `xmllint --relaxng`: ID/IDREF/IDREFS attributes are checked (unique IDs, references that point to an ID), as are XSD date and number facets; datatype features it cannot evaluate with certainty (for example `anyURI` syntax, `\i`/`\c` in patterns) are accepted.
 >
 > **Note:** Custom RNG schemas must be TEI conformant. Non-TEI schemas (e.g., DocBook, DITA) are not supported by the validator.
 

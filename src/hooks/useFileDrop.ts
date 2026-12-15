@@ -8,7 +8,7 @@ import { isValidXmlFile, getDragData, INTERNAL_DRAG_TYPE } from '../utils/dragDr
  * Handles both external (OS) and internal (FileExplorer) drops.
  */
 export function useFileDrop() {
-  const { openDocument } = useSchemaIntake();
+  const { openDocument, openDroppedFiles } = useSchemaIntake();
   const toast = useToast();
 
   const [isDragOver, setIsDragOver] = useState(false);
@@ -66,26 +66,22 @@ export function useFileDrop() {
     const files = Array.from(e.dataTransfer.files);
     if (files.length === 0) return;
 
-    let openedCount = 0;
     let skippedCount = 0;
-    let lastOpenedName = '';
-
+    const read: { content: string; fileName: string }[] = [];
     for (const file of files) {
       if (!isValidXmlFile(file.name)) {
         skippedCount++;
         continue;
       }
       try {
-        const content = await file.text();
-        // A dropped .rng is offered as the schema instead of becoming a tab.
-        if (openDocument(content, file.name, null, null)) {
-          openedCount++;
-          lastOpenedName = file.name;
-        }
+        read.push({ content: await file.text(), fileName: file.name });
       } catch {
         toast.error(`Failed to open ${file.name}`);
       }
     }
+    // A dropped .rng (or several, as one multi-file schema) is offered as the
+    // schema instead of becoming a tab.
+    const { opened: openedCount, lastOpened: lastOpenedName } = openDroppedFiles(read);
 
     // Show toast
     if (openedCount === 1) {
@@ -97,7 +93,7 @@ export function useFileDrop() {
     if (skippedCount > 0) {
       toast.warning(`Skipped ${skippedCount} non-XML file${skippedCount > 1 ? 's' : ''}`);
     }
-  }, [openDocument, toast]);
+  }, [openDocument, openDroppedFiles, toast]);
 
   // Reset drag state manually (used when CodeMirror intercepts the drop)
   const resetDragState = useCallback(() => {

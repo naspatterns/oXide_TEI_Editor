@@ -5,6 +5,65 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-15 — Multi-file schemas, ID references, exact datatypes
+
+### Added
+
+- **Schemas split over several files.** A RELAX NG schema that pulls in other
+  files with `<include>` or `<externalRef>` (modular TEI customizations,
+  project schemas with a shared module) used to be refused at upload. It now
+  loads when its files are supplied together: select them all in the schema
+  file dialog (it allows several files now), drop them together, or open the
+  project folder that holds them (the files are then read next to the schema,
+  also for corpus validation). The main schema is the one file the others do
+  not refer to. The files are merged per the RELAX NG specification (§4.5
+  href resolution incl. `xml:base`, §4.6 externalRef with `ns` inheritance,
+  §4.7 include with `start`/`define` overrides, nested includes, `div`
+  inside include) into one grammar, so completion, validation and embedded
+  Schematron rules (also from included files) all see the same schema. If a
+  referenced file is missing, the message names every missing file and how
+  to supply it, and nothing is registered — never a partial schema. Cycles,
+  overrides that name nothing and included files that are not grammars are
+  refused with the reason. A multi-file schema is stored (and removed) as one
+  unit, so it survives a reload. Nothing is ever downloaded: a reference to
+  an `http://…` URL is matched to a supplied file of the same name.
+- **ID / IDREF / IDREFS.** Values of attributes typed `xsd:ID` (not only
+  `xml:id`) must be unique, and IDREF/IDREFS attribute values must name an ID
+  in the document — what `xmllint --relaxng` reports. An attribute is checked
+  only when every declaration that can match it gives the same ID-type;
+  otherwise (and for ID-typed element content, which libxml2 ignores too) it
+  is accepted. TEI pointers (`@ref`, `@target`, …) are URIs, not IDREFs, and
+  are not affected.
+- **Datatypes checked exactly where it is certain:** dates must exist
+  (`2026-02-30`, `2019-02-29`, `--04-31` are rejected; year `0000` too), and
+  `NaN`/`INF` fail numeric bounds (TEI `@cert`, `@confidence` 0–1).
+
+### Fixed
+
+- **False errors from XSD patterns.** `\s`, `\S`, `\d`, `\w` and `.` in
+  schema patterns were evaluated with JavaScript meanings: a no-break space
+  inside a TEI `teidata.word` value (`\S+`) or a non-ASCII digit was
+  reported as invalid although the document is valid. They now follow XSD
+  (`\s` is only space/tab/CR/LF, `\d` any Unicode digit, …). Constructs that
+  cannot be translated faithfully (`\i`, `\c`, Unicode blocks, class
+  subtraction) are accepted, as before.
+- Values `xmllint` accepts although XSD would not (`1e` as a double, an empty
+  IDREFS, any `base64Binary`) no longer get a diagnostic.
+
+### Verified
+
+- Differential fuzz against `xmllint --relaxng`, extended with multi-file
+  versions of the official TEI schemas (split into included modules with
+  overrides and an externalRef), the new multi-file and ID fixtures, and an
+  attribute-copying mutation that creates duplicate IDs and dangling
+  references: 6,306 mutants across 8 grammars, 0 false positives and 0 false
+  negatives. A datatype-by-datatype comparison (80
+  datatype/facet combinations incl. every pattern used by the TEI schemas ×
+  204 values = 16,320 checks) found the pattern false errors above; after the fix it has 0
+  false positives.
+
+Suite 715 → 829 unit tests + 20 → 22 browser tests.
+
 ## [0.5.2] - 2026-12-15 — Remove a schema, readable problem lists, honest grammar status
 
 ### Added

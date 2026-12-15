@@ -45,7 +45,14 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
     removedIdsRef.current.delete(info.id);
     setSchemasById(prev => ({ ...prev, [info.id]: info }));
     if (source) {
-      void saveStoredSchema({ id: info.id, name: info.name, fileName: source.fileName, rngXml: source.rngXml });
+      void saveStoredSchema({
+        id: info.id,
+        name: info.name,
+        fileName: source.fileName,
+        rngXml: source.rngXml,
+        ...(source.companions?.length ? { companions: source.companions } : {}),
+        ...(source.mainPath ? { mainPath: source.mainPath } : {}),
+      });
     }
   }, []);
 
@@ -91,7 +98,10 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
       for (const record of [...stored].reverse()) {
         if (cancelled) return;
         try {
-          const info = await schemaEngine.loadCustomRng(record.rngXml, record.name, record.fileName);
+          const info = await schemaEngine.loadCustomRng(record.rngXml, record.name, record.fileName, {
+            companions: record.companions,
+            mainPath: record.mainPath,
+          });
           if (cancelled) return;
           if (removedIdsRef.current.has(info.id)) continue;
           setSchemasById(prev => (prev[info.id] ? prev : { ...prev, [info.id]: info }));
