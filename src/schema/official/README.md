@@ -6,6 +6,8 @@ is stated in the comment at the top of each file).
 
 They are used by
 
+- the app itself — the built-in "TEI All" / "TEI Lite" schemas validate
+  against these grammars (lazy-loaded by `SchemaEngine.loadBuiltin`);
 - `tests/accuracy/` — ground-truth schemas for the accuracy harness;
 - `scripts/generateFromOfficialRng.ts` — source of the built-in schemas'
   child/attribute tables (`src/schema/teiLiteOfficial.ts`,

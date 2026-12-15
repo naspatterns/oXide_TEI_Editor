@@ -27,10 +27,28 @@ export function validateXml(
 
   // Phase 2: Schema-aware validation (if schema is loaded)
   if (schema) {
-    errors.push(...checkSchemaConformance(xmlStr, schema));
+    errors.push(...validateAgainstSchema(xmlStr, schema));
   }
 
   return errors;
+}
+
+/**
+ * Schema validation proper. With a compiled grammar the document is checked
+ * against the real RELAX NG content models (v0.4.0); the heuristic checks
+ * below remain for schemas without one (hand-built ElementSpec lists, a
+ * schema the compiler does not support) and as a safety net should the
+ * engine ever throw.
+ */
+function validateAgainstSchema(xmlStr: string, schema: SchemaInfo): ValidationError[] {
+  if (schema.grammar) {
+    try {
+      return schema.grammar.validate(xmlStr);
+    } catch (err) {
+      console.error('Grammar validation failed; using heuristic checks instead:', err);
+    }
+  }
+  return checkSchemaConformance(xmlStr, schema);
 }
 
 /**

@@ -1639,14 +1639,19 @@ describe('TEI Lite Schema Validation', () => {
   });
 
   describe('TEI Lite Element Coverage', () => {
-    it('has the 140 official TEI Lite elements plus the 25 curated extras', () => {
-      // 140 = official tei_lite.rng; 25 = popular non-Lite elements kept from
-      // the hand-curated list (persName, placeName, app/lem/rdg, quote, …).
-      expect(teiLiteElements.length).toBe(165);
+    it('has exactly the 140 official TEI Lite elements', () => {
+      // Since v0.4.0 the built-in schema is validated against the official
+      // tei_lite.rng grammar, so the element list matches it exactly. The
+      // formerly kept "curated extras" are NOT TEI Lite and are rejected by
+      // the grammar (verified with xmllint) — they belong to TEI All.
+      expect(teiLiteElements.length).toBe(140);
+      for (const notLite of ['persName', 'placeName', 'orgName', 'ab', 'subst', 'supplied', 'measure', 'cb', 'app']) {
+        expect(teiLiteElementMap.has(notLite)).toBe(false);
+      }
     });
 
     it('includes core TEI Lite elements', () => {
-      const coreElements = ['TEI', 'teiHeader', 'fileDesc', 'body', 'p', 'persName', 'placeName', 'date'];
+      const coreElements = ['TEI', 'teiHeader', 'fileDesc', 'body', 'p', 'name', 'rs', 'date'];
       for (const name of coreElements) {
         expect(teiLiteElementMap.has(name)).toBe(true);
       }
@@ -1660,7 +1665,7 @@ describe('TEI Lite Schema Validation', () => {
     });
 
     it('includes text structure elements', () => {
-      const structElements = ['text', 'front', 'body', 'back', 'div', 'p', 'ab', 'head'];
+      const structElements = ['text', 'front', 'body', 'back', 'div', 'p', 'head'];
       for (const name of structElements) {
         expect(teiLiteElementMap.has(name)).toBe(true);
       }
@@ -1681,21 +1686,21 @@ describe('TEI Lite Schema Validation', () => {
     });
 
     it('includes editorial elements', () => {
-      const editorialElements = ['choice', 'abbr', 'expan', 'orig', 'reg', 'sic', 'corr', 'add', 'del', 'subst', 'supplied', 'unclear', 'gap'];
+      const editorialElements = ['choice', 'abbr', 'expan', 'orig', 'reg', 'sic', 'corr', 'add', 'del', 'unclear', 'gap'];
       for (const name of editorialElements) {
         expect(teiLiteElementMap.has(name)).toBe(true);
       }
     });
 
     it('includes name and date elements', () => {
-      const nameElements = ['name', 'persName', 'placeName', 'orgName', 'date', 'num', 'measure'];
+      const nameElements = ['name', 'rs', 'date', 'time', 'num'];
       for (const name of nameElements) {
         expect(teiLiteElementMap.has(name)).toBe(true);
       }
     });
 
     it('includes milestone elements', () => {
-      const milestoneElements = ['pb', 'lb', 'cb', 'milestone'];
+      const milestoneElements = ['pb', 'lb', 'milestone'];
       for (const name of milestoneElements) {
         expect(teiLiteElementMap.has(name)).toBe(true);
       }
@@ -1809,16 +1814,16 @@ describe('TEI Lite Schema Validation', () => {
       expect(whenError).toBeUndefined();
     });
 
-    it('allows @notBefore and @notAfter on date (att.datable.w3c)', () => {
+    it('rejects @notBefore/@notAfter on date in TEI Lite, accepts them in TEI All', () => {
+      // Official tei_lite.rng reduces att.datable.w3c to @when (xmllint agrees);
+      // the full set exists in TEI All only.
       const xml = `<?xml version="1.0"?>
 <TEI xmlns="http://www.tei-c.org/ns/1.0">
   <text><body><p><date notBefore="1800" notAfter="1900">19th century</date></p></body></text>
 </TEI>`;
-      const errors = validateXml(xml, teiLiteSchema);
-      const dateAttrErrors = errors.filter(e =>
-        (e.message.includes('notBefore') || e.message.includes('notAfter')) && e.severity === 'warning'
-      );
-      expect(dateAttrErrors).toHaveLength(0);
+      const inDate = (e: { message: string }) => e.message.includes('notBefore') || e.message.includes('notAfter');
+      expect(validateXml(xml, teiLiteSchema).filter(inDate)).toHaveLength(2);
+      expect(validateXml(xml, teiAllSchema).filter(inDate)).toHaveLength(0);
     });
 
     // Note: @key on <term> comes from att.canonical, which is a P5
@@ -2099,12 +2104,12 @@ describe('TEI Lite Schema Validation', () => {
       expect(termSpec?.attributes?.map((a) => a.name)).toContain('key');
     });
 
-    it('date element keeps its statically declared temporal attributes', () => {
+    it('date element has exactly the temporal attributes TEI Lite defines', () => {
       const dateSpec = teiLiteElementMap.get('date');
       const attrNames = dateSpec?.attributes?.map((a) => a.name) ?? [];
       expect(attrNames).toContain('when');
-      expect(attrNames).toContain('notBefore');
-      expect(attrNames).toContain('notAfter');
+      expect(attrNames).not.toContain('notBefore');
+      expect(attrNames).not.toContain('notAfter');
     });
 
     it('p element has global attributes', () => {
@@ -2112,8 +2117,9 @@ describe('TEI Lite Schema Validation', () => {
       const attrNames = pSpec?.attributes?.map((a) => a.name) ?? [];
       expect(attrNames).toContain('xml:id');
       expect(attrNames).toContain('n');
-      expect(attrNames).toContain('type');
       expect(attrNames).toContain('rend');
+      // <p> is not att.typed in TEI Lite (official grammar rejects @type).
+      expect(attrNames).not.toContain('type');
     });
   });
 });

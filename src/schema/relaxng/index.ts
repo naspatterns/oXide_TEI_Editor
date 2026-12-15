@@ -1,0 +1,28 @@
+import type { ValidationError } from '../../types/schema';
+import { compileGrammar, type Grammar } from './compile';
+import { validateWithGrammar } from './validate';
+
+export { compileGrammar, GrammarUnsupportedError, type Grammar } from './compile';
+export { validateWithGrammar } from './validate';
+
+/**
+ * Derivatives are memoized on the pattern graph, which therefore grows with
+ * the variety of documents validated. Past this many patterns the grammar is
+ * recompiled from source — a cheap reset that bounds memory in long sessions.
+ */
+const MAX_PATTERNS = 400_000;
+
+/** A compiled RELAX NG schema, ready to validate documents. */
+export class RngGrammar {
+  private compiled: Grammar;
+
+  /** @throws GrammarUnsupportedError when the schema cannot be compiled. */
+  constructor(private readonly source: string) {
+    this.compiled = compileGrammar(source);
+  }
+
+  validate(xml: string): ValidationError[] {
+    if (this.compiled.builder.size > MAX_PATTERNS) this.compiled = compileGrammar(this.source);
+    return validateWithGrammar(xml, this.compiled);
+  }
+}

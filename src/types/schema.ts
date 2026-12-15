@@ -1,4 +1,5 @@
 import type { SchematronSchema } from '../schema/schematron';
+import type { RngGrammar } from '../schema/relaxng';
 
 // ============================================================================
 // Content Model Types (Phase 2: Accurate Context Recognition)
@@ -133,6 +134,13 @@ export interface SchemaInfo {
   elementMap: Map<string, ElementSpec>;
   /** Whether salve grammar is available for dynamic validation */
   hasSalveGrammar: boolean;
+  /**
+   * The compiled RELAX NG grammar. When present the document is validated
+   * against the real grammar (order, repetition, required content, datatypes);
+   * `elements` then only feeds completion and documentation. Absent when the
+   * schema could not be compiled — validation falls back to the heuristics.
+   */
+  grammar?: RngGrammar;
   /** File the schema was loaded from (custom schemas only). */
   sourceFileName?: string;
   /** Schematron rules embedded in the RELAX NG schema, if any. */

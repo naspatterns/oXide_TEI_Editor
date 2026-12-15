@@ -2,6 +2,7 @@ import type { SchemaInfo, ElementSpec } from '../types/schema';
 import { getTeiLiteElements, getTeiAllElements, getElementCounts } from './teiStaticSchema';
 import { parseRng } from './rngParser';
 import { extractEmbeddedSchematron } from './schematron';
+import { RngGrammar } from './relaxng';
 import {
   classifySchemaFile,
   explainEmptyRng,
@@ -21,6 +22,33 @@ import {
  */
 export class SchemaEngine {
   private customCache = new Map<string, SchemaInfo>();
+  /** Compiled official grammars + their embedded rules, by built-in id. */
+  private builtinGrammars = new Map<string, Promise<Pick<SchemaInfo, 'grammar' | 'embeddedRules'>>>();
+
+  /**
+   * The official TEI grammar behind a built-in schema. The .rng sources are
+   * separate lazy chunks (tei_all.rng is ~1 MB), compiled once per session.
+   * A failure here must not take the schema down: completion still works and
+   * validation falls back to the heuristic checks.
+   */
+  private builtinGrammar(id: string, name: string): Promise<Pick<SchemaInfo, 'grammar' | 'embeddedRules'>> {
+    let pending = this.builtinGrammars.get(id);
+    if (!pending) {
+      pending = (async () => {
+        try {
+          const source = (
+            id === 'tei_all' ? await import('./official/tei_all.rng?raw') : await import('./official/tei_lite.rng?raw')
+          ).default;
+          return { grammar: new RngGrammar(source), embeddedRules: extractEmbeddedSchematron(source, name) };
+        } catch (err) {
+          console.error(`Could not load the official grammar for ${name}:`, err);
+          return {};
+        }
+      })();
+      this.builtinGrammars.set(id, pending);
+    }
+    return pending;
+  }
 
   /** Load a built-in schema by ID */
   async loadBuiltin(id: string): Promise<SchemaInfo> {
@@ -47,7 +75,9 @@ export class SchemaEngine {
         throw new Error(`Unknown builtin schema: ${id}`);
     }
 
-    return this.buildSchemaInfo(id, name, elements);
+    const info = this.buildSchemaInfo(id, name, elements);
+    Object.assign(info, await this.builtinGrammar(id, name));
+    return info;
   }
 
   /**
@@ -92,6 +122,13 @@ export class SchemaEngine {
     const info = this.buildSchemaInfo(id, name, elements);
     info.sourceFileName = fileName;
     info.embeddedRules = extractEmbeddedSchematron(rngXml, name);
+    try {
+      info.grammar = new RngGrammar(rngXml);
+    } catch (err) {
+      // Not compilable (e.g. it refers to other files): the heuristic checks
+      // still apply. Never a reason to refuse the schema.
+      console.warn(`Grammar-based validation unavailable for ${fileName}:`, err);
+    }
     if (externalRefs.length > 0) {
       // Usable, but the definitions living in the other files are missing.
       info.loadWarnings = [

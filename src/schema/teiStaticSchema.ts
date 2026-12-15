@@ -1195,9 +1195,11 @@ let cachedLiteElements: ElementSpec[] | null = null;
  * RNG cannot: friendly documentation and suggested attribute values.
  *
  * The hand-curated list also carries ~25 popular elements that are not part
- * of TEI Lite proper (persName, placeName, app/lem/rdg, quote, …). They stay
- * available — and placeable wherever the curated lists put them — so existing
- * documents keep working; their own child lists are not marked complete.
+ * of TEI Lite (persName, placeName, app/lem/rdg, quote, …). Since v0.4.0 the
+ * built-in schema is validated against the official grammar, which rejects
+ * them, so they are no longer offered either: what completion suggests and
+ * what validation accepts must be the same set. (Documents that need them
+ * belong under TEI All.)
  *
  * Why not the curated lists alone: they are incomplete (valid constructs such
  * as <q> in <div> or <lg> in <q> were reported "not allowed inside") and miss
@@ -1208,23 +1210,17 @@ export function getTeiLiteElements(): ElementSpec[] {
 
   const curated = new Map(TEI_LITE_ELEMENTS.map((e) => [e.name, e]));
   const officialNames = Object.keys(TEI_LITE_ATTRS);
-  const official = new Set(officialNames);
-  const curatedExtras = new Set(TEI_LITE_ELEMENTS.map((e) => e.name).filter((n) => !official.has(n)));
   const open = new Set(TEI_LITE_OPEN);
   const empty = new Set(TEI_LITE_EMPTY);
 
   const result: ElementSpec[] = officialNames.map((name) => {
     const hand = curated.get(name);
 
-    // Children: the official set, plus any curated-extra element the
-    // hand-written list places here (keeps e.g. <persName> usable in <p>).
     const children = new Set(splitNames(TEI_LITE_CHILD_LISTS[TEI_LITE_CHILDREN[name]]));
-    for (const c of hand?.children ?? []) if (curatedExtras.has(c)) children.add(c);
 
-    // Attributes: official names (+ any curated ones, leniently).
+    // Attributes: the official names; the curated list adds docs/suggestions.
     const handAttrs = new Map((hand?.attributes ?? []).map((a) => [a.name, a]));
     const attrNames = new Set(splitNames(TEI_LITE_ATTR_LISTS[TEI_LITE_ATTRS[name]]));
-    for (const a of handAttrs.keys()) attrNames.add(a);
     const required = new Set(splitNames(TEI_LITE_REQUIRED_ATTRS[name]));
     const attributes: AttrSpec[] = Array.from(attrNames).map((attrName) => {
       const base: AttrSpec = { ...(handAttrs.get(attrName) ?? { name: attrName }) };
@@ -1251,16 +1247,6 @@ export function getTeiLiteElements(): ElementSpec[] {
       ...(empty.has(name) && children.size === 0 ? { contentModel: EMPTY_CONTENT } : {}),
     };
   });
-
-  // Curated extras outside TEI Lite proper: kept as written.
-  for (const el of TEI_LITE_ELEMENTS) {
-    if (curatedExtras.has(el.name)) {
-      result.push({
-        ...el,
-        attributes: el.attributes?.map((a) => (a.values ? { ...a, valuesOpen: true } : a)),
-      });
-    }
-  }
 
   cachedLiteElements = result;
   return result;

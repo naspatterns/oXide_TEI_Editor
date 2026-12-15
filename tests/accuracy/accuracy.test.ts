@@ -20,12 +20,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { parseRng } from '../../src/schema/rngParser';
+import { RngGrammar } from '../../src/schema/relaxng';
+import { SchemaEngine } from '../../src/schema/SchemaEngine';
 import { validateXml } from '../../src/schema/xmlValidator';
 import { getTeiAllElements, getTeiLiteElements } from '../../src/schema/teiStaticSchema';
 import type { ElementSpec, SchemaInfo, ValidationError } from '../../src/types/schema';
 import { MINIMAL_DOC, MUTATIONS, RICH_ALL_DOC, RICH_LITE_DOC } from './fixtures';
 
-const FIXTURE_DIR = path.resolve(__dirname, '../fixtures/rng');
+const FIXTURE_DIR = path.resolve(__dirname, '../../src/schema/official');
 const LOCAL_DIR = path.resolve(__dirname, 'local');
 
 function toSchema(id: string, elements: ElementSpec[]): SchemaInfo {
@@ -38,8 +40,16 @@ function toSchema(id: string, elements: ElementSpec[]): SchemaInfo {
   };
 }
 
-function loadRng(file: string): SchemaInfo {
-  return toSchema(path.basename(file), parseRng(fs.readFileSync(file, 'utf8')));
+/**
+ * An uploaded .rng as the app sees it: element tables for completion plus the
+ * compiled grammar that validation runs on. `heuristic: true` omits the
+ * grammar, i.e. the fallback used for schemas the engine cannot compile.
+ */
+function loadRng(file: string, heuristic = false): SchemaInfo {
+  const source = fs.readFileSync(file, 'utf8');
+  const schema = toSchema(path.basename(file), parseRng(source));
+  if (!heuristic) schema.grammar = new RngGrammar(source);
+  return schema;
 }
 
 /** Compact, readable failure output: message kinds with counts. */
@@ -88,9 +98,10 @@ describe('accuracy: official TEI .rng (upload path)', () => {
   describe('recall: injected errors (ratchet)', () => {
     for (const mutation of MUTATIONS) {
       it(`${mutation.detected ? 'detects' : 'KNOWN GAP —'} ${mutation.label}`, () => {
-        const mutated = mutation.apply(RICH_LITE_DOC);
-        expect(mutated, 'mutation did not apply — fixture drifted').not.toBe(RICH_LITE_DOC);
-        for (const schema of [teiLite, teiAll]) {
+        const base = mutation.base === 'all' ? RICH_ALL_DOC : RICH_LITE_DOC;
+        const mutated = mutation.apply(base);
+        expect(mutated, 'mutation did not apply — fixture drifted').not.toBe(base);
+        for (const schema of mutation.base === 'all' ? [teiAll] : [teiLite, teiAll]) {
           const found = validateXml(mutated, schema).length > 0;
           if (mutation.detected) {
             expect(found, `${schema.name} missed: ${mutation.label}`).toBe(true);
@@ -120,8 +131,23 @@ describe('accuracy: built-in schemas', () => {
   let builtinAll: SchemaInfo;
 
   beforeAll(async () => {
-    builtinLite = toSchema('builtin tei_lite', getTeiLiteElements());
-    builtinAll = toSchema('builtin tei_all', await getTeiAllElements());
+    const engine = new SchemaEngine();
+    builtinLite = await engine.loadBuiltin('tei_lite');
+    builtinAll = await engine.loadBuiltin('tei_all');
+  });
+
+  it('validate against the official grammars', () => {
+    expect(builtinLite.grammar).toBeDefined();
+    expect(builtinAll.grammar).toBeDefined();
+  });
+
+  it('detect every injected error', () => {
+    for (const mutation of MUTATIONS) {
+      const base = mutation.base === 'all' ? RICH_ALL_DOC : RICH_LITE_DOC;
+      for (const schema of mutation.base === 'all' ? [builtinAll] : [builtinLite, builtinAll]) {
+        expect(validateXml(mutation.apply(base), schema).length, `${schema.name}: ${mutation.label}`).toBeGreaterThan(0);
+      }
+    }
   });
 
   it('TEI All × minimal template', () => expectNoDiagnostics(MINIMAL_DOC, builtinAll));
@@ -129,6 +155,32 @@ describe('accuracy: built-in schemas', () => {
   it('TEI All × rich TEI All document', () => expectNoDiagnostics(RICH_ALL_DOC, builtinAll));
   it('TEI Lite × minimal template', () => expectNoDiagnostics(MINIMAL_DOC, builtinLite));
   it('TEI Lite × rich TEI Lite document', () => expectNoDiagnostics(RICH_LITE_DOC, builtinLite));
+});
+
+// ---------------------------------------------------------------------------
+// Heuristic fallback (no compiled grammar): used when a schema cannot be
+// compiled. It detects less, but must never flag a valid document.
+// ---------------------------------------------------------------------------
+
+describe('accuracy: heuristic fallback stays precise', () => {
+  let teiLite: SchemaInfo;
+  let teiAll: SchemaInfo;
+  let builtinLite: SchemaInfo;
+  let builtinAll: SchemaInfo;
+
+  beforeAll(async () => {
+    teiLite = loadRng(path.join(FIXTURE_DIR, 'tei_lite.rng'), true);
+    teiAll = loadRng(path.join(FIXTURE_DIR, 'tei_all.rng'), true);
+    builtinLite = toSchema('builtin tei_lite', getTeiLiteElements());
+    builtinAll = toSchema('builtin tei_all', await getTeiAllElements());
+  });
+
+  it('tei_lite.rng × minimal template', () => expectNoDiagnostics(MINIMAL_DOC, teiLite));
+  it('tei_lite.rng × rich TEI Lite document', () => expectNoDiagnostics(RICH_LITE_DOC, teiLite));
+  it('tei_all.rng × rich TEI Lite document', () => expectNoDiagnostics(RICH_LITE_DOC, teiAll));
+  it('tei_all.rng × rich TEI All document', () => expectNoDiagnostics(RICH_ALL_DOC, teiAll));
+  it('built-in TEI Lite × rich TEI Lite document', () => expectNoDiagnostics(RICH_LITE_DOC, builtinLite));
+  it('built-in TEI All × rich TEI All document', () => expectNoDiagnostics(RICH_ALL_DOC, builtinAll));
 });
 
 // ---------------------------------------------------------------------------
@@ -150,8 +202,9 @@ describe.skipIf(localCorpora.length === 0)('accuracy: local private corpus', () 
     const docs = fs.existsSync(validDir) ? fs.readdirSync(validDir).filter((f) => f.endsWith('.xml')) : [];
     for (const docFile of docs) {
       it(`${name}/schema.rng × ${docFile} (valid) → zero diagnostics`, () => {
-        const schema = loadRng(path.join(dir, 'schema.rng'));
-        expectNoDiagnostics(fs.readFileSync(path.join(validDir, docFile), 'utf8'), schema);
+        const doc = fs.readFileSync(path.join(validDir, docFile), 'utf8');
+        expectNoDiagnostics(doc, loadRng(path.join(dir, 'schema.rng')));
+        expectNoDiagnostics(doc, loadRng(path.join(dir, 'schema.rng'), true));
       });
     }
   }
@@ -171,7 +224,10 @@ describe.skipIf(!dumpDir)('accuracy: dump fixtures for external validation', () 
     fs.writeFileSync(path.join(dumpDir!, 'valid-rich-lite.xml'), RICH_LITE_DOC);
     fs.writeFileSync(path.join(dumpDir!, 'valid-rich-all.xml'), RICH_ALL_DOC);
     MUTATIONS.forEach((m, i) => {
-      fs.writeFileSync(path.join(dumpDir!, `invalid-${String(i + 1).padStart(2, '0')}.xml`), m.apply(RICH_LITE_DOC));
+      fs.writeFileSync(
+        path.join(dumpDir!, `invalid-${String(i + 1).padStart(2, '0')}${m.base === 'all' ? '-all' : ''}.xml`),
+        m.apply(m.base === 'all' ? RICH_ALL_DOC : RICH_LITE_DOC),
+      );
     });
   });
 });

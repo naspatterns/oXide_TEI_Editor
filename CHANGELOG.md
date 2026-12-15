@@ -5,6 +5,80 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-15 — Grammar-based RELAX NG validation
+
+Until now "schema validation" was a set of heuristics over element tables:
+is this element known, may it appear in this parent, is this attribute
+known. It could not see order, repetition, required content across groups or
+stray text, and it could not check values against datatypes. Documents are
+now validated against the schema's actual grammar.
+
+### Added
+
+- **A RELAX NG validation engine** (`src/schema/relaxng/`), implementing James
+  Clark's derivative algorithm: `pattern.ts` (hash-consed pattern algebra),
+  `compile.ts` (RNG XML → lazily resolved pattern graph: define/combine,
+  div, nested grammars and parentRef, name classes, namespaces),
+  `datatypes.ts` (the commonly used XSD datatypes and facets, including
+  `pattern`), `derivative.ts`, `validate.ts` (single-pass, namespace-aware
+  document walk). No dependencies; ~26 KB in the main bundle.
+- **Newly detected**: elements in the wrong order; a required element
+  missing anywhere in a content model; an element repeated beyond its
+  maximum; mutually exclusive alternatives used together; text where only
+  elements are allowed; attribute and element values that violate their
+  datatype (`when="tomorrow"`), a closed list or a `pattern`; missing
+  required attributes including "one of" groups; elements in the wrong
+  namespace; duplicate `xml:id` values.
+- **Messages say what was expected**: `<text> is not allowed here yet;
+  expected <teiHeader>`, `<fileDesc> is incomplete: missing <sourceDesc>`,
+  `Invalid value "c" for attribute "kind" on <e>. Allowed: a, b`. Each is
+  anchored on the offending tag, attribute name or text.
+- **Error recovery**: after an error the validator carries on (skipping the
+  missing part, or checking a misplaced element against its own declaration)
+  so one mistake yields one message instead of a cascade, and later mistakes
+  are still found. Reports are capped at 1,000 per document.
+- Uploaded `.rng` schemas compile to a grammar on load. The built-in **TEI
+  All** and **TEI Lite** now validate against the official TEI Consortium
+  grammars (`src/schema/official/`, loaded as separate lazy chunks) and run
+  the Schematron rules embedded in them.
+
+### Changed
+
+- **Built-in TEI Lite is now exactly official TEI Lite (140 elements).** The
+  25 "common extras" the editor used to accept and suggest under TEI Lite
+  (`persName`, `placeName`, `orgName`, `ab`, `app`/`lem`/`rdg`, `subst`,
+  `supplied`, `cb`, …) and a few attributes (`@notBefore`/`@notAfter` on
+  `date`, `@type` on `p`) are not in the official schema; they are now
+  reported and no longer offered by completion. Documents that use them
+  should select **TEI All** (or declare it in `<?xml-model?>`).
+- Schema problems are reported as errors (the heuristics reported some as
+  warnings).
+- The heuristic validator remains as the fallback for a schema the engine
+  cannot compile, and is still held to the zero-false-positive gate.
+- The official `.rng` files moved from `tests/fixtures/rng/` to
+  `src/schema/official/`.
+
+### Verified
+
+- Differential test against `xmllint --relaxng`: 2,589 randomly mutated
+  documents (delete / duplicate / swap / move / rename elements, add / remove
+  / rename / corrupt attributes, insert text) across tei_all.rng, tei_lite.rng
+  and a 157-element ODD-generated project schema — **0 disagreements** on
+  valid/invalid.
+- Accuracy harness: precision gate unchanged (valid documents → 0
+  diagnostics); recall 8/11 → **16/16** (5 new cases added).
+- Speed: a 2,539-line document validates in ~5 ms once warm (~35 ms the
+  first time); compiling tei_all.rng takes ~150 ms. No long task while typing.
+- Suite 610 → 654.
+
+### Known limits
+
+- Multi-file schemas (`<include>`, `<externalRef>`) are still refused at
+  upload; flatten them first.
+- IDREF targets are not checked. XSD facets the engine cannot evaluate
+  (Unicode block escapes, class subtraction, date comparisons) are accepted
+  rather than guessed at.
+
 ## [0.3.2] - 2026-12-15 — Schema upload
 
 A user reported that ".rng files don't upload well". Six ways a schema load

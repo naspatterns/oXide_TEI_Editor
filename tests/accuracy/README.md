@@ -3,23 +3,23 @@
 `accuracy.test.ts` checks that oXide's diagnostics are **true**, not just that
 the validator behaves as coded. Ground truth comes from a real RELAX NG
 validator (`xmllint --relaxng`, libxml2) and the official TEI schemas in
-`tests/fixtures/rng/`.
+`src/schema/official/`.
 
 | Metric | Meaning | Gate |
 |---|---|---|
 | Precision | a valid document yields **0** diagnostics | hard failure |
 | Recall | an injected error yields ≥ 1 diagnostic | ratchet (`detected` in `fixtures.ts`) |
 
-Current recall: 8 of 11 injected errors. The three known gaps (element order,
-stray character data, repetition beyond a maximum) need a grammar-based
-validator and are tracked as `KNOWN GAP` tests.
+Current recall: 16 of 16 injected errors, through the grammar-based engine
+(`src/schema/relaxng/`, v0.4.0). The heuristic fallback (used when a schema
+cannot be compiled) is held to the precision gate only.
 
 ## Re-verifying ground truth
 
 ```bash
 ACCURACY_DUMP_DIR=/tmp/oxide-accuracy npx vitest run tests/accuracy
 for f in /tmp/oxide-accuracy/*.xml; do
-  xmllint --noout --relaxng tests/fixtures/rng/tei_all.rng "$f"
+  xmllint --noout --relaxng src/schema/official/tei_all.rng "$f"
 done
 ```
 

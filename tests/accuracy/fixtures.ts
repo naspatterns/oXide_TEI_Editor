@@ -5,7 +5,7 @@
  *
  * GROUND TRUTH: every document below was checked with a real RELAX NG
  * validator (`xmllint --relaxng`, libxml2) against the official TEI schemas in
- * tests/fixtures/rng/. Validity is recorded next to each document; if you edit
+ * src/schema/official/. Validity is recorded next to each document; if you edit
  * one, re-verify it (see tests/accuracy/README.md) before changing the record.
  */
 
@@ -169,16 +169,17 @@ export const RICH_ALL_DOC = `<?xml version="1.0" encoding="UTF-8"?>
  * One injected error per entry, applied to RICH_LITE_DOC. Each mutated
  * document is INVALID against both tei_lite.rng and tei_all.rng (xmllint).
  *
- * `detected` records whether oXide's heuristic validator currently reports at
- * least one diagnostic. It is a RATCHET: flipping false → true is progress
- * (update the record); a true → false flip is a regression and fails the test.
- * The `false` entries need a real grammar-based validator (order / text /
- * cardinality across groups) — see the roadmap in CHANGELOG.
+ * `detected` records whether oXide reports at least one diagnostic. It is a
+ * RATCHET: a true → false flip is a regression and fails the test. Since the
+ * grammar-based engine (v0.4.0) every entry is detected; a new entry may start
+ * as `false` to document a gap.
  */
 export interface Mutation {
   label: string;
   apply: (doc: string) => string;
   detected: boolean;
+  /** Document the mutation applies to (default: RICH_LITE_DOC, both schemas). */
+  base?: 'all';
 }
 
 export const MUTATIONS: Mutation[] = [
@@ -225,12 +226,12 @@ export const MUTATIONS: Mutation[] = [
   {
     label: 'wrong order (<text> before <teiHeader>)',
     apply: (d) => d.replace(/(<teiHeader>[\s\S]*?<\/teiHeader>)\s*(<text[\s\S]*<\/text>)/, '$2$1'),
-    detected: false,
+    detected: true,
   },
   {
     label: 'character data where only elements are allowed (<body>stray</body>)',
     apply: (d) => d.replace('</body>', 'stray text</body>'),
-    detected: false,
+    detected: true,
   },
   {
     label: 'element repeated beyond its maximum (second <teiHeader>)',
@@ -239,6 +240,32 @@ export const MUTATIONS: Mutation[] = [
         '</teiHeader>',
         '</teiHeader><teiHeader><fileDesc><titleStmt><title>x</title></titleStmt><publicationStmt><p>x</p></publicationStmt><sourceDesc><p>x</p></sourceDesc></fileDesc></teiHeader>',
       ),
-    detected: false,
+    detected: true,
+  },
+  // ── Found only by the grammar engine (v0.4.0) ──
+  {
+    label: 'wrong order inside the header (<sourceDesc> before <publicationStmt>)',
+    apply: (d) => d.replace(/(<publicationStmt>[\s\S]*?<\/publicationStmt>)(\s*)(<sourceDesc>[\s\S]*?<\/sourceDesc>)/, '$3$2$1'),
+    detected: true,
+  },
+  {
+    label: 'required element missing (<fileDesc> without <sourceDesc>)',
+    apply: (d) => d.replace(/<sourceDesc>[\s\S]*?<\/sourceDesc>/, ''),
+    detected: true,
+  },
+  {
+    label: 'datatype violated (@when is not a date)',
+    apply: (d) => d.replace('when="2026-01-01"', 'when="next tuesday"'),
+    detected: true,
+  },
+  {
+    label: 'duplicate xml:id',
+    apply: (d) => d.replace('<body>', '<body xml:id="ED">'),
+    detected: true,
+  },
+  {
+    label: 'empty element that requires content (<body/>)',
+    apply: (d) => d.replace(/<body>[\s\S]*<\/body>/, '<body/>'),
+    detected: true,
   },
 ];

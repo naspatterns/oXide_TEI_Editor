@@ -18,7 +18,7 @@
  *   src/schema/teiAllOfficial.ts   (lazy chunk)    — children for TEI All
  *
  * Usage:  npm run generate-official-rng
- * Input:  tests/fixtures/rng/tei_lite.rng, tests/fixtures/rng/tei_all.rng
+ * Input:  src/schema/official/tei_lite.rng, src/schema/official/tei_all.rng
  *         (refresh from https://tei-c.org/release/xml/tei/custom/schema/relaxng/)
  */
 import * as fs from 'fs';

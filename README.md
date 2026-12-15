@@ -8,7 +8,7 @@
 
 ## About
 
-oXide is a browser-based XML editor designed for encoding documents according to the [TEI (Text Encoding Initiative)](https://tei-c.org/) guidelines. It supports the full TEI P5 specification with 588 elements (TEI All) as well as TEI Lite (the 140 official elements plus 25 commonly used extras). Users can also load custom RelaxNG schemas for specialized encoding projects.
+oXide is a browser-based XML editor designed for encoding documents according to the [TEI (Text Encoding Initiative)](https://tei-c.org/) guidelines. It supports the full TEI P5 specification with 588 elements (TEI All) as well as TEI Lite (the 140 official elements). Users can also load custom RelaxNG schemas for specialized encoding projects.
 
 The editor was developed to provide digital humanities researchers with a free, accessible alternative to commercial XML editors. It runs entirely in the browser with no server-side dependencies, supports offline use through PWA technology, and can be installed as a standalone application on desktop or mobile devices.
 
@@ -74,7 +74,7 @@ npm run dev
 
 | Schema | Elements | Description |
 |--------|----------|-------------|
-| TEI Lite | 165 | Official TEI Lite (140) + common extras (25) |
+| TEI Lite | 140 | Official TEI Lite |
 | TEI All | 588 | Full TEI P5 |
 | Custom RNG | User-defined | **Load…** button, drag & drop, or automatic from an open project folder |
 

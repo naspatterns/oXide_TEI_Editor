@@ -1,0 +1,309 @@
+/**
+ * Datatypes for the RELAX NG validator: the built-in library (string, token)
+ * and the commonly used part of W3C XML Schema Datatypes.
+ *
+ * SOUNDNESS: anything this module does not fully understand (an unknown
+ * library or type, a facet it cannot evaluate, a regular expression it
+ * cannot translate) is ACCEPTED. A missed error is tolerable; a false error
+ * on a valid document is not.
+ */
+
+import type { DataParam } from './pattern';
+
+export const XSD_LIBRARY = 'http://www.w3.org/2001/XMLSchema-datatypes';
+
+const collapse = (s: string): string => s.replace(/[ \t\n\r]+/g, ' ').replace(/^ | $/g, '');
+
+// XML 1.0 (5th edition) name characters, as code-point ranges.
+const NAME_START_RANGES = [
+  [0x41, 0x5a],
+  [0x5f, 0x5f],
+  [0x61, 0x7a],
+  [0xc0, 0xd6],
+  [0xd8, 0xf6],
+  [0xf8, 0x2ff],
+  [0x370, 0x37d],
+  [0x37f, 0x1fff],
+  [0x200c, 0x200d],
+  [0x2070, 0x218f],
+  [0x2c00, 0x2fef],
+  [0x3001, 0xd7ff],
+  [0xf900, 0xfdcf],
+  [0xfdf0, 0xfffd],
+  [0x10000, 0xeffff],
+];
+const NAME_EXTRA_RANGES = [
+  [0x2d, 0x2e],
+  [0x30, 0x39],
+  [0xb7, 0xb7],
+  [0x300, 0x36f],
+  [0x203f, 0x2040],
+];
+const COLON = 0x3a;
+
+const inRanges = (ranges: number[][], cp: number): boolean =>
+  ranges.some(([lo, hi]) => cp >= lo && cp <= hi);
+
+/** XML Name / NCName / Nmtoken test. */
+function isXmlName(v: string, allowColon: boolean, nmtoken = false): boolean {
+  if (v === '') return false;
+  let first = !nmtoken;
+  for (const ch of v) {
+    const cp = ch.codePointAt(0) as number;
+    const start = inRanges(NAME_START_RANGES, cp) || (allowColon && cp === COLON);
+    if (!start && (first || !inRanges(NAME_EXTRA_RANGES, cp))) return false;
+    first = false;
+  }
+  return true;
+}
+
+const NCNAME = { test: (v: string) => isXmlName(v, false) };
+const NAME = { test: (v: string) => isXmlName(v, true) };
+const NMTOKEN = { test: (v: string) => isXmlName(v, true, true) };
+
+const TZ = '(?:Z|[+-](?:(?:0\\d|1[0-3]):[0-5]\\d|14:00))?';
+const YEAR = '-?(?:[1-9]\\d{4,}|\\d{4})';
+const MONTH = '(?:0[1-9]|1[0-2])';
+const DAY = '(?:0[1-9]|[12]\\d|3[01])';
+const TIME = '(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?|24:00:00(?:\\.0+)?)';
+
+const INTEGER = /^[+-]?\d+$/;
+const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+
+/** Lexical checks, applied to the whitespace-collapsed value. */
+const LEXICAL: Record<string, (v: string) => boolean> = {
+  boolean: (v) => /^(?:true|false|1|0)$/.test(v),
+  decimal: (v) => DECIMAL.test(v),
+  integer: (v) => INTEGER.test(v),
+  long: (v) => INTEGER.test(v),
+  int: (v) => INTEGER.test(v) && inRange(v, -2147483648, 2147483647),
+  short: (v) => INTEGER.test(v) && inRange(v, -32768, 32767),
+  byte: (v) => INTEGER.test(v) && inRange(v, -128, 127),
+  nonNegativeInteger: (v) => /^(?:\+?\d+|-0+)$/.test(v),
+  positiveInteger: (v) => /^\+?\d*[1-9]\d*$/.test(v),
+  nonPositiveInteger: (v) => /^(?:-\d+|\+?0+)$/.test(v),
+  negativeInteger: (v) => /^-\d*[1-9]\d*$/.test(v),
+  unsignedLong: (v) => /^\+?\d+$/.test(v),
+  unsignedInt: (v) => /^\+?\d+$/.test(v) && inRange(v, 0, 4294967295),
+  unsignedShort: (v) => /^\+?\d+$/.test(v) && inRange(v, 0, 65535),
+  unsignedByte: (v) => /^\+?\d+$/.test(v) && inRange(v, 0, 255),
+  double: (v) => /^(?:[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|-?INF|NaN)$/.test(v),
+  float: (v) => /^(?:[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|-?INF|NaN)$/.test(v),
+  date: re(`${YEAR}-${MONTH}-${DAY}${TZ}`),
+  time: re(`${TIME}${TZ}`),
+  dateTime: re(`${YEAR}-${MONTH}-${DAY}T${TIME}${TZ}`),
+  gYear: re(`${YEAR}${TZ}`),
+  gYearMonth: re(`${YEAR}-${MONTH}${TZ}`),
+  gMonth: re(`--${MONTH}${TZ}`),
+  gMonthDay: re(`--${MONTH}-${DAY}${TZ}`),
+  gDay: re(`---${DAY}${TZ}`),
+  duration: (v) =>
+    /^-?P(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?$/.test(v) &&
+    /\d/.test(v) &&
+    !v.endsWith('T'),
+  language: (v) => /^[a-zA-Z]{1,8}(?:-[a-zA-Z0-9]{1,8})*$/.test(v),
+  NCName: (v) => NCNAME.test(v),
+  ID: (v) => NCNAME.test(v),
+  IDREF: (v) => NCNAME.test(v),
+  ENTITY: (v) => NCNAME.test(v),
+  Name: (v) => NAME.test(v),
+  QName: (v) => {
+    const parts = v.split(':');
+    return parts.length <= 2 && parts.every((p) => NCNAME.test(p));
+  },
+  NMTOKEN: (v) => NMTOKEN.test(v),
+  NMTOKENS: (v) => v !== '' && v.split(' ').every((t) => NMTOKEN.test(t)),
+  IDREFS: (v) => v !== '' && v.split(' ').every((t) => NCNAME.test(t)),
+  ENTITIES: (v) => v !== '' && v.split(' ').every((t) => NCNAME.test(t)),
+  hexBinary: (v) => /^(?:[0-9a-fA-F]{2})*$/.test(v),
+  base64Binary: (v) => /^[A-Za-z0-9+/= ]*$/.test(v),
+  // anyURI accepts practically any string; token/normalizedString/string too.
+};
+
+const NUMERIC = new Set([
+  'decimal',
+  'integer',
+  'long',
+  'int',
+  'short',
+  'byte',
+  'nonNegativeInteger',
+  'positiveInteger',
+  'nonPositiveInteger',
+  'negativeInteger',
+  'unsignedLong',
+  'unsignedInt',
+  'unsignedShort',
+  'unsignedByte',
+  'double',
+  'float',
+]);
+const LIST_TYPES = new Set(['NMTOKENS', 'IDREFS', 'ENTITIES']);
+/** Types whose value keeps its whitespace. */
+const PRESERVING = new Set(['string']);
+
+function re(source: string): (v: string) => boolean {
+  const r = new RegExp(`^${source}$`);
+  return (v) => r.test(v);
+}
+
+function inRange(v: string, min: number, max: number): boolean {
+  const n = Number(v);
+  return n >= min && n <= max;
+}
+
+// ─── XSD regular expressions ────────────────────────────────────────────────
+
+const regexCache = new Map<string, RegExp | null>();
+
+/**
+ * Translate an XSD regular expression to a JS RegExp, or null when it uses a
+ * construct we cannot express faithfully (the caller then accepts the value).
+ */
+export function compileXsdRegex(source: string): RegExp | null {
+  const cached = regexCache.get(source);
+  if (cached !== undefined) return cached;
+
+  let out = '';
+  let inClass = false;
+  let ok = true;
+  for (let i = 0; i < source.length && ok; i++) {
+    const c = source[i];
+    if (c === '\\') {
+      const next = source[i + 1];
+      i++;
+      if (next === 'i' || next === 'I' || next === 'c' || next === 'C') {
+        const set = next.toLowerCase() === 'i' ? '\\p{L}_:' : '\\p{L}\\p{N}._:\\-';
+        if (next === 'I' || next === 'C') {
+          if (inClass) ok = false;
+          else out += `[^${set}]`;
+        } else {
+          out += inClass ? set : `[${set}]`;
+        }
+      } else if ((next === 'p' || next === 'P') && source.startsWith('{Is', i + 1)) {
+        ok = false; // Unicode block escapes have no JS equivalent
+      } else {
+        out += '\\' + (next ?? '');
+      }
+    } else if (inClass) {
+      if (c === ']') inClass = false;
+      else if (c === '[') ok = false; // class subtraction: [a-z-[aeiou]]
+      out += c;
+    } else if (c === '[') {
+      inClass = true;
+      out += c;
+    } else if (c === '^' || c === '$') {
+      out += '\\' + c; // literals in XSD (matching is implicitly anchored)
+    } else {
+      out += c;
+    }
+  }
+
+  let compiled: RegExp | null = null;
+  if (ok && !inClass) {
+    try {
+      compiled = new RegExp(`^(?:${out})$`, 'u');
+    } catch {
+      // The 'u' flag rejects some harmless escapes; without it \p{..} would be
+      // read literally, so only retry when no property escape is involved.
+      if (!/\\[pP]\{/.test(out)) {
+        try {
+          compiled = new RegExp(`^(?:${out})$`);
+        } catch {
+          compiled = null;
+        }
+      }
+    }
+  }
+  regexCache.set(source, compiled);
+  return compiled;
+}
+
+// ─── Public API ─────────────────────────────────────────────────────────────
+
+function normalize(lib: string, type: string, value: string): string {
+  if (lib === XSD_LIBRARY) {
+    if (PRESERVING.has(type)) return value;
+    if (type === 'normalizedString') return value.replace(/[\t\n\r]/g, ' ');
+    return collapse(value);
+  }
+  return type === 'string' ? value : collapse(value);
+}
+
+/** Does `value` belong to the datatype (with the given facets)? */
+export function datatypeAllows(
+  lib: string,
+  type: string,
+  params: DataParam[],
+  value: string,
+): boolean {
+  if (lib !== XSD_LIBRARY) return true; // built-in string/token accept everything; unknown libraries too
+  const v = normalize(lib, type, value);
+
+  const lexical = LEXICAL[type];
+  if (lexical && !lexical(v)) return false;
+
+  for (const param of params) {
+    switch (param.name) {
+      case 'pattern': {
+        const r = compileXsdRegex(param.value);
+        if (r && !r.test(v)) return false;
+        break;
+      }
+      case 'length':
+      case 'minLength':
+      case 'maxLength': {
+        const limit = Number(param.value);
+        if (!Number.isFinite(limit) || type === 'hexBinary' || type === 'base64Binary') break;
+        const length = LIST_TYPES.has(type)
+          ? v === ''
+            ? 0
+            : v.split(' ').length
+          : Array.from(v).length;
+        if (param.name === 'length' && length !== limit) return false;
+        if (param.name === 'minLength' && length < limit) return false;
+        if (param.name === 'maxLength' && length > limit) return false;
+        break;
+      }
+      case 'minInclusive':
+      case 'maxInclusive':
+      case 'minExclusive':
+      case 'maxExclusive': {
+        if (!NUMERIC.has(type)) break; // date/time comparison: not evaluated
+        const n = Number(v);
+        const limit = Number(param.value);
+        if (!Number.isFinite(n) || !Number.isFinite(limit)) break;
+        if (param.name === 'minInclusive' && n < limit) return false;
+        if (param.name === 'maxInclusive' && n > limit) return false;
+        if (param.name === 'minExclusive' && n <= limit) return false;
+        if (param.name === 'maxExclusive' && n >= limit) return false;
+        break;
+      }
+      default:
+        break; // totalDigits, fractionDigits, whiteSpace, …: not evaluated
+    }
+  }
+  return true;
+}
+
+/** Are the two lexical values equal under the datatype (<value>)? */
+export function datatypeEqual(
+  lib: string,
+  type: string,
+  schemaValue: string,
+  value: string,
+): boolean {
+  const a = normalize(lib, type, schemaValue);
+  const b = normalize(lib, type, value);
+  if (a === b) return true;
+  if (lib === XSD_LIBRARY && NUMERIC.has(type)) {
+    const x = Number(a);
+    const y = Number(b);
+    return Number.isFinite(x) && x === y;
+  }
+  if (lib === XSD_LIBRARY && type === 'boolean') {
+    const truthy = (s: string) => s === 'true' || s === '1';
+    return LEXICAL.boolean(a) && LEXICAL.boolean(b) && truthy(a) === truthy(b);
+  }
+  return false;
+}
