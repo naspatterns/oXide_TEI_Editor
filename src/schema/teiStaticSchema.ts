@@ -1154,7 +1154,13 @@ type P5Module = typeof import('./teiP5Generated');
 let p5ModulePromise: Promise<P5Module> | null = null;
 function loadP5Module(): Promise<P5Module> {
   if (!p5ModulePromise) {
-    p5ModulePromise = import('./teiP5Generated');
+    // A failed fetch (offline cache miss) must not be remembered: forget the
+    // rejected promise so a later attempt (the status bar's retry) imports
+    // the chunk again.
+    p5ModulePromise = import('./teiP5Generated').catch((err: unknown) => {
+      p5ModulePromise = null;
+      throw err;
+    });
   }
   return p5ModulePromise;
 }

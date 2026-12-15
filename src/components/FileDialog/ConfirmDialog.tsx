@@ -11,13 +11,21 @@ interface Props {
   variant?: 'default' | 'danger';
   onConfirm: () => void;
   onCancel: () => void;
+  /**
+   * Called when the dialog is dismissed without choosing a button (Escape,
+   * click on the overlay). Defaults to `onCancel`. Give it separately when the
+   * cancel button does something destructive that dismissing must not do —
+   * e.g. the autosave recovery prompt, whose cancel button is "Discard".
+   */
+  onDismiss?: () => void;
 }
 
 /**
  * Custom confirm dialog that replaces native confirm()
  * - Styled consistently with the app theme
  * - Modal dialog semantics with a focus trap; the confirm button is focused
- *   on open (Enter confirms), Escape cancels
+ *   on open (Enter confirms), Escape / overlay click dismiss (`onDismiss`,
+ *   which defaults to `onCancel`)
  */
 export function ConfirmDialog({
   open,
@@ -28,19 +36,21 @@ export function ConfirmDialog({
   variant = 'default',
   onConfirm,
   onCancel,
+  onDismiss,
 }: Props) {
+  const dismiss = onDismiss ?? onCancel;
   // Focus moves to the confirm button, Tab stays inside, Escape cancels and
   // focus returns to the opener. Enter/Space activate whichever button has
   // focus (native behaviour) — a global Enter handler used to CONFIRM even
   // when the user had tabbed to Cancel.
-  const dialogRef = useDialogFocus(open, onCancel);
+  const dialogRef = useDialogFocus(open, dismiss);
   const titleId = useId();
   const messageId = useId();
 
   if (!open) return null;
 
   return (
-    <div className="dialog-overlay" onClick={onCancel}>
+    <div className="dialog-overlay" onClick={dismiss}>
       <div
         ref={dialogRef}
         tabIndex={-1}

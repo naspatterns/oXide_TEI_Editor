@@ -5,6 +5,41 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-15 — No silent wrong schema, no lost autosave
+
+### Fixed
+
+- **A document whose schema could not be loaded was checked against another
+  one.** When the TEI All schema failed to load (for example offline, when
+  its lazily loaded part was not in the cache), a TEI All document went on
+  being validated and completed as TEI Lite, and the status bar said "Valid —
+  TEI Lite". The editor now remembers that the load failed: the document is
+  checked for well-formedness only, the status bar says "Well-formed (not
+  checked against a schema)" with "⚠ TEI All could not be loaded — click to
+  retry", and one notice explains it. Retrying loads the schema once the
+  connection is back (a failed download used to be remembered until the page
+  was reloaded). Other tabs keep their own schema. Corpus validation reports
+  such files as "Schema "TEI All" could not be loaded — only well-formedness
+  was checked" instead of passing them, and tries a failing schema once per
+  run rather than once per file.
+- **Closing the recovery prompt deleted the autosaved documents.** Escape or
+  a click beside the "Recover Document" dialog did the same as "Discard".
+  Dismissing it now only closes it; the autosave is kept and offered again on
+  the next start (until it is 24 hours old, as before). Only the "Discard"
+  button deletes it. Confirmation dialogs take an optional `onDismiss` for
+  this; every other dialog behaves as before.
+
+### Changed
+
+- **Development dependencies** updated within their current major versions
+  (vite 6.4.6, vitest 4.1.12, eslint 10.17, typescript-eslint 8.76, tsx 4.23
+  and transitive packages): `npm audit` 24 → 1. The remaining advisory is
+  `sharp` (used only by the icon generator script); its fix is a breaking
+  version and was left for a separate update. Nothing in the shipped app
+  changes.
+
+Suite 676 → 688 unit tests + 16 browser tests.
+
 ## [0.5.0] - 2026-12-15 — Updates, keyboard access, problem reports, browser tests
 
 ### Added

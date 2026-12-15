@@ -22,13 +22,14 @@ import { NewDocumentDialog } from './components/FileDialog/NewDocumentDialog';
 const PreviewPanel = lazy(() => import('./components/Preview/PreviewPanel').then(m => ({ default: m.PreviewPanel })));
 import { AlertDialog } from './components/FileDialog/AlertDialog';
 import { ConfirmDialog } from './components/FileDialog/ConfirmDialog';
+import { RecoveryDialog } from './components/FileDialog/RecoveryDialog';
 import { HelpDialog } from './components/Toolbar/HelpDialog';
 import { ProblemReportDialog } from './components/ProblemReport/ProblemReportDialog';
 import { UpdateNotifier } from './pwa/UpdateNotifier';
 import logoUrl from '../imgs/logo-oxygen-style-transparent.svg';
 import type { Command } from './components/CommandPalette/CommandPalette';
 import { openFile, saveFile, saveAsFile, isUserCancelledError } from './file/fileSystemAccess';
-import { startAutoSave, stopAutoSave, saveSnapshotToIDB, loadRecoverableSnapshots, clearSnapshotByKey, initAutosaveLiveness, type RecoverableSnapshot, type AutosavedDocument } from './file/autoSave';
+import { startAutoSave, stopAutoSave, saveSnapshotToIDB, loadRecoverableSnapshots, initAutosaveLiveness, type RecoverableSnapshot, type AutosavedDocument } from './file/autoSave';
 import { createNewDocument } from './types/workspace';
 import { useConfirmedTabClose } from './hooks/useConfirmedTabClose';
 import { detectSchemaIdFromContent } from './utils/schemaDetector';
@@ -392,14 +393,15 @@ function EditorLayout() {
 
   }, [handleAutosaveError]);
 
-  const handleRecoverDocument = useCallback(() => {
-    if (!recoveryData) return;
+  const handleRecoverDocuments = useCallback((documents: AutosavedDocument[]) => {
     // Recover into NEW tabs (never overwrite whatever is currently active)
     // and keep them dirty — the recovered content exists nowhere on disk.
     // schemaId is re-detected from the content's xml-model PI: autosave
     // deliberately does not persist it (a manual override without a PI is
-    // lost across recovery — acceptable).
-    recoveryData.documents.forEach(saved => {
+    // lost across recovery — acceptable). RecoveryDialog then clears the
+    // crashed instance's record — its docs now live in this instance's tabs
+    // (and will be re-snapshotted under our own key).
+    documents.forEach(saved => {
       // Guard each document so one that can't be processed can't abort recovery
       // of the rest (defense in depth alongside the schemaDetector fix — audit #11).
       try {
@@ -415,22 +417,13 @@ function EditorLayout() {
       }
     });
     toast.success(
-      recoveryData.documents.length === 1
+      documents.length === 1
         ? 'Document recovered successfully'
-        : `${recoveryData.documents.length} documents recovered successfully`,
+        : `${documents.length} documents recovered successfully`,
     );
-    // Drop the crashed instance's record — its docs now live in this
-    // instance's tabs (and will be re-snapshotted under our own key).
-    void clearSnapshotByKey(recoveryData.sourceKey);
-    setRecoveryData(null);
-  }, [recoveryData, openTab, toast]);
+  }, [openTab, toast]);
 
-  const handleDiscardRecovery = useCallback(() => {
-    // The user chose to drop the recovery copy — clear that specific record
-    // so the prompt doesn't reappear on every launch.
-    if (recoveryData) void clearSnapshotByKey(recoveryData.sourceKey);
-    setRecoveryData(null);
-  }, [recoveryData]);
+  const closeRecovery = useCallback(() => setRecoveryData(null), []);
 
   // Warn before closing with unsaved changes
   useEffect(() => {
@@ -498,20 +491,10 @@ function EditorLayout() {
         message={`v${__APP_VERSION__}\n\nA lightweight, browser-based TEI XML editor for Digital Humanities researchers.\n\n• Schema-aware autocomplete\n• Real-time validation\n• Multiple document tabs\n• Dark/Light themes`}
         onClose={() => setAboutOpen(false)}
       />
-      <ConfirmDialog
-        open={recoveryData !== null}
-        title={recoveryData && recoveryData.documents.length > 1 ? 'Recover Documents' : 'Recover Document'}
-        message={
-          recoveryData
-            ? `Found ${recoveryData.documents.length} autosaved document${recoveryData.documents.length > 1 ? 's' : ''} (${recoveryData.documents
-                .map(d => d.fileName ?? 'Untitled')
-                .join(', ')}) from ${new Date(recoveryData.timestamp).toLocaleString()}. Recover ${recoveryData.documents.length > 1 ? 'them' : 'it'} into new tab${recoveryData.documents.length > 1 ? 's' : ''}?`
-            : ''
-        }
-        confirmLabel="Recover"
-        cancelLabel="Discard"
-        onConfirm={handleRecoverDocument}
-        onCancel={handleDiscardRecovery}
+      <RecoveryDialog
+        snapshot={recoveryData}
+        onRecover={handleRecoverDocuments}
+        onClose={closeRecovery}
       />
       <ConfirmDialog
         open={pendingTabClose !== null}

@@ -88,6 +88,13 @@ export function isCustomSchemaId(id: string | null | undefined): boolean {
   return !!id && id.startsWith(CUSTOM_SCHEMA_PREFIX);
 }
 
+const BUILTIN_SCHEMA_NAMES: Record<string, string> = { tei_lite: 'TEI Lite', tei_all: 'TEI All' };
+
+/** Display name of a built-in schema id ("tei_all" → "TEI All"); the id itself otherwise. */
+export function builtinSchemaName(id: string): string {
+  return BUILTIN_SCHEMA_NAMES[id] ?? id;
+}
+
 /**
  * Display name of a schema file: the last path segment without its query,
  * fragment and .rng/.xml extension ("../schema/My%20Schema.rng" → "My Schema").

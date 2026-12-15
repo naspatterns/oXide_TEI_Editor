@@ -13,6 +13,12 @@ export interface SchemaContextValue {
   schema: SchemaInfo | null;
   /** Registry of loaded schemas, keyed by schema id (M3). */
   schemasById: Record<string, SchemaInfo>;
+  /**
+   * Built-in schema ids whose last load attempt failed → error message.
+   * Cleared when a later `ensureSchema(id)` succeeds. A failed id must
+   * resolve to NO schema (well-formedness only), never to another one.
+   */
+  schemaLoadErrors: Record<string, string>;
   /** Available built-in schema IDs */
   availableSchemas: string[];
   /** Whether a schema is loading */
@@ -21,7 +27,7 @@ export interface SchemaContextValue {
   loadSchema: (id: string) => Promise<void>;
   /** Legacy: register + select a custom schema */
   setSchema: (schema: SchemaInfo) => void;
-  /** Idempotently load a builtin schema into the registry */
+  /** Idempotently load a builtin schema into the registry (also the retry after a failure) */
   ensureSchema: (id: string) => Promise<SchemaInfo | null>;
   /** Sync registry read — null while loading; undefined id → default */
   resolveSchema: (id: string | undefined) => SchemaInfo | null;

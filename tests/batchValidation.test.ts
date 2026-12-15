@@ -183,4 +183,16 @@ describe('runBatchValidation', () => {
     expect(results[0].warningCount).toBe(1);
     expect(results[0].errors[0].message).toMatch(/poem\.rng" is not loaded — only well-formedness/);
   });
+
+  it('never validates against another schema when a built-in fails to load (v0.5.1)', async () => {
+    // TEI All could not be fetched (offline chunk miss): the file must be
+    // reported as checked for well-formedness only — not as a clean pass.
+    const resolver = vi.fn(async (id: string) => (id === 'tei_all' ? null : teiLite));
+    const results = await runBatchValidation([fakeFile('a.xml', 'a.xml', ALL_PI_TEI)], resolver, null);
+    expect(resolver).toHaveBeenCalledWith('tei_all', expect.anything());
+    expect(results[0].schemaId).toBe('tei_all');
+    expect(results[0].errorCount).toBe(0);
+    expect(results[0].warningCount).toBe(1);
+    expect(results[0].errors[0].message).toMatch(/"TEI All" could not be loaded — only well-formedness/);
+  });
 });

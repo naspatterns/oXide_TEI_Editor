@@ -14,7 +14,7 @@ import { validateXml } from '../schema/xmlValidator';
 import { validateSchematron, type SchematronSchema } from '../schema/schematron';
 import { getActiveEmbeddedRules } from '../schema/schemaQuery';
 import { isRelaxNgSchema } from '../schema/schemaFile';
-import { detectSchemaIdFromContent, isCustomSchemaId } from '../utils/schemaDetector';
+import { builtinSchemaName, detectSchemaIdFromContent, isCustomSchemaId } from '../utils/schemaDetector';
 import { readFileContent } from './fileSystemAccess';
 
 export interface BatchFileResult {
@@ -88,10 +88,14 @@ export async function runBatchValidation(
       schemaId = detectSchemaIdFromContent(content) ?? 'tei_lite';
       const schema = await resolveSchema(schemaId, { path: node.path, content });
       errors = validateXml(content, schema);
-      if (!schema && isCustomSchemaId(schemaId)) {
-        // Never a silent pass: say that only well-formedness was checked.
+      if (!schema) {
+        // Never a silent pass: say that only well-formedness was checked —
+        // for an undeclared project schema AND for a built-in that failed to
+        // load (e.g. TEI All offline). Never another schema in its place.
         errors.push({
-          message: `Schema "${schemaId.replace(/^custom_/, '')}.rng" is not loaded — only well-formedness was checked`,
+          message: isCustomSchemaId(schemaId)
+            ? `Schema "${schemaId.replace(/^custom_/, '')}.rng" is not loaded — only well-formedness was checked`
+            : `Schema "${builtinSchemaName(schemaId)}" could not be loaded — only well-formedness was checked`,
           line: 1,
           column: 1,
           severity: 'warning',

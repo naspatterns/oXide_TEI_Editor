@@ -37,13 +37,24 @@ export function useBatchValidation(): () => Promise<void> {
     // Project schemas found in the workspace during THIS run (null = looked,
     // not there) so each .rng is read and parsed once, not once per file.
     const projectSchemas = new Map<string, SchemaInfo | null>();
+    // Built-ins resolved during THIS run: a built-in that fails to load (e.g.
+    // TEI All offline) is tried once per run, not once per file — every file
+    // that uses it is then reported as "could not be loaded".
+    const builtinSchemas = new Map<string, Promise<SchemaInfo | null>>();
 
     const results = await runBatchValidation(
       state.fileTree,
       async (schemaId, file) => {
         // Built-ins: ensureSchema loads + caches (tei_all stays lazy and is
         // fetched once for the whole run).
-        if (!isCustomSchemaId(schemaId)) return ensureSchema(schemaId);
+        if (!isCustomSchemaId(schemaId)) {
+          let builtin = builtinSchemas.get(schemaId);
+          if (!builtin) {
+            builtin = ensureSchema(schemaId);
+            builtinSchemas.set(schemaId, builtin);
+          }
+          return builtin;
+        }
 
         const registered = resolveSchema(schemaId);
         if (registered) return registered;

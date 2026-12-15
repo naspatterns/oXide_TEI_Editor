@@ -14,21 +14,28 @@ import { isCustomSchemaId } from '../utils/schemaDetector';
  *
  * While a schema is still loading (e.g. first switch to the lazy tei_all),
  * the previously-resolved schema is returned instead of null so completion/
- * validation don't flash to "no schema" on tab focus. A document whose own
- * (custom) schema has not been loaded resolves to null — well-formedness
- * checking only — rather than to somebody else's schema.
+ * validation don't flash to "no schema" on tab focus. Two cases resolve to
+ * null — well-formedness checking only — rather than to somebody else's
+ * schema:
+ *  - a document whose own (custom) schema has not been loaded;
+ *  - a built-in schema whose load FAILED (e.g. the TEI All chunk could not be
+ *    fetched offline). The failure is not retried automatically on every
+ *    render or tab switch; the status bar offers the retry.
  */
 export function useActiveSchema(): SchemaInfo | null {
   const { getActiveDocument } = useEditor();
-  const { resolveSchema, ensureSchema } = useSchema();
+  const { resolveSchema, ensureSchema, schemaLoadErrors } = useSchema();
 
   const schemaId = getActiveDocument()?.schemaId ?? 'tei_lite';
   const resolved = resolveSchema(schemaId);
+  const loadFailed = schemaId in schemaLoadErrors;
 
-  // Kick off (idempotent) loading for ids not yet in the registry.
+  // Kick off (idempotent) loading for ids not yet in the registry — but not
+  // for one that just failed: that would retry in a loop.
+  const needsLoad = !resolved && !loadFailed;
   useEffect(() => {
-    void ensureSchema(schemaId);
-  }, [schemaId, ensureSchema]);
+    if (needsLoad) void ensureSchema(schemaId);
+  }, [schemaId, needsLoad, ensureSchema]);
 
   // Hold the last non-null resolution to bridge async loads (render-time
   // derived-state pattern — same as QuickTagMenu's prevFilter).
@@ -37,10 +44,12 @@ export function useActiveSchema(): SchemaInfo | null {
     setLastResolved(resolved);
   }
 
+  if (resolved) return resolved;
   // An uploaded schema that is not in the registry (the document declares a
-  // .rng that has not been loaded) must resolve to NO schema: showing the
-  // previous tab's schema would validate the document against the wrong one.
-  if (!resolved && isCustomSchemaId(schemaId)) return null;
+  // .rng that has not been loaded), or a built-in that failed to load, must
+  // resolve to NO schema: showing the previous tab's schema would validate
+  // the document against the wrong one.
+  if (isCustomSchemaId(schemaId) || loadFailed) return null;
 
-  return resolved ?? lastResolved;
+  return lastResolved;
 }

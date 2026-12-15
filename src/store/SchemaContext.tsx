@@ -1,9 +1,11 @@
-import { useState, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useState, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { SchemaInfo } from '../types/schema';
 import { schemaEngine } from '../schema/SchemaEngine';
 import { parseSchematron, type SchematronSchema } from '../schema/schematron';
 import { loadStoredSchemas, removeStoredSchema, saveStoredSchema } from '../schema/customSchemaStore';
 import { SchemaContext, type CustomSchemaSource } from './useSchema';
+import { ToastContext } from '../components/Toast/useToast';
+import { builtinSchemaName } from '../utils/schemaDetector';
 
 const BUILTIN_SCHEMAS = ['tei_lite', 'tei_all'];
 const DEFAULT_SCHEMA_ID = 'tei_lite';
@@ -21,6 +23,17 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
   // In-flight builtin loads, so concurrent ensureSchema('tei_all') calls
   // share one dynamic import instead of racing.
   const pendingRef = useRef<Map<string, Promise<SchemaInfo | null>>>(new Map());
+  // Built-in ids whose last load attempt FAILED (e.g. the lazy TEI All chunk
+  // could not be fetched offline) → the error message. Distinct from "still
+  // loading": consumers must not bridge a failed id with another schema.
+  const [schemaLoadErrors, setSchemaLoadErrors] = useState<Record<string, string>>({});
+  // Mirror of the ids above, read inside ensureSchema to toast only on the
+  // transition into "failed" (a failing retry does not toast again).
+  const failedIdsRef = useRef<Set<string>>(new Set());
+  // Optional: the provider also works without a ToastProvider (tests). Only
+  // the stable `error` callback is taken — depending on the whole toast value
+  // would give ensureSchema a new identity on every toast.
+  const toastError = useContext(ToastContext)?.error;
 
   /**
    * Put an uploaded schema into the registry. With `source` it is also
@@ -99,9 +112,25 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
       try {
         const info = await schemaEngine.loadBuiltin(id);
         setSchemasById(prev => (prev[id] === info ? prev : { ...prev, [id]: info }));
+        if (failedIdsRef.current.delete(id)) {
+          setSchemaLoadErrors(prev => {
+            const next = { ...prev };
+            delete next[id];
+            return next;
+          });
+        }
         return info;
       } catch (err) {
         console.error('Failed to load schema:', err);
+        const message = err instanceof Error ? err.message : String(err);
+        setSchemaLoadErrors(prev => ({ ...prev, [id]: message }));
+        if (!failedIdsRef.current.has(id)) {
+          failedIdsRef.current.add(id);
+          toastError?.(
+            `The ${builtinSchemaName(id)} schema could not be loaded. Documents that use it are only checked for well-formedness until it loads — click the schema warning in the status bar to retry.`,
+            10000,
+          );
+        }
         return null;
       } finally {
         setIsLoading(false);
@@ -110,7 +139,7 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
     })();
     pendingRef.current.set(id, load);
     return load;
-  }, []);
+  }, [toastError]);
 
   /** Synchronous registry read — null while a schema is still loading. */
   const resolveSchema = useCallback(
@@ -158,6 +187,7 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
     () => ({
       schema,
       schemasById,
+      schemaLoadErrors,
       availableSchemas: BUILTIN_SCHEMAS,
       isLoading,
       loadSchema,
@@ -172,7 +202,7 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
       loadSchematron,
       clearSchematron,
     }),
-    [schema, schemasById, isLoading, loadSchema, setSchema, ensureSchema, resolveSchema, registerCustomSchema, removeCustomSchema, setEmbeddedRulesEnabled, customSchemasRestored, schematron, loadSchematron, clearSchematron],
+    [schema, schemasById, schemaLoadErrors, isLoading, loadSchema, setSchema, ensureSchema, resolveSchema, registerCustomSchema, removeCustomSchema, setEmbeddedRulesEnabled, customSchemasRestored, schematron, loadSchematron, clearSchematron],
   );
 
   return <SchemaContext.Provider value={value}>{children}</SchemaContext.Provider>;

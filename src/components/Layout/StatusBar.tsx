@@ -2,9 +2,10 @@ import { useState, useCallback } from 'react';
 import { useEditor } from '../../store/useEditor';
 import { useActiveSchema } from '../../hooks/useActiveSchema';
 import { useCursor } from '../../store/useCursor';
+import { useSchema } from '../../store/useSchema';
 import type { ValidationError } from '../../types/schema';
 import { useSchemaIntake } from '../SchemaIntake/useSchemaIntake';
-import { isCustomSchemaId } from '../../utils/schemaDetector';
+import { builtinSchemaName, isCustomSchemaId } from '../../utils/schemaDetector';
 import './StatusBar.css';
 
 export function StatusBar() {
@@ -15,6 +16,22 @@ export function StatusBar() {
   // only well-formedness is being checked — say so instead of "Valid".
   const activeSchemaId = getActiveDocument()?.schemaId;
   const missingSchemaName = !schema && isCustomSchemaId(activeSchemaId) ? activeSchemaId!.replace(/^custom_/, '') : null;
+  // A built-in schema that failed to load (e.g. TEI All offline): same
+  // well-formedness-only state, plus a retry.
+  const { schemaLoadErrors, ensureSchema } = useSchema();
+  const failedSchemaId = activeSchemaId ?? 'tei_lite';
+  const schemaLoadError = !schema && !missingSchemaName ? schemaLoadErrors[failedSchemaId] : undefined;
+  const failedSchemaName = builtinSchemaName(failedSchemaId);
+  const [retrying, setRetrying] = useState(false);
+  const retrySchemaLoad = useCallback(async () => {
+    setRetrying(true);
+    try {
+      await ensureSchema(failedSchemaId);
+    } finally {
+      setRetrying(false);
+    }
+  }, [ensureSchema, failedSchemaId]);
+  const notCheckedAgainstSchema = missingSchemaName !== null || schemaLoadError !== undefined;
   // Cursor lives in its own context so typing/clicking does not re-render
   // every editor consumer. See C7 in CHANGELOG.
   const { line: cursorLine, column: cursorColumn } = useCursor();
@@ -58,7 +75,7 @@ export function StatusBar() {
               {errorCount} error{errorCount !== 1 ? 's' : ''}: {state.errors[0]?.message}
             </span>
           ) : (
-            missingSchemaName ? (
+            notCheckedAgainstSchema ? (
               <span className="statusbar-wellformed" aria-label="Document is well-formed; schema not loaded">
                 Well-formed (not checked against a schema)
               </span>
@@ -83,6 +100,19 @@ export function StatusBar() {
               title={`This document declares ${missingSchemaName}.rng, which is not loaded. Click to choose the file.`}
             >
               ⚠ {missingSchemaName}.rng not loaded — click to load
+            </button>
+          )}
+          {schemaLoadError !== undefined && (
+            <button
+              type="button"
+              className="statusbar-schema statusbar-schema-missing"
+              onClick={() => void retrySchemaLoad()}
+              disabled={retrying}
+              title={`The ${failedSchemaName} schema could not be loaded (${schemaLoadError}). The document is only checked for well-formedness. Click to try again.`}
+            >
+              {retrying
+                ? `Loading ${failedSchemaName}…`
+                : `⚠ ${failedSchemaName} could not be loaded — click to retry`}
             </button>
           )}
           {schema && (
