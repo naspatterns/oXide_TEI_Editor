@@ -49,15 +49,22 @@ export function StatusBar() {
   const { line: cursorLine, column: cursorColumn } = useCursor();
   const [showErrorDialog, setShowErrorDialog] = useState(false);
 
-  const errorCount = state.errors.length;
+  // Notes about the check itself (v0.6.1) are not problems in the document:
+  // 'truncated' — only the first 1,000 problems are listed ("1000+");
+  // 'limited' — the document was not checked against the schema.
+  const problems = useMemo(() => state.errors.filter((e) => !e.notice), [state.errors]);
+  const truncated = problems.length < state.errors.length && state.errors.some((e) => e.notice === 'truncated');
+  const limitedNotice = state.errors.find((e) => e.notice === 'limited');
+  const errorCount = problems.length;
+  const countLabel = truncated ? `${errorCount}+` : String(errorCount);
   // Only needed for the summary ("in N kinds"); grouping 1,000 is cheap.
-  const kindCount = useMemo(() => (errorCount > 1 ? groupDiagnostics(state.errors).length : errorCount), [state.errors, errorCount]);
+  const kindCount = useMemo(() => (errorCount > 1 ? groupDiagnostics(problems).length : errorCount), [problems, errorCount]);
 
   const handleDoubleClick = useCallback(() => {
-    if (errorCount > 0) {
+    if (state.errors.length > 0) {
       setShowErrorDialog(true);
     }
-  }, [errorCount]);
+  }, [state.errors.length]);
 
   // Navigate to error line when clicked
   const handleErrorClick = useCallback((error: ValidationError) => {
@@ -81,15 +88,15 @@ export function StatusBar() {
             <>
               <span
                 className="statusbar-errors statusbar-errors-clickable"
-                onClick={() => handleErrorClick(state.errors[0])}
+                onClick={() => handleErrorClick(problems[0])}
                 onDoubleClick={handleDoubleClick}
                 title="Click to go to first error • Double-click to see all errors"
                 role="button"
                 tabIndex={0}
-                onKeyDown={(e) => e.key === 'Enter' && handleErrorClick(state.errors[0])}
-                aria-label={`${errorCount} validation error${errorCount !== 1 ? 's' : ''}. Press Enter to go to first error.`}
+                onKeyDown={(e) => e.key === 'Enter' && handleErrorClick(problems[0])}
+                aria-label={`${truncated ? 'More than ' : ''}${errorCount} validation error${errorCount !== 1 ? 's' : ''}. Press Enter to go to first error.`}
               >
-                {errorCount} error{errorCount !== 1 ? 's' : ''}: {state.errors[0]?.message}
+                {countLabel} error{errorCount !== 1 ? 's' : ''}: {problems[0]?.message}
               </span>
               <button
                 type="button"
@@ -97,15 +104,24 @@ export function StatusBar() {
                 onClick={() => setShowErrorDialog(true)}
                 aria-haspopup="dialog"
                 title="Show all problems, grouped by kind"
-                aria-label={`Show all ${errorCount} problem${errorCount !== 1 ? 's' : ''}${kindCount < errorCount ? ` (${kindCount} kind${kindCount !== 1 ? 's' : ''})` : ''}`}
+                aria-label={`Show all ${countLabel} problem${errorCount !== 1 ? 's' : ''}${kindCount < errorCount ? ` (${kindCount} kind${kindCount !== 1 ? 's' : ''})` : ''}`}
               >
                 {kindCount < errorCount ? `All (${kindCount} kind${kindCount !== 1 ? 's' : ''})…` : 'All…'}
               </button>
             </>
           ) : (
-            notCheckedAgainstSchema ? (
-              <span className="statusbar-wellformed" aria-label="Document is well-formed; schema not loaded">
-                Well-formed (not checked against a schema)
+            notCheckedAgainstSchema || limitedNotice ? (
+              <span
+                className="statusbar-wellformed"
+                aria-label={
+                  limitedNotice && !notCheckedAgainstSchema
+                    ? 'Document is well-formed; not checked against the schema'
+                    : 'Document is well-formed; schema not loaded'
+                }
+              >
+                {limitedNotice && !notCheckedAgainstSchema
+                  ? 'Well-formed (not checked against the schema)'
+                  : 'Well-formed (not checked against a schema)'}
               </span>
             ) : (
               <span className="statusbar-valid" aria-label="Document is valid">Valid</span>
@@ -154,6 +170,15 @@ export function StatusBar() {
               {retrying ? 'Loading the full grammar…' : 'Limited checking — full grammar could not be loaded (retry)'}
             </button>
           )}
+          {limitedNotice && (
+            <span
+              className="statusbar-schema statusbar-schema-limited"
+              title={limitedNotice.message}
+              data-testid="statusbar-limited-document"
+            >
+              Limited checking — entities not expanded
+            </span>
+          )}
           {schema && (
             <span className="statusbar-schema" aria-label={`Schema: ${schema.name} with ${schema.elements.length} elements`}>
               {schema.name} ({schema.elements.length})
@@ -184,7 +209,7 @@ export function StatusBar() {
           >
             <div className="error-dialog-header">
               <h3 id={dialogTitleId}>
-                Problems ({errorCount}
+                Problems ({countLabel}
                 {kindCount < errorCount ? ` in ${kindCount} kind${kindCount !== 1 ? 's' : ''}` : ''})
               </h3>
               <button className="error-dialog-close" onClick={closeDialog} aria-label="Close problems list">

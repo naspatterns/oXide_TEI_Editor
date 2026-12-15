@@ -60,6 +60,20 @@ export function resolveWorkspacePath(docPath: string, href: string): string | nu
 }
 
 /**
+ * The file at `path`; failing that, the ONE file whose path matches it
+ * ignoring case (v0.6.1: `Modules/Core.rng` for `modules/core.rng` — the file
+ * systems of macOS and Windows, and so xmllint there, do not tell them apart).
+ * Two case variants of the path: nothing (no guessing).
+ */
+function findByPath(files: FileTreeNode[], path: string): FileTreeNode | null {
+  const exact = files.find((f) => f.path === path);
+  if (exact) return exact;
+  const lower = path.toLowerCase();
+  const folded = files.filter((f) => f.path.toLowerCase() === lower);
+  return folded.length === 1 ? folded[0] : null;
+}
+
+/**
  * Find the workspace file a schema reference points at.
  *
  * 1. the exact relative path from the declaring document, when known;
@@ -78,7 +92,7 @@ export function findSchemaNode(
   if (docPath) {
     const target = resolveWorkspacePath(docPath, href);
     if (target) {
-      const exact = files.find((f) => f.path === target);
+      const exact = findByPath(files, target);
       if (exact) return exact;
     }
   }
@@ -105,7 +119,7 @@ export async function collectWorkspaceSchemaFiles(
   read: (node: FileTreeNode) => Promise<string>,
 ): Promise<RngFile[]> {
   if (!hasExternalReferences(mainText)) return [];
-  const byPath = new Map(fileNodes(tree).map((f) => [f.path, f]));
+  const nodes = fileNodes(tree);
   const known = new Map<string, string>();
   const tried = new Set<string>();
   for (;;) {
@@ -114,7 +128,7 @@ export async function collectWorkspaceSchemaFiles(
     if (next.length === 0) break;
     for (const path of next) {
       tried.add(path);
-      const node = byPath.get(path);
+      const node = findByPath(nodes, path);
       if (!node) continue;
       try {
         known.set(path, await read(node));

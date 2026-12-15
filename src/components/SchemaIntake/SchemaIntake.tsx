@@ -119,7 +119,9 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
       // A schema from the open folder: its included files are next to it.
       let companions = options.companions;
       let mainPath = options.mainPath;
+      let exactPaths = false;
       if (!companions && options.workspacePath) {
+        exactPaths = true;
         mainPath = options.workspacePath;
         companions = await collectWorkspaceSchemaFiles(
           latest.current.fileTree,
@@ -131,7 +133,11 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
 
       let info: SchemaInfo;
       try {
-        info = await schemaEngine.loadCustomRng(text, name, fileName, { companions, mainPath });
+        info = await schemaEngine.loadCustomRng(text, name, fileName, {
+          companions,
+          mainPath,
+          exactPaths,
+        });
       } catch (err) {
         setNotice(
           err instanceof SchemaLoadError

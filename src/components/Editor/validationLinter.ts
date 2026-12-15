@@ -39,8 +39,10 @@ export function createValidationLinter(
       // Report errors to parent (for StatusBar)
       onErrors?.(errors);
 
-      // Convert ValidationError[] to CM6 Diagnostic[]
+      // Convert ValidationError[] to CM6 Diagnostic[]. A 'limited' notice is
+      // about the check, not a place in the text: the status bar shows it.
       return errors
+        .filter((err) => err.notice !== 'limited')
         .map((err) => validationErrorToDiagnostic(err, view.state.doc))
         .filter((d): d is Diagnostic => d !== null);
     },

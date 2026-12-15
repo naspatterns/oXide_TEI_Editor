@@ -351,3 +351,92 @@ describe('includes: no false alarms', () => {
     expect(listRngReferences('a.rng', src, () => null)).toEqual({ found: [], missing: [] });
   });
 });
+
+describe('includes: v0.6.1 — file identity, no self-resolution, exact workspace paths', () => {
+  const NS = 'http://relaxng.org/ns/structure/1.0';
+  const MAIN = `<grammar xmlns="${NS}"><include href="common.rng"/><start><ref name="doc"/></start></grammar>`;
+  const layer = (href: string) =>
+    `<grammar xmlns="${NS}"><include href="${href}"/><define name="doc" combine="choice"><element name="doc"><empty/></element></define></grammar>`;
+
+  for (const href of ['base/common.rng', '../common.rng']) {
+    it(`a flat set whose common.rng includes ${href}: "missing", not a hang`, async () => {
+      const companions = [{ path: 'common.rng', text: layer(href) }];
+      const t0 = performance.now();
+      expect(() => listRngReferences('main.rng', MAIN, fileSetResolver(companions))).not.toThrow();
+      expect(listRngReferences('main.rng', MAIN, fileSetResolver(companions)).missing).toEqual([
+        href === '../common.rng' ? '../common.rng' : 'base/common.rng',
+      ]);
+      const err = await new SchemaEngine()
+        .loadCustomRng(MAIN, 'main', 'main.rng', { companions })
+        .catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(SchemaLoadError);
+      expect((err as SchemaLoadError).code).toBe('needs-includes');
+      expect((err as SchemaLoadError).message).toContain('common.rng');
+      expect(performance.now() - t0).toBeLessThan(2000);
+    });
+  }
+
+  it('the name fallback still finds ANOTHER file of that name', () => {
+    const resolve = fileSetResolver([
+      { path: 'common.rng', text: layer('base/common.rng') },
+      {
+        path: 'base/common.rng',
+        text: `<grammar xmlns="${NS}"><define name="x"><empty/></define></grammar>`,
+      },
+    ]);
+    expect(listRngReferences('main.rng', MAIN, resolve)).toEqual({
+      found: ['common.rng', 'base/common.rng'],
+      missing: [],
+    });
+  });
+
+  it('listRngReferences stops on a runaway include graph', () => {
+    // every file includes a deeper path; a plain resolver answers all of them
+    const resolve = (p: string) =>
+      `<grammar xmlns="${NS}"><include href="d/${p.split('/').pop()}"/></grammar>`;
+    expect(() => listRngReferences('a.rng', resolve('a.rng'), resolve)).toThrow(IncludeError);
+  });
+
+  it('a folder set resolves by exact path only (no name guessing)', async () => {
+    const main = `<grammar xmlns="${NS}"><include href="b/common.rng"/><start><element name="doc"><empty/></element></start></grammar>`;
+    const companions = [{ path: 'a/common.rng', text: `<grammar xmlns="${NS}"/>` }];
+    // an upload set (flat) may use the one common.rng …
+    await expect(
+      new SchemaEngine().loadCustomRng(main, 'm', 'm.rng', { companions }),
+    ).resolves.toBeTruthy();
+    // … a folder has a layout: b/common.rng is missing
+    const err = await new SchemaEngine()
+      .loadCustomRng(main, 'm', 'm.rng', { companions, exactPaths: true })
+      .catch((e: unknown) => e);
+    expect((err as SchemaLoadError).code).toBe('needs-includes');
+    expect((err as SchemaLoadError).message).toContain('b/common.rng');
+  });
+
+  it('workspace lookup falls back to a case-insensitive path when unambiguous', async () => {
+    const node = (p: string) =>
+      ({
+        name: path.basename(p),
+        path: p,
+        type: 'file',
+        handle: p as unknown as FileSystemFileHandle,
+      }) as FileTreeNode;
+    const main = `<grammar xmlns="${NS}"><include href="modules/core.rng"/><start><element name="doc"><empty/></element></start></grammar>`;
+    const read = async (n: FileTreeNode) => `<grammar xmlns="${NS}"><!-- ${n.path} --></grammar>`;
+    const one = await collectWorkspaceSchemaFiles(
+      [node('s/Modules/Core.rng')],
+      's/main.rng',
+      main,
+      read,
+    );
+    expect(one).toEqual([
+      { path: 's/modules/core.rng', text: expect.stringContaining('s/Modules/Core.rng') },
+    ]);
+    const two = await collectWorkspaceSchemaFiles(
+      [node('s/Modules/Core.rng'), node('s/MODULES/core.rng')],
+      's/main.rng',
+      main,
+      read,
+    );
+    expect(two).toEqual([]);
+  });
+});

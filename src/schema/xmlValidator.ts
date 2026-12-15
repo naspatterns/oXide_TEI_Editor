@@ -3,6 +3,7 @@ import type { SchemaInfo } from '../types/schema';
 // NOTE: the validator keeps its own well-formedness path (see file header);
 // only the quote-aware attribute-name scanner is shared with the tokenizer.
 import { scanAttributeNames } from './xmlTokenizer';
+import { hasDeclaredEntityReferences, unresolvedEntitiesMessage } from './xmlEntities';
 
 /**
  * XML validator that provides two levels of checking:
@@ -47,6 +48,23 @@ function validateAgainstSchema(xmlStr: string, schema: SchemaInfo): ValidationEr
     } catch (err) {
       console.error('Grammar validation failed; using heuristic checks instead:', err);
     }
+  }
+  // The heuristic checks read the source as written: with entity references
+  // (declared in the DOCTYPE) they would judge `&name;` instead of its
+  // expansion — say the document was not checked rather than guess (v0.6.1).
+  if (hasDeclaredEntityReferences(xmlStr)) {
+    const names = [...new Set([...xmlStr.matchAll(/&([^\s&;#<>"']+);/g)].map((m) => m[1]))].filter(
+      (n) => !['lt', 'gt', 'amp', 'quot', 'apos'].includes(n),
+    );
+    return [
+      {
+        message: unresolvedEntitiesMessage(names, 'are not expanded by the basic checks of this schema'),
+        line: 1,
+        column: 1,
+        severity: 'warning',
+        notice: 'limited',
+      },
+    ];
   }
   return checkSchemaConformance(xmlStr, schema);
 }

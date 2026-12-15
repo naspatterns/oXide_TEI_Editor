@@ -9,6 +9,7 @@
  */
 
 import type { DataParam } from './pattern';
+import { XSD_CATEGORY_RANGES, XSD_DIGIT_RANGES, XSD_NOT_WORD_RANGES } from './xsdCategories';
 
 export const XSD_LIBRARY = 'http://www.w3.org/2001/XMLSchema-datatypes';
 
@@ -134,8 +135,12 @@ const LEXICAL: Record<string, (v: string) => boolean> = {
   gMonthDay: (v) =>
     re(`--${MONTH}-${DAY}${TZ}`)(v) && validDate(null, v.slice(2, 4), v.slice(5, 7)),
   gDay: re(`---${DAY}${TZ}`),
+  // Seconds: "1.", ".5" are allowed (XSD's decimal lexical form; xmllint
+  // agrees — v0.6.1, "PT.5S" used to be rejected).
   duration: (v) =>
-    /^-?P(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?$/.test(v) &&
+    /^-?P(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:(?:\d+(?:\.\d*)?|\.\d+)S)?)?$/.test(
+      v,
+    ) &&
     /\d/.test(v) &&
     !v.endsWith('T'),
   language: (v) => /^[a-zA-Z]{1,8}(?:-[a-zA-Z0-9]{1,8})*$/.test(v),
@@ -201,9 +206,55 @@ function inRange(v: string, min: number, max: number): boolean {
   return n >= min && n <= max;
 }
 
+/**
+ * Exact comparison of two decimal lexical forms (v0.6.1: `Number()` lost
+ * precision past 2^53, so 9007199254740993 equalled 9007199254740992).
+ * null when either is not a plain decimal.
+ */
+export function compareDecimal(a: string, b: string): number | null {
+  const parse = (v: string) => {
+    const m = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(v);
+    if (!m || (m[2] === '' && (m[3] ?? '') === '')) return null;
+    const int = m[2].replace(/^0+/, '');
+    const frac = (m[3] ?? '').replace(/0+$/, '');
+    const zero = int === '' && frac === '';
+    return { neg: m[1] === '-' && !zero, int, frac };
+  };
+  const x = parse(a);
+  const y = parse(b);
+  if (!x || !y) return null;
+  if (x.neg !== y.neg) return x.neg ? -1 : 1;
+  const sign = x.neg ? -1 : 1;
+  if (x.int.length !== y.int.length) return sign * (x.int.length < y.int.length ? -1 : 1);
+  if (x.int !== y.int) return sign * (x.int < y.int ? -1 : 1);
+  const n = Math.max(x.frac.length, y.frac.length);
+  const fx = x.frac.padEnd(n, '0');
+  const fy = y.frac.padEnd(n, '0');
+  return fx === fy ? 0 : sign * (fx < fy ? -1 : 1);
+}
+
 // ─── XSD regular expressions ────────────────────────────────────────────────
 
 const regexCache = new Map<string, RegExp | null>();
+
+/** JS class body (no brackets) for base-36 ranges "a-f,1z", cached. */
+const classBodies = new Map<string, string>();
+function classBody(ranges: string): string {
+  let body = classBodies.get(ranges);
+  if (body === undefined) {
+    const hex = (n: number) => `\\u{${n.toString(16)}}`;
+    body = ranges
+      .split(',')
+      .filter((r) => r !== '')
+      .map((r) => {
+        const [lo, hi] = r.split('-').map((x) => parseInt(x, 36));
+        return hi === undefined ? hex(lo) : `${hex(lo)}-${hex(hi)}`;
+      })
+      .join('');
+    classBodies.set(ranges, body);
+  }
+  return body;
+}
 
 /**
  * Translate an XSD regular expression to a JS RegExp, or null when it uses a
@@ -214,25 +265,32 @@ const regexCache = new Map<string, RegExp | null>();
  *   \s = [ \t\n\r] only      \S = everything else (incl. U+00A0, U+2028)
  *   \d = any Unicode digit   \w = anything but punctuation/separators/other
  *   .  = anything but \n \r (incl. U+2028/U+2029)
- * \i \I \c \C (XML name characters), \p{Is…} Unicode blocks and character
- * class subtraction are not translated → null.
+ * Unicode categories (\p{L}, \P{C}, and \d \w \W built on them) use
+ * libxml2's OWN tables (v0.6.1, xsdCategories.ts): JavaScript's `\p{C}`
+ * contains every unassigned code point and follows the browser's Unicode
+ * version, so `[^\p{C}\p{Z}]+` rejected values xmllint accepts.
+ * \i \I \c \C (XML name characters), \p{Is…} Unicode blocks, categories
+ * libxml2 has no table for (Cn, Cs), a negated category inside a class and
+ * character class subtraction are not translated → null.
  */
 export function compileXsdRegex(source: string): RegExp | null {
   const cached = regexCache.get(source);
   if (cached !== undefined) return cached;
 
+  const digit = classBody(XSD_DIGIT_RANGES);
+  const notWord = classBody(XSD_NOT_WORD_RANGES);
   const OUTSIDE: Record<string, string> = {
-    d: '\\p{Nd}',
-    D: '\\P{Nd}',
+    d: `[${digit}]`,
+    D: `[^${digit}]`,
     s: '[ \\t\\n\\r]',
     S: '[^ \\t\\n\\r]',
-    w: '[^\\p{P}\\p{Z}\\p{C}]',
-    W: '[\\p{P}\\p{Z}\\p{C}]',
+    w: `[^${notWord}]`,
+    W: `[${notWord}]`,
   };
   const INSIDE: Record<string, string> = {
-    d: '\\p{Nd}',
+    d: digit,
     s: ' \\t\\n\\r',
-    W: '\\p{P}\\p{Z}\\p{C}',
+    W: notWord,
   };
 
   let out = '';
@@ -245,8 +303,16 @@ export function compileXsdRegex(source: string): RegExp | null {
       i++;
       if ('iIcC'.includes(next) && next !== '') {
         ok = false; // XML name-character classes: not translated
-      } else if ((next === 'p' || next === 'P') && source.startsWith('{Is', i + 1)) {
-        ok = false; // Unicode block escapes have no JS equivalent
+      } else if (next === 'p' || next === 'P') {
+        const m = /^\{([A-Za-z]+)\}/.exec(source.slice(i + 1));
+        const ranges = m ? XSD_CATEGORY_RANGES[m[1]] : undefined;
+        if (!m || ranges === undefined || (inClass && next === 'P')) {
+          ok = false; // block escape, unknown category, or not expressible
+        } else {
+          const body = classBody(ranges);
+          out += inClass ? body : next === 'p' ? `[${body}]` : `[^${body}]`;
+          i += m[0].length;
+        }
       } else if (inClass && next in INSIDE) {
         out += INSIDE[next];
       } else if (inClass && 'DSw'.includes(next) && next !== '') {
@@ -337,6 +403,16 @@ export function datatypeAllows(
       case 'minExclusive':
       case 'maxExclusive': {
         if (!NUMERIC.has(type)) break; // date/time comparison: not evaluated
+        if (type !== 'double' && type !== 'float') {
+          // Exact for decimal and the integer types (no float rounding).
+          const c = compareDecimal(v, collapse(param.value));
+          if (c === null) break;
+          if (param.name === 'minInclusive' && c < 0) return false;
+          if (param.name === 'maxInclusive' && c > 0) return false;
+          if (param.name === 'minExclusive' && c <= 0) return false;
+          if (param.name === 'maxExclusive' && c >= 0) return false;
+          break;
+        }
         const n = toNumber(type, v);
         const limit = toNumber(type, collapse(param.value));
         // double/float: NaN is incomparable, so it fails every bound (XSD;
@@ -357,7 +433,27 @@ export function datatypeAllows(
   return true;
 }
 
-/** Are the two lexical values equal under the datatype (<value>)? */
+const DATE_TIME_TYPES = new Set([
+  'dateTime',
+  'date',
+  'time',
+  'gYear',
+  'gYearMonth',
+  'gMonth',
+  'gMonthDay',
+  'gDay',
+]);
+const HAS_TZ = /(?:Z|[+-]\d\d:\d\d)$/;
+
+/**
+ * Are the two lexical values equal under the datatype (<value>)?
+ *
+ * XSD values are compared in VALUE space (v0.6.1; was lexical for most
+ * types): 01.0 = 1, AB = ab (hexBinary), 00:00:00.0Z = 01:00:00+01:00, …
+ * Where value-space equality is not implemented (time-zoned date/times,
+ * durations, QNames — which need the namespace context) two lexically valid
+ * values are ACCEPTED as equal: never a false error.
+ */
 export function datatypeEqual(
   lib: string,
   type: string,
@@ -367,14 +463,32 @@ export function datatypeEqual(
   const a = normalize(lib, type, schemaValue);
   const b = normalize(lib, type, value);
   if (a === b) return true;
-  if (lib === XSD_LIBRARY && NUMERIC.has(type)) {
-    const x = Number(a);
-    const y = Number(b);
-    return Number.isFinite(x) && x === y;
+  if (lib !== XSD_LIBRARY) return false;
+  const lexical = LEXICAL[type];
+  const valid = (v: string) => (lexical ? lexical(v) : true);
+  if (type === 'double' || type === 'float') {
+    if (!valid(a) || !valid(b)) return false;
+    if (a === 'NaN' || b === 'NaN') return a === b;
+    return toNumber(type, a) === toNumber(type, b);
   }
-  if (lib === XSD_LIBRARY && type === 'boolean') {
+  if (NUMERIC.has(type)) return valid(a) && valid(b) && compareDecimal(a, b) === 0;
+  if (type === 'boolean') {
     const truthy = (s: string) => s === 'true' || s === '1';
-    return LEXICAL.boolean(a) && LEXICAL.boolean(b) && truthy(a) === truthy(b);
+    return valid(a) && valid(b) && truthy(a) === truthy(b);
+  }
+  if (type === 'hexBinary') return valid(a) && valid(b) && a.toUpperCase() === b.toUpperCase();
+  if (type === 'base64Binary') return a.replace(/[ \t\n\r]/g, '') === b.replace(/[ \t\n\r]/g, '');
+  if (DATE_TIME_TYPES.has(type)) {
+    if (!valid(a) || !valid(b)) return false;
+    if (HAS_TZ.test(a) || HAS_TZ.test(b) || /(?:^|T)24:/.test(a) || /(?:^|T)24:/.test(b))
+      return true; // not evaluated
+    // No time zone on either side: equal when equal after dropping trailing
+    // zeros of the fractional seconds.
+    const canon = (v: string) => v.replace(/\.(\d*?)0*$/, (_, f: string) => (f ? `.${f}` : ''));
+    return canon(a) === canon(b);
+  }
+  if (type === 'duration' || type === 'QName' || type === 'NOTATION') {
+    return valid(a) && valid(b); // not evaluated
   }
   return false;
 }

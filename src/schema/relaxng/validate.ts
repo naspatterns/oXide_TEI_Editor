@@ -6,11 +6,21 @@
  * the real content model: order, repetition, required content, stray text,
  * attribute values and datatypes.
  *
- * IDs (v0.6.0, RELAX NG DTD compatibility as libxml2 applies it): values of
- * attributes typed xsd:ID (and xml:id) must be unique; IDREF/IDREFS attribute
- * values must name one of them. An attribute counts as ID-typed only when
- * every declaration that can match it says so — otherwise it is not checked.
- * ID-typed ELEMENT content is not checked (libxml2 does not either).
+ * IDs (v0.6.0, RELAX NG DTD compatibility as libxml2 applies it; refined in
+ * v0.6.1 by experiment against xmllint):
+ * - every xml:id value is an ID, registered AS WRITTEN (after attribute-value
+ *   normalization) and in document order before validation starts — the
+ *   XML parser does that; a repeated xml:id is not registered again, and is
+ *   not by itself a validity error;
+ * - an attribute certainly typed xsd:ID registers its value with leading /
+ *   trailing white space stripped; if that value is already registered it is
+ *   a duplicate. An xml:id the parser registered is not registered twice;
+ * - IDREF/IDREFS values (stripped) must name a registered ID or a value that
+ *   may be an ID (attributes typed ID in some declarations only, or with a
+ *   facet, in a choice, …).
+ * An attribute counts as ID-typed only when every declaration that can match
+ * it says so — otherwise its uniqueness is not checked. ID-typed ELEMENT
+ * content is not checked (libxml2 does not either).
  *
  * After each reported error the validator RECOVERS and carries on, so one
  * mistake does not hide the rest of the document:
@@ -25,9 +35,11 @@ import type { ValidationError } from '../../types/schema';
 import type { Grammar } from './compile';
 import { Derivatives } from './derivative';
 import type { Pattern } from './pattern';
+import { documentEntities, unresolvedEntitiesMessage } from '../xmlEntities';
 
 const XML_NS = 'http://www.w3.org/XML/1998/namespace';
-const MAX_ERRORS = 1000;
+/** Problems listed at most; past it a final 'truncated' notice says so. */
+export const MAX_ERRORS = 1000;
 
 interface Frame {
   name: string;
@@ -37,27 +49,25 @@ interface Frame {
   restore?: Pattern | null;
   hadChild: boolean;
   text: string;
+  /**
+   * Has the pending text any non-whitespace character yet? Kept as a flag so
+   * appending a chunk never rescans what came before (v0.6.1: a scan per
+   * chunk was quadratic — 200k comments in one element took 1.5 s).
+   */
+  textSolid: boolean;
   /** Offset of the first non-whitespace character of the pending text. */
   textOffset: number;
   /** Prefix → namespace bindings declared on this element. */
   ns: Map<string, string> | null;
-}
-
-const ENTITIES: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
-
-function decodeEntities(s: string): string {
-  if (!s.includes('&')) return s;
-  return s.replace(/&(#x[0-9a-fA-F]+|#\d+|[\w.-]+);/g, (whole, body: string) => {
-    if (body[0] === '#') {
-      const code = body[1] === 'x' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
-      try {
-        return String.fromCodePoint(code);
-      } catch {
-        return whole;
-      }
-    }
-    return ENTITIES[body] ?? whole; // unknown (DTD-declared) entity: keep, counts as text
-  });
+  /** Namespace of the element itself. */
+  elementNs: string;
+  /**
+   * A child was rejected or the text was invalid here (v0.6.1): the
+   * "incomplete" report at the end tag is then usually the same mistake
+   * seen again, and is only made when more is missing than that mistake
+   * explains.
+   */
+  contentError: boolean;
 }
 
 const isWhitespace = (s: string): boolean => /^[ \t\n\r]*$/.test(s);
@@ -69,14 +79,17 @@ function list(names: string[], limit = 8): string {
 
 export function validateWithGrammar(xml: string, grammar: Grammar): ValidationError[] {
   const errors: ValidationError[] = [];
+  /** Offset of each entry of `errors` (same index). */
+  const errorOffsets: number[] = [];
   const b = grammar.builder;
   const d = new Derivatives(b);
+  // Entities declared in the DOCTYPE are expanded when that is certain (v0.6.1).
+  const entities = documentEntities(xml);
 
   // ─── positions ───
   const lineStarts: number[] = [0];
   for (let i = 0; i < xml.length; i++) if (xml.charCodeAt(i) === 10) lineStarts.push(i + 1);
-  const report = (offset: number, length: number, message: string) => {
-    if (errors.length >= MAX_ERRORS) return;
+  const position = (offset: number) => {
     let lo = 0;
     let hi = lineStarts.length - 1;
     while (lo < hi) {
@@ -84,14 +97,36 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
       if (lineStarts[mid] <= offset) lo = mid;
       else hi = mid - 1;
     }
-    const column = offset - lineStarts[lo] + 1;
+    return { line: lo + 1, column: offset - lineStarts[lo] + 1 };
+  };
+  /**
+   * Where the scan stopped listing problems (the cap was reached), or -1.
+   * Problems found later (IDs, resolved at the end) are only listed when
+   * they come BEFORE this point, so the list stays "the first N problems".
+   */
+  let cutoff = -1;
+  const add = (offset: number, length: number, message: string) => {
+    const { line, column } = position(offset);
     errors.push({
       message,
-      line: lo + 1,
+      line,
       column,
       endColumn: column + Math.max(1, length),
       severity: 'error',
     });
+    errorOffsets.push(offset);
+  };
+  const report = (offset: number, length: number, message: string) => {
+    if (cutoff !== -1) return;
+    if (errors.length >= MAX_ERRORS) {
+      cutoff = offset;
+      return;
+    }
+    add(offset, length, message);
+  };
+  /** Report from the end-of-document phase (see `cutoff`). */
+  const reportLate = (offset: number, length: number, message: string) => {
+    if (cutoff === -1 || offset < cutoff) add(offset, length, message);
   };
 
   // ─── state ───
@@ -99,8 +134,12 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
   let cur: Pattern | null = grammar.start;
   const frames: Frame[] = [];
   // ─── ID / IDREF (RELAX NG DTD compatibility, as libxml2 checks it) ───
-  /** IDs so far: xml:id values and values of attributes certainly typed ID. */
-  const ids = new Set<string>();
+  // Resolved once the document is read (the parser registers every xml:id
+  // before validation, and IDREFs may point forward).
+  /** xml:id values in document order, as written. */
+  const xmlIds: { value: string; offset: number; qname: string; certain: boolean }[] = [];
+  /** Values of other attributes certainly typed ID, in document order. */
+  const typedIds: { value: string; offset: number; qname: string; xmlIdIndex: number }[] = [];
   /**
    * Values that MAY be IDs for another validator (attributes of unknown
    * elements, attributes typed ID in only some declarations): never reported
@@ -110,6 +149,7 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
   /** IDREF(S) values, checked against the IDs once the document is read. */
   const idrefs: { token: string; qname: string; offset: number; element: string }[] = [];
   const tokens = (v: string) => v.split(/[ \t\n\r]+/).filter((t) => t !== '');
+  const strip = (v: string) => v.replace(/^[ \t\n\r]+|[ \t\n\r]+$/g, '');
   /** Text before the root / between documents is never validated. */
   const top = (): Frame | undefined => frames[frames.length - 1];
 
@@ -125,6 +165,7 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
   const flushText = (frame: Frame, atEnd: boolean) => {
     const s = frame.text;
     frame.text = '';
+    frame.textSolid = false;
     if (cur === null) return;
 
     if (s === '') {
@@ -142,6 +183,7 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
         if (mixed.t !== 'notAllowed') {
           cur = mixed;
         } else {
+          frame.contentError = true;
           const shown = s.trim().replace(/\s+/g, ' ');
           report(
             frame.textOffset,
@@ -157,6 +199,7 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
     if (blank) return;
     const next = d.mixedText(cur);
     if (next.t === 'notAllowed') {
+      frame.contentError = true;
       report(
         frame.textOffset,
         Math.min(s.trim().length, 40),
@@ -167,6 +210,25 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
     }
   };
 
+  /**
+   * After a rejected child / invalid text in an element, is its being
+   * incomplete just that mistake again? Yes when nothing but data/text is
+   * missing (the invalid text was it), or when ONE more element — the one
+   * the mistake stood in for — would complete it. A second missing element
+   * is still reported.
+   */
+  const explainedByEarlierError = (p: Pattern, missing: string[], ns: string): boolean => {
+    if (missing.length === 0) return true;
+    for (const name of missing) {
+      if (name === '*') continue;
+      const opened = d.startTagOpen(p, ns, name);
+      if (opened.t === 'notAllowed') continue;
+      const closed = d.endTag(d.startTagClose(opened, true), true);
+      if (closed.t !== 'notAllowed' && d.endTag(closed).t !== 'notAllowed') return true;
+    }
+    return false;
+  };
+
   const endElement = () => {
     const frame = frames.pop() as Frame;
     flushText(frame, true);
@@ -175,13 +237,15 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
       after = d.endTag(cur);
       if (after.t === 'notAllowed') {
         const missing = d.requiredElements(cur);
-        report(
-          frame.nameOffset,
-          frame.name.length,
-          missing.length > 0
-            ? `<${frame.name}> is incomplete: missing ${list(missing)}`
-            : `<${frame.name}> is incomplete: required content is missing`,
-        );
+        if (!(frame.contentError && explainedByEarlierError(cur, missing, frame.elementNs))) {
+          report(
+            frame.nameOffset,
+            frame.name.length,
+            missing.length > 0
+              ? `<${frame.name}> is incomplete: missing ${list(missing)}`
+              : `<${frame.name}> is incomplete: required content is missing`,
+          );
+        }
         after = d.endTag(cur, true);
       }
     }
@@ -198,11 +262,12 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
       const frame = top();
       if (frame) {
         const raw = xml.slice(i, textEnd);
-        if (frame.text === '' || isWhitespace(frame.text)) {
+        if (!frame.textSolid) {
           const lead = raw.search(/[^ \t\n\r]/);
-          frame.textOffset = i + (lead === -1 ? 0 : lead);
+          if (lead !== -1) frame.textSolid = true;
+          if (lead !== -1 || frame.text === '') frame.textOffset = i + (lead === -1 ? 0 : lead);
         }
-        frame.text += decodeEntities(raw);
+        frame.text += entities.decode(raw);
       }
     }
     if (lt === -1) break;
@@ -218,7 +283,10 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
       const frame = top();
       if (frame) {
         const raw = xml.slice(i + 9, end === -1 ? n : end);
-        if (frame.text === '' || isWhitespace(frame.text)) frame.textOffset = i + 9;
+        if (!frame.textSolid) {
+          frame.textOffset = i + 9;
+          if (!isWhitespace(raw)) frame.textSolid = true;
+        }
         frame.text += raw;
       }
       i = end === -1 ? n : end + 3;
@@ -285,7 +353,7 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
         break;
       }
       // Attribute-value normalization: literal white space becomes a space.
-      const value = decodeEntities(xml.slice(j + 1, valueEnd).replace(/[\t\n\r]/g, ' '));
+      const value = entities.decode(xml.slice(j + 1, valueEnd).replace(/[\t\n\r]/g, ' '), true);
       j = valueEnd + 1;
       if (attrName === 'xmlns') (bindings ??= new Map()).set('', value);
       else if (attrName.startsWith('xmlns:'))
@@ -305,14 +373,18 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
       nameOffset,
       hadChild: false,
       text: '',
+      textSolid: false,
       textOffset: 0,
       ns: bindings,
+      elementNs: '',
+      contentError: false,
     };
     frames.push(frame);
 
     const colon = qname.indexOf(':');
     const local = colon === -1 ? qname : qname.slice(colon + 1);
     const ns = lookupNs(colon === -1 ? '' : qname.slice(0, colon));
+    frame.elementNs = ns;
 
     // Fall back to the element's own declaration(s), leaving the parent as is.
     const enterByDeclaration = (resume: Pattern | null): boolean => {
@@ -336,6 +408,7 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
       const here: Pattern = cur;
       let opened = d.startTagOpen(here, ns, local);
       if (opened.t === 'notAllowed') {
+        if (parent) parent.contentError = true;
         const expected = d.expectedElements(here);
         const hint = expected.length > 0 ? `; expected ${list(expected)}` : '';
         opened = d.startTagOpen(here, ns, local, true);
@@ -357,7 +430,6 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
 
     // ID-types are read from the pattern BEFORE the attributes are consumed.
     const idKinds = attrs.map((attr) => {
-      if (attr.qname === 'xml:id') return 'ID'; // an ID whatever the schema says (xml:id spec)
       if (cur === null) return 'maybeID'; // unknown element: cannot tell
       const c = attr.qname.indexOf(':');
       return d.attributeIdKind(
@@ -368,17 +440,25 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
     });
     attrs.forEach((attr, k) => {
       const kind = idKinds[k];
-      if (kind === 'ID') {
-        const id = tokens(attr.value).join(' ');
-        if (ids.has(id))
-          report(
-            attr.offset,
-            attr.qname.length,
-            `Duplicate ${attr.qname === 'xml:id' ? 'xml:id' : 'ID'} "${id}" — an ID must be unique in the document`,
-          );
-        else ids.add(id);
+      if (attr.qname === 'xml:id') {
+        // An ID whatever the schema says (the parser registers it).
+        xmlIds.push({
+          value: attr.value,
+          offset: attr.offset,
+          qname: attr.qname,
+          certain: kind === 'ID',
+        });
+        if (kind === 'maybeID') maybeIds.add(strip(attr.value));
+      } else if (kind === 'ID') {
+        typedIds.push({
+          value: strip(attr.value),
+          offset: attr.offset,
+          qname: attr.qname,
+          xmlIdIndex: xmlIds.length,
+        });
       } else if (kind === 'maybeID') {
-        maybeIds.add(tokens(attr.value).join(' '));
+        maybeIds.add(strip(attr.value));
+        maybeIds.add(attr.value);
       } else if (kind === 'IDREF' || kind === 'IDREFS') {
         for (const token of tokens(attr.value))
           idrefs.push({ token, qname: attr.qname, offset: attr.offset, element: qname });
@@ -401,7 +481,9 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
             `Attribute "${attr.qname}" is not allowed on <${qname}>`,
           );
         } else {
-          const values = d.attributeValues(here, attrNs, attrLocal);
+          const values = d
+            .attributeValues(here, attrNs, attrLocal)
+            .map((v) => (v === '' ? '(empty)' : v));
           const hint =
             values.length > 0
               ? ` Allowed: ${values.slice(0, 12).join(', ')}${values.length > 12 ? ', …' : ''}`
@@ -411,6 +493,9 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
             attr.qname.length,
             `Invalid value "${attr.value}" for attribute "${attr.qname}" on <${qname}>.${hint}`,
           );
+          // The attribute IS there (with a wrong value): carry on as if its
+          // value were right, so it is not also reported as missing (v0.6.1).
+          cur = d.attribute(here, attrNs, attrLocal, null);
         }
       }
 
@@ -431,18 +516,84 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
     if (selfClosing) endElement();
   }
 
-  // IDREFs may point forward, so they are resolved at the end; their errors
-  // are then put back into document order.
+  // An entity that cannot be expanded with certainty: the content checked
+  // above is not the document xmllint would check — report nothing but that.
+  if (entities.unresolved) {
+    return [
+      {
+        message: unresolvedEntitiesMessage(entities.unresolvedNames),
+        line: 1,
+        column: 1,
+        severity: 'warning',
+        notice: 'limited',
+      },
+    ];
+  }
+
+  // IDs and IDREFs are resolved at the end; their errors are then put back
+  // into document order.
   const before = errors.length;
+  const ids = new Set<string>();
+  /** Did the parser register this xml:id (the first of its value)? */
+  const registered = xmlIds.map((x) => {
+    if (ids.has(x.value)) return false;
+    ids.add(x.value);
+    return true;
+  });
+  const duplicate = (offset: number, qname: string, id: string) =>
+    reportLate(
+      offset,
+      qname.length,
+      `Duplicate ${qname === 'xml:id' ? 'xml:id' : 'ID'} "${id}" — an ID must be unique in the document`,
+    );
+  // Validation-time registrations, in document order: typed IDs and the
+  // certainly-ID-typed xml:ids the parser did not register.
+  let t = 0;
+  const registerTyped = (upTo: number) => {
+    for (; t < typedIds.length && typedIds[t].xmlIdIndex <= upTo; t++) {
+      const x = typedIds[t];
+      if (ids.has(x.value)) duplicate(x.offset, x.qname, x.value);
+      else ids.add(x.value);
+    }
+  };
+  xmlIds.forEach((x, k) => {
+    registerTyped(k);
+    if (!x.certain || registered[k]) return;
+    const id = strip(x.value);
+    if (ids.has(id)) duplicate(x.offset, x.qname, id);
+    else ids.add(id);
+  });
+  registerTyped(Infinity);
   for (const ref of idrefs) {
     if (ids.has(ref.token) || maybeIds.has(ref.token)) continue;
-    report(
+    reportLate(
       ref.offset,
       ref.qname.length,
       `"${ref.token}" in attribute "${ref.qname}" on <${ref.element}> does not refer to any ID in the document`,
     );
   }
-  if (errors.length > before) errors.sort((a, b) => a.line - b.line || a.column - b.column);
-
-  return errors;
+  let listed = errors;
+  if (errors.length > before) {
+    const order = errors
+      .map((_, k) => k)
+      .sort((x, y) => errorOffsets[x] - errorOffsets[y] || x - y);
+    listed = order.map((k) => errors[k]);
+  }
+  if (listed.length > MAX_ERRORS) {
+    // Late (ID) problems before the cutoff push the last scan problems out.
+    cutoff = [...errorOffsets].sort((x, y) => x - y)[MAX_ERRORS];
+    listed = listed.slice(0, MAX_ERRORS);
+  }
+  if (cutoff !== -1) {
+    // Never a silent cap (v0.6.1): say that the list stops here.
+    const { line, column } = position(cutoff);
+    listed.push({
+      message: `Only the first ${MAX_ERRORS} problems are listed — the document has more from here on. Fix these and the rest will show.`,
+      line,
+      column,
+      severity: 'warning',
+      notice: 'truncated',
+    });
+  }
+  return listed;
 }

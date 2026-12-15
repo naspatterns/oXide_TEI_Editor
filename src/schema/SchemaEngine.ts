@@ -3,6 +3,7 @@ import { getTeiLiteElements, getTeiAllElements, getElementCounts } from './teiSt
 import { parseRng } from './rngParser';
 import { extractEmbeddedSchematron } from './schematron';
 import {
+  exactPathResolver,
   fileSetResolver,
   flattenRng,
   hasExternalReferences,
@@ -29,6 +30,13 @@ export interface CustomRngFiles {
   companions?: RngFile[];
   /** Path of the main file (default: its file name). */
   mainPath?: string;
+  /**
+   * The companions were read from an open folder (v0.6.1): resolve the
+   * schema's references by exact path only. Without it (an upload/drop set,
+   * which is flat) a reference may also be answered by the one file of that
+   * name.
+   */
+  exactPaths?: boolean;
 }
 
 /**
@@ -154,7 +162,11 @@ export class SchemaEngine {
     // same file name must reflect the edits (previously it returned the
     // stale first parse until a full page reload).
     const cacheKey = `${id}#${hashString(
-      [rngXml, ...companions.map((f) => `\u0000${f.path}\u0000${f.text}`)].join(''),
+      [
+        files.exactPaths ? '\u0001' : '',
+        rngXml,
+        ...companions.map((f) => `\u0000${f.path}\u0000${f.text}`),
+      ].join(''),
     )}`;
     const cached = this.customCache.get(cacheKey);
     if (cached) return cached;
@@ -174,7 +186,11 @@ export class SchemaEngine {
     let source = rngXml;
     if (hasExternalReferences(rngXml)) {
       try {
-        source = flattenRng(rngXml, files.mainPath ?? fileName, fileSetResolver(companions));
+        source = flattenRng(
+          rngXml,
+          files.mainPath ?? fileName,
+          files.exactPaths ? exactPathResolver(companions) : fileSetResolver(companions),
+        );
       } catch (err) {
         if (err instanceof IncludeError) {
           if (err.code === 'missing') throw explainMissingIncludes(fileName, err.files);

@@ -10,6 +10,7 @@ export {
   type Grammar,
 } from './compile';
 export {
+  exactPathResolver,
   fileSetResolver,
   flattenRng,
   hasExternalReferences,

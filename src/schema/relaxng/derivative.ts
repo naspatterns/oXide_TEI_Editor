@@ -96,44 +96,117 @@ export class Derivatives {
    * unknown attribute from a bad value.
    */
   attribute(p: Pattern, ns: string, local: string, value: string | null): Pattern {
-    const memoizable = value === null || value.length <= 40;
-    const key = memoizable ? `{${ns}}${local}${value === null ? '' : '=' + value}` : '';
-    if (memoizable) {
-      const hit = p.att?.get(key);
-      if (hit) return hit;
+    // v0.6.1: the derivative depends on the value ONLY through which of the
+    // attribute declarations matching this name accept it. Memoizing per
+    // distinct value (as before) grew without bound with the document — every
+    // xml:id / @n / @target value added an entry at every node of the
+    // attribute pattern (4,000 paragraphs ≈ +370 MB, 50,000 ran out of
+    // memory). The memo key is now the name + the set of accepting
+    // declarations, which the grammar bounds.
+    const name = `{${ns}}${local}`;
+    const leaves = this.attributeLeaves(p, ns, local);
+    let key = name;
+    let accepts: Set<Pattern> | null = null;
+    if (value !== null && leaves.length > 0) {
+      accepts = new Set();
+      let mask = '';
+      for (const leaf of leaves) {
+        const ok = this.valueMatches((leaf as { p: Pattern }).p, value);
+        if (ok) accepts.add(leaf);
+        mask += ok ? '1' : '0';
+      }
+      if (accepts.size < leaves.length) key = `${name}=${mask}`;
+      else accepts = null; // every declaration accepts: same as the name-only probe
     }
-    const d = this.computeAttribute(p, ns, local, value);
-    if (memoizable) (p.att ??= new Map()).set(key, d);
+    const hit = p.att?.get(key);
+    if (hit) return hit;
+    const d = this.computeAttribute(p, ns, local, accepts, new Map());
+    (p.att ??= new Map()).set(key, d);
     return d;
   }
 
-  private computeAttribute(p: Pattern, ns: string, local: string, value: string | null): Pattern {
+  /** Attribute declarations under `p` whose name class contains the name. Memoized. */
+  private attributeLeaves(p: Pattern, ns: string, local: string): Pattern[] {
+    const name = `{${ns}}${local}`;
+    const hit = p.attLeaves?.get(name);
+    if (hit) return hit;
+    const out = new Set<Pattern>();
+    const seen = new Set<number>();
+    const walk = (q: Pattern) => {
+      if (seen.has(q.id)) return;
+      seen.add(q.id);
+      switch (q.t) {
+        case 'after':
+          walk(q.a);
+          break;
+        case 'choice':
+          for (const r of q.alts) walk(r);
+          break;
+        case 'group':
+        case 'interleave':
+          walk(q.a);
+          walk(q.b);
+          break;
+        case 'oneOrMore':
+          walk(q.p);
+          break;
+        case 'attribute':
+          if (nameClassContains(q.nc, ns, local)) out.add(q);
+          break;
+        default:
+          break;
+      }
+    };
+    walk(p);
+    const leaves = [...out].sort((a, c) => a.id - c.id);
+    (p.attLeaves ??= new Map()).set(name, leaves);
+    return leaves;
+  }
+
+  /**
+   * `accepts`: the matching declarations that accept the value; null = all of
+   * them (also the name-only probe). `local` memo: per call, so it never
+   * outlives the value.
+   */
+  private computeAttribute(
+    p: Pattern,
+    ns: string,
+    local: string,
+    accepts: Set<Pattern> | null,
+    memo: Map<Pattern, Pattern>,
+  ): Pattern {
+    const hit = memo.get(p);
+    if (hit) return hit;
     const b = this.b;
+    const rec = (q: Pattern) => this.computeAttribute(q, ns, local, accepts, memo);
+    let d: Pattern;
     switch (p.t) {
       case 'after':
-        return b.after(this.attribute(p.a, ns, local, value), p.b);
+        d = b.after(rec(p.a), p.b);
+        break;
       case 'choice':
-        return b.choiceOf(p.alts.map((q) => this.attribute(q, ns, local, value)));
+        d = b.choiceOf(p.alts.map(rec));
+        break;
       case 'group':
-        return b.choice(
-          b.group(this.attribute(p.a, ns, local, value), p.b),
-          b.group(p.a, this.attribute(p.b, ns, local, value)),
-        );
+        d = b.choice(b.group(rec(p.a), p.b), b.group(p.a, rec(p.b)));
+        break;
       case 'interleave':
-        return b.choice(
-          b.interleave(this.attribute(p.a, ns, local, value), p.b),
-          b.interleave(p.a, this.attribute(p.b, ns, local, value)),
-        );
+        d = b.choice(b.interleave(rec(p.a), p.b), b.interleave(p.a, rec(p.b)));
+        break;
       case 'oneOrMore':
-        return b.group(this.attribute(p.p, ns, local, value), b.optional(p));
+        d = b.group(rec(p.p), b.optional(p));
+        break;
       case 'attribute':
-        return nameClassContains(p.nc, ns, local) &&
-          (value === null || this.valueMatches(p.p, value))
-          ? b.empty
-          : b.notAllowed;
+        d =
+          nameClassContains(p.nc, ns, local) && (accepts === null || accepts.has(p))
+            ? b.empty
+            : b.notAllowed;
+        break;
       default:
-        return b.notAllowed;
+        d = b.notAllowed;
     }
+    memo.set(p, d);
+    return d;
   }
 
   private valueMatches(p: Pattern, value: string): boolean {
@@ -404,10 +477,9 @@ export class Derivatives {
     const kinds = new Set<string>();
     this.collectIdKinds(p, ns, local, kinds, new Set());
     let kind: IdKind = 'none';
-    if (kinds.size === 1) {
-      const only = [...kinds][0];
-      if (ID_TYPES.has(only)) kind = only as IdKind;
-    } else if (kinds.has('ID')) {
+    if (kinds.size === 1 && ID_TYPES.has([...kinds][0])) {
+      kind = [...kinds][0] as IdKind;
+    } else if (kinds.has('ID') || kinds.has('maybeID')) {
       kind = 'maybeID';
     }
     (p.idk ??= new Map()).set(key, kind);
@@ -450,11 +522,34 @@ export class Derivatives {
           ID_TYPES.has(v.type) &&
           v.params.length === 0 &&
           v.except === null;
-        out.add(typed ? (v as { type: string }).type : 'other');
+        // v0.6.1: an ID <data> ANYWHERE else in the value (with a facet, in
+        // a <choice>, …) still makes the value a possible ID target —
+        // libxml2 registers it — so it is never a dangling-IDREF target.
+        out.add(typed ? (v as { type: string }).type : this.hasIdData(v) ? 'maybeID' : 'other');
         break;
       }
       default:
         break;
+    }
+  }
+
+  /** Does an ID-typed <data> occur in this value pattern (not under except)? */
+  private hasIdData(p: Pattern, seen = new Set<number>()): boolean {
+    if (seen.has(p.id)) return false;
+    seen.add(p.id);
+    switch (p.t) {
+      case 'data':
+        return (p.lib === XSD_LIBRARY || p.lib === COMPAT_LIBRARY) && p.type === 'ID';
+      case 'choice':
+        return p.alts.some((q) => this.hasIdData(q, seen));
+      case 'group':
+      case 'interleave':
+        return this.hasIdData(p.a, seen) || this.hasIdData(p.b, seen);
+      case 'oneOrMore':
+      case 'list':
+        return this.hasIdData(p.p, seen);
+      default:
+        return false;
     }
   }
 

@@ -23,8 +23,26 @@
 const RNG_NS = 'http://relaxng.org/ns/structure/1.0';
 const XML_NS = 'http://www.w3.org/XML/1998/namespace';
 
-/** Path (relative to the virtual root, or an absolute URL) → source text. */
-export type RngResolver = (path: string) => string | null;
+/**
+ * Path (relative to the virtual root, or an absolute URL) → source text.
+ *
+ * A resolver that may answer a path with a file stored under ANOTHER path
+ * (fileSetResolver's name fallback) also has `locate`, which says which file
+ * it is and takes the path of the referring file (`from`). The include walk
+ * keys files by that identity, so the same file reached through two paths is
+ * one file — and a fallback never answers a file with itself (v0.6.1: a
+ * flat upload of `common.rng` that includes `base/common.rng` used to resolve
+ * to itself, again and again, and hung the tab).
+ */
+export type RngResolver = ((path: string) => string | null) & {
+  locate?: (path: string, from: string | null) => RngFile | null;
+};
+
+function locateFile(resolve: RngResolver, path: string, from: string | null): RngFile | null {
+  if (resolve.locate) return resolve.locate(path, from);
+  const text = resolve(path);
+  return text === null ? null : { path, text };
+}
 
 export type IncludeErrorCode =
   | 'missing'
@@ -183,10 +201,19 @@ export function listRngReferences(
 ): { found: string[]; missing: string[] } {
   const found: string[] = [];
   const missing: string[] = [];
+  /** Files reached, by identity (see RngResolver). */
   const seen = new Set<string>([mainPath]);
-  const queue: { path: string; text: string }[] = [{ path: mainPath, text: mainText }];
+  const seenRefs = new Set<string>();
+  /** `path`: as referenced (relative hrefs resolve against it); `id`: identity. */
+  const queue: { path: string; id: string; text: string }[] = [
+    { path: mainPath, id: mainPath, text: mainText },
+  ];
+  let processed = 0;
   while (queue.length > 0) {
-    const { path, text } = queue.shift() as { path: string; text: string };
+    const { path, id, text } = queue.shift() as { path: string; id: string; text: string };
+    if (++processed > MAX_INCLUSIONS) {
+      throw new IncludeError('too-many', 'The schema includes too many files', [path]);
+    }
     if (!hasExternalReferences(text)) continue;
     let doc: Document;
     try {
@@ -195,15 +222,16 @@ export function listRngReferences(
       continue; // reported when the set is flattened
     }
     for (const ref of findReferences(doc.documentElement, path)) {
-      if (seen.has(ref.path)) continue;
-      seen.add(ref.path);
-      const source = resolve(ref.path);
-      if (source === null) {
-        missing.push(ref.path);
-      } else {
-        found.push(ref.path);
-        queue.push({ path: ref.path, text: source });
+      const file = locateFile(resolve, ref.path, id);
+      if (file === null) {
+        if (!seenRefs.has(ref.path)) missing.push(ref.path);
+        seenRefs.add(ref.path);
+        continue;
       }
+      if (seen.has(file.path)) continue;
+      seen.add(file.path);
+      found.push(ref.path);
+      queue.push({ path: ref.path, id: file.path, text: file.text });
     }
   }
   return { found, missing };
@@ -234,32 +262,33 @@ export function flattenRng(mainText: string, mainPath: string, resolve: RngResol
   const mainDoc = parse(mainText, mainPath);
   let inclusions = 0;
 
-  const load = (path: string, stack: string[]): Element => {
-    if (stack.includes(path)) {
+  /** `stack`: identities (see RngResolver) of the files being processed. */
+  const load = (path: string, stack: string[]): { root: Element; id: string } => {
+    const file = locateFile(resolve, path, stack[stack.length - 1] ?? null);
+    if (file === null)
+      throw new IncludeError('missing', `Missing schema file: ${rngFileName(path)}`, [path]);
+    if (stack.includes(file.path)) {
       throw new IncludeError(
         'cycle',
-        `Include cycle: ${[...stack.slice(stack.indexOf(path)), path].map(rngFileName).join(' → ')}`,
+        `Include cycle: ${[...stack.slice(stack.indexOf(file.path)), file.path].map(rngFileName).join(' → ')}`,
         [path],
       );
     }
     if (++inclusions > MAX_INCLUSIONS) {
       throw new IncludeError('too-many', 'The schema includes too many files', [path]);
     }
-    const text = resolve(path);
-    if (text === null)
-      throw new IncludeError('missing', `Missing schema file: ${rngFileName(path)}`, [path]);
-    const root = parse(text, path).documentElement;
+    const root = parse(file.text, path).documentElement;
     if (root.namespaceURI !== RNG_NS) {
       throw new IncludeError('not-pattern', `${rngFileName(path)} is not a RELAX NG 1.0 schema`, [
         path,
       ]);
     }
-    return root;
+    return { root, id: file.path };
   };
 
   /**
    * Replace every reference below `container` (a file's own tree). `stack` is
-   * the chain of files being processed, ending with `docPath`.
+   * the chain of files being processed, ending with the one at `docPath`.
    */
   const processTree = (container: Element, docPath: string, stack: string[]) => {
     for (const child of rngChildren(container)) {
@@ -271,7 +300,7 @@ export function flattenRng(mainText: string, mainPath: string, resolve: RngResol
 
   /** A referenced file's root, with all of ITS references already resolved. */
   const loadResolved = (path: string, stack: string[]): Element => {
-    const root = load(path, stack);
+    const { root, id } = load(path, stack);
     if (root.localName === 'include' || root.localName === 'externalRef') {
       throw new IncludeError(
         'not-pattern',
@@ -279,7 +308,7 @@ export function flattenRng(mainText: string, mainPath: string, resolve: RngResol
         [path],
       );
     }
-    processTree(root, path, [...stack, path]);
+    processTree(root, path, [...stack, id]);
     return root;
   };
 
@@ -404,14 +433,31 @@ export interface RngFile {
  * An ambiguous name resolves to nothing.
  */
 export function fileSetResolver(files: RngFile[]): RngResolver {
-  const byPath = new Map(files.map((f) => [f.path, f.text]));
-  return (path) => {
+  const byPath = new Map(files.map((f) => [f.path, f]));
+  const locate = (path: string, from: string | null): RngFile | null => {
     const exact = byPath.get(path);
     if (exact !== undefined) return exact;
     const name = rngFileName(path);
-    let match = files.filter((f) => rngFileName(f.path) === name);
+    // Never the referring file itself: `common.rng` including
+    // `base/common.rng` means ANOTHER file of that name (v0.6.1).
+    const others = files.filter((f) => f.path !== from);
+    let match = others.filter((f) => rngFileName(f.path) === name);
     if (match.length === 0)
-      match = files.filter((f) => rngFileName(f.path).toLowerCase() === name.toLowerCase());
-    return match.length === 1 ? match[0].text : null;
+      match = others.filter((f) => rngFileName(f.path).toLowerCase() === name.toLowerCase());
+    return match.length === 1 ? match[0] : null;
   };
+  return Object.assign((path: string) => locate(path, null)?.text ?? null, { locate });
+}
+
+/**
+ * Resolver over files read from an open folder (v0.6.1): exact paths only —
+ * a folder HAS a layout, so `b/common.rng` is never answered with
+ * `a/common.rng` (xmllint refuses such a schema as well). The paths are the
+ * ones the schema references (see collectWorkspaceSchemaFiles).
+ */
+export function exactPathResolver(files: RngFile[]): RngResolver {
+  const byPath = new Map(files.map((f) => [f.path, f]));
+  return Object.assign((path: string) => byPath.get(path)?.text ?? null, {
+    locate: (path: string) => byPath.get(path) ?? null,
+  });
 }

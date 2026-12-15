@@ -75,6 +75,7 @@ export function useBatchValidation(): () => Promise<void> {
             info = await schemaEngine.loadCustomRng(rngXml, schemaNameFromFileName(declaration.href), node.name, {
               companions,
               mainPath: node.path,
+              exactPaths: true,
             });
             registerCustomSchema(info, {
               rngXml,

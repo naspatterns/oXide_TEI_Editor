@@ -75,7 +75,13 @@ interface Memo {
   sto?: Map<string, Pattern>;
   /** …the lenient (error-recovery) variant. */
   stoR?: Map<string, Pattern>;
+  /**
+   * attributeDeriv memo, by "{ns}local" (+ "=mask" of the accepting
+   * declarations when not all accept) — never by value (v0.6.1).
+   */
   att?: Map<string, Pattern>;
+  /** Attribute declarations matching "{ns}local" below this pattern. */
+  attLeaves?: Map<string, Pattern[]>;
   stc?: Pattern;
   stcR?: Pattern;
   end?: Pattern;
@@ -90,7 +96,8 @@ interface Memo {
  * DTD-compatibility ID-type of an attribute (v0.6.0):
  * - 'ID' | 'IDREF' | 'IDREFS' — EVERY declaration of the attribute that can
  *   apply here is exactly `<data type="…">` of that type: certain;
- * - 'maybeID' — some declarations say ID, others do not: the value may be an
+ * - 'maybeID' — some declarations say ID, others do not, or the ID <data>
+ *   has a facet / sits in a choice, list, … (v0.6.1): the value may be an
  *   ID target for another validator, so it never counts as dangling, but a
  *   duplicate is not reported;
  * - 'none' — not ID-typed.

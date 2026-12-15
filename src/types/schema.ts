@@ -120,6 +120,13 @@ export interface ValidationError {
   /** Optional end position for range highlighting */
   endLine?: number;
   endColumn?: number;
+  /**
+   * Not a problem in the document but a note about the check itself
+   * (v0.6.1): 'truncated' — the validator stopped after its first 1,000
+   * problems (this is the last entry); 'limited' — the document was NOT
+   * checked against the schema (e.g. entities that cannot be expanded).
+   */
+  notice?: 'truncated' | 'limited';
 }
 
 /** Schema information loaded by SchemaEngine */

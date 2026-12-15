@@ -359,7 +359,10 @@ describe('relaxng: grammar constructs', () => {
     const g = grammar(
       `<start><element name="r"><zeroOrMore><element name="a"><empty/></element></zeroOrMore></element></start>`,
     );
-    expect(g.validate(`<r>${'<zz/>'.repeat(5000)}</r>`).length).toBe(1000);
+    // 1,000 problems + the final "only the first 1,000" notice (v0.6.1)
+    const found = g.validate(`<r>${'<zz/>'.repeat(5000)}</r>`);
+    expect(found.length).toBe(1001);
+    expect(found[1000].notice).toBe('truncated');
   });
 });
 
