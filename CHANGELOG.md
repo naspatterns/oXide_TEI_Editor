@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.2] - 2026-12-17 — Ctrl+Shift+M with Caps Lock
+
+### Fixed
+
+- **Windows / Linux: Ctrl+Shift+M did nothing when the key arrived as a
+  lower-case "m"** (Caps Lock on; also how the browser test driver sends it).
+  CodeMirror's default keymap binds Ctrl-m (tab focus mode) and looks a letter
+  up without Shift first, so it took the key: the grouped problems list did not
+  open and tab focus mode was toggled instead. The editor now claims that one
+  event and opens the list (`extensions.ts`). macOS was not affected (the
+  binding there is Shift-Alt-m). Found by the CI end-to-end job on the v0.7.1
+  commit, which runs on Linux; local runs were on macOS only.
+
+### Tests
+
+- `e2e/editorExperience.spec.ts`: Ctrl+Shift+m and Ctrl+Shift+M with the
+  platform reported as Linux (runs on every OS).
+
 ## [0.7.1] - 2026-12-17 — Editor experience
 
 A patch release about how the editor feels: switching tabs no longer throws

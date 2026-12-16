@@ -3,12 +3,14 @@ import { autocompletion } from '@codemirror/autocomplete';
 import { lintGutter, nextDiagnostic } from '@codemirror/lint';
 import { keymap, EditorView } from '@codemirror/view';
 import { indentWithTab } from '@codemirror/commands';
-import type { Extension } from '@codemirror/state';
+import { Prec, type Extension } from '@codemirror/state';
 import type { SchemaInfo } from '../../types/schema';
 import type { ValidationError } from '../../types/schema';
 import { createSchemaCompletionSource } from './completionSource';
 import { createValidationLinter } from './validationLinter';
 import type { SchematronSchema } from '../../schema/schematron';
+import { IS_MAC_PLATFORM, OPEN_PROBLEMS_EVENT } from '../../utils/appShortcuts';
+import { openDialogCount } from '../../hooks/useDialogFocus';
 import { teiEditorTheme, teiEditorThemeLight } from './theme';
 import { lineNumbers } from '@codemirror/view';
 import { paragraphIndentation } from './paragraphIndent';
@@ -178,6 +180,21 @@ export function createEditorExtensions(
     // installed: its Mod-Shift-M ungrouped panel is replaced by the app's
     // grouped problems list — editorSetup.ts, v0.7.1).
     keymap.of([indentWithTab, { key: 'F8', run: nextDiagnostic }]),
+    // Off macOS, CodeMirror's default keymap binds Ctrl-m (tab focus mode)
+    // and looks a letter key up WITHOUT Shift first. Ctrl+Shift+M normally
+    // arrives as "M" and passes it by, but with Caps Lock on (or from a test
+    // driver) it arrives as "m": CodeMirror then took the key and the app's
+    // Mod+Shift+M (grouped problems list) never ran. Claim that one event.
+    Prec.highest(
+      EditorView.domEventHandlers({
+        keydown(e) {
+          if (IS_MAC_PLATFORM || e.key !== 'm') return false;
+          if (!e.ctrlKey || !e.shiftKey || e.altKey || e.metaKey || e.isComposing) return false;
+          if (openDialogCount() === 0) window.dispatchEvent(new CustomEvent(OPEN_PROBLEMS_EVENT));
+          return true;
+        },
+      }),
+    ),
     // Line wrapping (no horizontal scroll)
     EditorView.lineWrapping,
     // Custom theme (Light or Dark based on current setting)

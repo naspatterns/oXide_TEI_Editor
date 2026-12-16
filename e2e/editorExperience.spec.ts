@@ -87,6 +87,24 @@ test.describe('shortcuts', () => {
     await expect(statusBar(page)).toContainText(/Ln 5,/);
   });
 
+  // CodeMirror binds Ctrl-m off macOS and would take a lower-case "m" (Caps
+  // Lock, or this driver) before the app sees it. Runs on every OS: the page
+  // is told it is on Linux before the app loads.
+  for (const key of ['m', 'M']) {
+    test(`off macOS, Ctrl+Shift+${key} opens the grouped problems list`, async ({ page }) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'platform', { get: () => 'Linux x86_64' });
+      });
+      await gotoApp(page);
+      await openDocument(page, 'bad.xml', teiDoc(Array.from({ length: 6 }, () => '<p><foo/></p>').join('\n')));
+      await expect(statusBar(page)).toContainText('6 errors');
+      await caret(page, 5, 4);
+      await page.keyboard.press(`Control+Shift+${key}`);
+      await expect(page.getByRole('dialog', { name: /Problems \(6/ })).toBeVisible();
+      await expect(page.locator('.cm-panel-lint')).toHaveCount(0);
+    });
+  }
+
   test('shortcuts work with focus outside the editor, and not while a dialog is open', async ({ page }) => {
     await page.getByRole('status', { name: 'Editor status' }).click();
     await page.keyboard.press(`${MOD}+b`);
