@@ -10,6 +10,8 @@
 
 import type { SchemaInfo, ValidationError } from '../types/schema';
 import { checkingLevelForDiagnostics } from '../schema/schemaQuery';
+import { summarizeSchematron, type SchematronSchema } from '../schema/schematron';
+import { formatRuleSetCounts } from './schematronLabels';
 
 /** The project's public issue tracker (same repository the README links to). */
 export const ISSUES_URL = 'https://github.com/naspatterns/oXide_TEI_Editor/issues/new';
@@ -27,6 +29,8 @@ export interface ProblemReportInput {
   schema: SchemaInfo | null;
   /** Where the active document's schema id came from (declared/default/user). */
   schemaSource?: string;
+  /** The project Schematron rule set (Rules…), if one is loaded (v0.7.0). */
+  projectRules?: SchematronSchema | null;
   document: { content: string; errors: ValidationError[] } | null;
   openTabs: number;
 }
@@ -58,29 +62,40 @@ function describeSchema(
     lines.push(`- Grammar load error: ${maskQuotedValues(schema.grammarLoadError)}`);
   }
   const rules = schema.embeddedRules;
-  if (rules) {
-    const count = rules.patterns.reduce((n, p) => n + p.rules.length, 0);
-    lines.push(
-      `- Embedded Schematron: ${count} rules${rules.skippedCount ? `, ${rules.skippedCount} skipped` : ''}${schema.embeddedRulesDisabled ? ' (turned off)' : ''}`,
-    );
-  }
+  if (rules) lines.push(`- Embedded Schematron: ${describeRuleSet(rules)}${schema.embeddedRulesDisabled ? ' (turned off)' : ''}`);
   for (const warning of schema.loadWarnings ?? []) lines.push(`- Schema warning: ${warning}`);
   return lines;
+}
+
+/** Counts as the UI shows them + the skip reasons (no document text in them). */
+function describeRuleSet(rules: SchematronSchema): string {
+  const s = summarizeSchematron(rules);
+  const reasons = [...new Set(s.skips.map((k) => k.reason.replace(/'[^']*'/g, "'…'")))].slice(0, 5);
+  return (
+    `${formatRuleSetCounts(s)}; XPath ${s.semantics}` +
+    (s.needsXPath2 ? `; XPath 2.0 engine ${s.engineStatus}` : '') +
+    (reasons.length ? `; skipped because: ${reasons.join(' | ')}` : '')
+  );
 }
 
 function describeDocument(doc: ProblemReportInput['document'], openTabs: number): string[] {
   if (!doc) return [`- Document: none open`];
   const lineCount = doc.content === '' ? 0 : doc.content.split('\n').length;
-  const errors = doc.errors.filter((e) => e.severity === 'error').length;
-  const warnings = doc.errors.length - errors;
+  // Schematron checks that could not run here are counted on their own (and
+  // their messages name the rule set, so they are never quoted) — v0.7.0.
+  const diagnostics = doc.errors.filter((e) => e.notice !== 'skipped');
+  const notEvaluated = doc.errors.reduce((n, e) => n + (e.notice === 'skipped' ? (e.checks ?? 1) : 0), 0);
+  const errors = diagnostics.filter((e) => e.severity === 'error').length;
+  const warnings = diagnostics.length - errors;
   const lines = [
     `- Document: ${lineCount} lines, ${doc.content.length} characters (${openTabs} tab${openTabs === 1 ? '' : 's'} open)`,
     `- Diagnostics: ${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}`,
   ];
+  if (notEvaluated > 0) lines.push(`- Schematron checks not evaluated on this document: ${notEvaluated}`);
 
   // The most frequent message kinds, values masked.
   const kinds = new Map<string, number>();
-  for (const e of doc.errors) {
+  for (const e of diagnostics) {
     const key = `${e.severity}: ${maskQuotedValues(e.message)}`;
     kinds.set(key, (kinds.get(key) ?? 0) + 1);
   }
@@ -100,6 +115,7 @@ export function buildProblemReport(input: ProblemReportInput): string {
     '',
     '### Current state',
     ...describeSchema(input.schemaId, input.schema, input.document?.errors ?? [], input.schemaSource),
+    ...(input.projectRules ? [`- Project Schematron rules: ${describeRuleSet(input.projectRules)}`] : []),
     ...describeDocument(input.document, input.openTabs),
   ].join('\n');
 }

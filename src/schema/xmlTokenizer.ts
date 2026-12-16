@@ -356,6 +356,90 @@ export function createElementLineResolver(
   return (el: Element) => lines.get(el.localName)?.[occ.get(el) ?? 0] ?? 1;
 }
 
+/** A source range: 1-based line/column, end column exclusive (v0.7.0). */
+export interface SourceSpan {
+  line: number;
+  column: number;
+  endLine: number;
+  endColumn: number;
+}
+
+/**
+ * Build a node→source-span locator (v0.7.0, Schematron anchors): an element
+ * maps to its tag NAME in the start tag, an attribute to its NAME inside the
+ * owner's start tag, any other node to its parent element (the document node
+ * to the root element). Same occurrence-index technique as
+ * createElementLineResolver, so the two agree on lines. Returns null when a
+ * node cannot be placed.
+ */
+export function createNodeLocator(xml: string, doc: Document): (node: Node) => SourceSpan | null {
+  const occ = new Map<Element, number>();
+  const counters = new Map<string, number>();
+  for (const el of Array.from(doc.getElementsByTagName('*'))) {
+    const n = counters.get(el.localName) ?? 0;
+    occ.set(el, n);
+    counters.set(el.localName, n + 1);
+  }
+  const tokens = new Map<string, XmlTagToken[]>();
+  for (const tok of tokenizeXmlTags(xml)) {
+    if (tok.kind !== 'open' && tok.kind !== 'self-close') continue;
+    const colon = tok.name.indexOf(':');
+    const local = colon === -1 ? tok.name : tok.name.slice(colon + 1);
+    const arr = tokens.get(local);
+    if (arr) arr.push(tok);
+    else tokens.set(local, [tok]);
+  }
+  const tokenOf = (el: Element) => tokens.get(el.localName)?.[occ.get(el) ?? 0];
+
+  const elementSpan = (el: Element): SourceSpan | null => {
+    const tok = tokenOf(el);
+    if (!tok) return null;
+    return { line: tok.line, column: tok.column + 1, endLine: tok.line, endColumn: tok.column + 1 + tok.name.length };
+  };
+
+  const attributeSpan = (attr: Attr): SourceSpan | null => {
+    const owner = attr.ownerElement;
+    if (!owner) return null;
+    const tok = tokenOf(owner);
+    if (!tok) return null;
+    const bodyStart = tok.offset + 1 + tok.name.length;
+    const body = xml.slice(bodyStart, tok.offset + tok.length);
+    const hit = scanAttributeNames(body).find((a) => a.name === attr.name);
+    if (!hit) return elementSpan(owner);
+    // Walk from the token start to the name, counting line breaks.
+    let line = tok.line;
+    let column = tok.column;
+    const target = bodyStart + hit.index;
+    for (let p = tok.offset; p < target; p++) {
+      if (xml.charCodeAt(p) === 10) {
+        line++;
+        column = 1;
+      } else {
+        column++;
+      }
+    }
+    return { line, column, endLine: line, endColumn: column + attr.name.length };
+  };
+
+  return (node: Node) => {
+    switch (node.nodeType) {
+      case 1:
+        return elementSpan(node as Element);
+      case 2:
+        return attributeSpan(node as Attr);
+      case 9: {
+        const root = (node as Document).documentElement;
+        return root ? elementSpan(root) : null;
+      }
+      default: {
+        const parent = node.parentNode;
+        if (!parent) return null;
+        return parent.nodeType === 1 ? elementSpan(parent as Element) : null;
+      }
+    }
+  };
+}
+
 const ATTR_NAME_START = /[a-zA-Z_]/;
 const ATTR_NAME_BODY = /[\w.:-]/;
 const WHITESPACE = /\s/;

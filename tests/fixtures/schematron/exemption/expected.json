@@ -1,0 +1,20 @@
+{
+  "item": "A: a rule without assertions still claims its nodes",
+  "crossCheck": "no: an empty <rule> is not valid ISO 2006 (lxml validates the schema first); SchXslt/Saxon accept it",
+  "active": 1,
+  "skipped": 0,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "error",
+      "message": "[Schematron] A chapter needs a title."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  }
+}

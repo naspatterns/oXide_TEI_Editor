@@ -1,0 +1,27 @@
+{
+  "item": "A: diagnostics anchored on the tag name / attribute name",
+  "crossCheck": "partly: same fired messages; lxml reports XPath locations, not columns",
+  "active": 2,
+  "skipped": 0,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 3,
+      "column": 6,
+      "endColumn": 13,
+      "severity": "error",
+      "message": "[Schematron] A chapter needs a title."
+    },
+    {
+      "line": 4,
+      "column": 7,
+      "endColumn": 8,
+      "severity": "error",
+      "message": "[Schematron] @n must not be empty."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  }
+}

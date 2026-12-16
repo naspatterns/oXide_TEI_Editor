@@ -107,7 +107,8 @@ describe('validateSchematron (no-namespace documents)', () => {
     const asserts = errors.filter(e => e.severity === 'error');
     expect(asserts).toHaveLength(1);
     expect(asserts[0].line).toBe(3); // the second <chapter> — not the first or last
-    expect(asserts[0].message).toBe('[Schematron] A <chapter> requires a title attribute.');
+    // ISO <name/> is the node name itself (v0.7.0; v0.3.0 added brackets).
+    expect(asserts[0].message).toBe('[Schematron] A chapter requires a title attribute.');
   });
 
   it('fires reports when the test is TRUE, as warnings', () => {
@@ -141,14 +142,14 @@ describe('validateSchematron (no-namespace documents)', () => {
     expect(errors[1].line).toBe(3);
   });
 
-  it('reports an unevaluable rule ONCE as a warning instead of throwing', () => {
+  it('lists an unparseable assertion as skipped and never reports it (v0.7.0)', () => {
     const sch = `<schema xmlns="${ISO_NS}"><pattern>
       <rule context="chapter"><assert test="!!!broken(">bad</assert></rule>
     </pattern></schema>`;
-    const errors = validateSchematron(BOOK_XML, parseSchematron(sch, 'bad'));
-    expect(errors).toHaveLength(1);
-    expect(errors[0].severity).toBe('warning');
-    expect(errors[0].message).toContain('could not be evaluated');
+    const rules = parseSchematron(sch, 'bad');
+    expect(rules.skippedCount).toBe(1);
+    expect(rules.skips[0].reason).toContain('XPath 1.0');
+    expect(validateSchematron(BOOK_XML, rules)).toEqual([]);
   });
 
   it('returns no diagnostics for malformed documents (main validator owns those)', () => {
@@ -180,17 +181,19 @@ describe('validateSchematron (no-namespace documents)', () => {
     expect(errors.map(e => e.line).sort()).toEqual([2, 3]);
   });
 
-  it('surfaces an attribute/non-element context instead of a false clean (#28)', () => {
+  it('evaluates an attribute context instead of a false clean (#28, v0.7.0)', () => {
     const sch = `<schema xmlns="${ISO_NS}"><pattern>
       <rule context="chapter/@n"><assert test="number(.) &gt; 0">n must be positive</assert></rule>
     </pattern></schema>`;
-    const xml = `<book><chapter n="1"/></book>`;
-    const errors = validateSchematron(xml, parseSchematron(sch, 'attr'));
-    // The context resolves to an attribute node, which this element-only engine
-    // cannot check — it must warn rather than report the corpus clean.
+    // v0.7.0: attribute contexts are evaluated (v0.3.0 only warned), and the
+    // diagnostic sits on the attribute name.
+    const rules = parseSchematron(sch, 'attr');
+    expect(validateSchematron(`<book><chapter n="1"/></book>`, rules)).toEqual([]);
+    const errors = validateSchematron(`<book><chapter n="0"/></book>`, rules);
     expect(errors).toHaveLength(1);
-    expect(errors[0].severity).toBe('warning');
-    expect(errors[0].message).toContain('could not be evaluated');
+    expect(errors[0].severity).toBe('error');
+    expect(errors[0].message).toBe('[Schematron] n must be positive');
+    expect([errors[0].line, errors[0].column, errors[0].endColumn]).toEqual([1, 16, 17]);
   });
 
   it('attributes lines from parsed elements, not commented-out same-name markup (#4/#29)', () => {

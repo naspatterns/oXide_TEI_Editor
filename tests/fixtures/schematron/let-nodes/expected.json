@@ -1,0 +1,20 @@
+{
+  "item": "A: a node-set variable in an XPath 1.0 rule set is skipped",
+  "crossCheck": "partly: same verdict for the other assertion; lxml also evaluates the node-set one (we skip it — accepted false negative)",
+  "active": 1,
+  "skipped": 1,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 2,
+      "column": 2,
+      "endColumn": 6,
+      "severity": "error",
+      "message": "[Schematron] A book needs chapters."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  }
+}

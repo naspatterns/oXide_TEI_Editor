@@ -121,6 +121,22 @@ describe('runBatchValidation', () => {
     expect(results[0].errors.find(e => e.message.includes('[Schematron]'))?.line).toBe(2);
   });
 
+  it('counts Schematron checks that could not run apart from problems (v0.7.0)', async () => {
+    const sch = parseSchematron(
+      `<schema xmlns="http://purl.oclc.org/dsdl/schematron" queryBinding="xslt2"><pattern>
+        <rule context="chapter"><assert test="xs:integer(@n) gt 0">n must be positive</assert></rule>
+      </pattern></schema>`,
+      'rules',
+    );
+    const tree = [fakeFile('book.xml', 'book.xml', '<book>\n<chapter n="x"/>\n<chapter n="-1"/>\n</book>')];
+    const [result] = await runBatchValidation(tree, async () => null, sch);
+    expect(result.errorCount).toBe(1); // n="-1"; n="x" cannot be cast
+    // The "no schema" warning counts; the check that could not run does not.
+    expect(result.errors.filter((e) => e.notice === 'skipped')).toHaveLength(1);
+    expect(result.warningCount).toBe(result.errors.filter((e) => e.severity === 'warning' && !e.notice).length);
+    expect(result.skippedChecks).toBe(1);
+  });
+
   it('reports unreadable files as a synthetic error instead of aborting the run', async () => {
     const broken: FileTreeNode = {
       name: 'broken.xml',

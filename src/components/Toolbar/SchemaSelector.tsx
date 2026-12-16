@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useSchematronStatus } from '../../hooks/useSchematronStatus';
+import { formatRuleSetCounts } from '../../utils/schematronLabels';
 import { useSchema } from '../../store/useSchema';
 import { useEditor } from '../../store/useEditor';
 import { useSchemaIntake } from '../SchemaIntake/useSchemaIntake';
@@ -112,6 +114,7 @@ export function SchemaSelector() {
   };
 
   const rules = activeSchema?.embeddedRules ?? null;
+  const embeddedStatus = useSchematronStatus().ruleSets.find((s) => s.source === 'embedded');
   const rulesOn = !!rules && !activeSchema?.embeddedRulesDisabled;
 
   return (
@@ -193,12 +196,11 @@ export function SchemaSelector() {
         onConfirm={confirmRemove}
         onCancel={cancelRemove}
       />
-      {rules && rules.testCount > 0 && (
+      {rules && rules.testCount + rules.skippedCount > 0 && (
         <Tooltip
           content={
-            `This schema embeds ${rules.testCount} Schematron rule${rules.testCount === 1 ? '' : 's'}` +
-            (rules.skippedCount ? ` (${rules.skippedCount} more need XPath 2.0 and are skipped)` : '') +
-            `. Click to turn them ${rulesOn ? 'off' : 'on'}.`
+            `This schema embeds Schematron rules: ${embeddedStatus ? formatRuleSetCounts(embeddedStatus.summary) : `${rules.testCount} checks`}` +
+            ` (details: the Schematron counts in the status bar). Click to turn them ${rulesOn ? 'off' : 'on'}.`
           }
         >
           <button

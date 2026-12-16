@@ -1,0 +1,20 @@
+{
+  "item": "D: XPath 2.0 rule set: the same test compares strings (runs in fontoxpath, never natively)",
+  "crossCheck": "no: XPath 2.0",
+  "active": 1,
+  "skipped": 0,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 9,
+      "severity": "error",
+      "message": "[Schematron] @from must come before @to."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  }
+}

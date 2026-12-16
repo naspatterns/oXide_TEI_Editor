@@ -1,0 +1,20 @@
+{
+  "item": "A: sch:include among supplied files",
+  "crossCheck": "lxml 6.0.2 isoschematron (XSLT 1.0 skeleton): same fired messages",
+  "active": 2,
+  "skipped": 0,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "error",
+      "message": "[Schematron] A chapter needs a title (included rule)."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  }
+}

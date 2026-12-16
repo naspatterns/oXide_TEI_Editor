@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<book>
+  <chapter n="1" ana="#a b"/>
+  <chapter n="1x"/>
+  <chapter n="1"/>
+</book>

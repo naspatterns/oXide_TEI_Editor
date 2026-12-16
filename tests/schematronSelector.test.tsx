@@ -23,6 +23,13 @@ vi.mock('../src/store/useSchema', () => ({
   }),
 }));
 
+// v0.7.0: the Schematron counts come from useSchematronStatus (needs the
+// editor + schema providers); no rule set applies in these tests.
+vi.mock('../src/hooks/useSchematronStatus', () => ({
+  useSchematronStatus: () => ({ ruleSets: [], engine: { status: 'idle', version: 0, error: null } }),
+  useXPath2Engine: () => ({ status: 'idle', version: 0, error: null }),
+}));
+
 afterEach(() => {
   cleanup();
   hooks.schematron = null;
@@ -59,7 +66,7 @@ describe('SchematronSelector (#U6)', () => {
     fireEvent.change(input, { target: { files: [file] } });
 
     await waitFor(() =>
-      expect(hooks.loadSchematron).toHaveBeenCalledWith('<schema/>', 'my-rules'),
+      expect(hooks.loadSchematron).toHaveBeenCalledWith('<schema/>', 'my-rules', { files: {} }),
     );
     // Input is reset so the same file can be re-picked after editing.
     expect(input.value).toBe('');

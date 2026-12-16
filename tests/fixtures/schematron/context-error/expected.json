@@ -1,0 +1,20 @@
+{
+  "item": "A: a context that throws skips the rest of its pattern (no fall-through)",
+  "crossCheck": "no: XPath 2.0 (no Saxon on this machine)",
+  "active": 2,
+  "skipped": 0,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "error",
+      "message": "[Schematron] A numbered chapter needs a title."
+    }
+  ],
+  "notValidated": {
+    "valid": 2,
+    "invalid": 0
+  }
+}

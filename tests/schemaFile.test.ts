@@ -188,9 +188,12 @@ describe('extractEmbeddedSchematron', () => {
     // pattern 1: one usable assert, one using a variable.
     // pattern 2: the unusable CONTEXT ends the pattern (2 asserts skipped) —
     // its second rule must not start claiming <chapter> nodes on its own.
+    // (v0.7.0: embedded rules are XPath 2.0, so matches() would run; the
+    // undefined $strict still makes that assertion unusable.)
     expect(rules.testCount).toBe(1);
     expect(rules.skippedCount).toBe(3);
-    expect(rules.patterns).toHaveLength(1);
+    expect(rules.skips.map((k) => k.count)).toEqual([1, 1, 1]);
+    expect(rules.patterns[1].rules.every((r) => r.skip)).toBe(true);
   });
 
   it('runs the usable rules and stays silent about the rest', () => {

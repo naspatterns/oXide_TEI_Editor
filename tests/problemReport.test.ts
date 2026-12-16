@@ -7,6 +7,8 @@ import {
   type ProblemReportInput,
 } from '../src/utils/problemReport';
 import type { SchemaInfo } from '../src/types/schema';
+import { parseSchematron, summarizeSchematron } from '../src/schema/schematron';
+import { formatRuleSetCounts } from '../src/utils/schematronLabels';
 
 const base: ProblemReportInput = {
   appVersion: '9.9.9',
@@ -106,5 +108,33 @@ describe('problem report', () => {
       6000,
     );
     expect(new URL(buildIssueUrl('', 'r')).searchParams.has('title')).toBe(false);
+  });
+
+  it('reports Schematron counts as the UI shows them, never the rule-set or file name (v0.7.0)', () => {
+    const rules = parseSchematron(
+      `<schema xmlns="http://purl.oclc.org/dsdl/schematron"><pattern><rule context="a">
+        <assert test="@b">b</assert><assert test="@c = $secretVar">c</assert>
+        <assert test="matches(@d, 'SECRET-PATTERN')">d</assert>
+      </rule></pattern></schema>`,
+      'SECRET-RULESET-NAME',
+    );
+    const report = buildProblemReport({
+      ...base,
+      projectRules: rules,
+      document: {
+        content: '<a/>',
+        errors: [
+          { line: 1, column: 1, message: '[Schematron] 2 checks of “SECRET-RULESET-NAME” could not be evaluated', severity: 'warning', notice: 'skipped', checks: 2 },
+          { line: 1, column: 1, message: '[Schematron] b', severity: 'error' },
+        ],
+      },
+      openTabs: 1,
+    });
+    expect(report).toContain(`- Project Schematron rules: ${formatRuleSetCounts(summarizeSchematron(rules))}; XPath 1.0`);
+    expect(report).toContain('1 active · 2 skipped');
+    expect(report).toContain('- Diagnostics: 1 error, 0 warnings');
+    expect(report).toContain('- Schematron checks not evaluated on this document: 2');
+    expect(report).not.toContain('SECRET-RULESET-NAME');
+    expect(report).not.toContain('SECRET-PATTERN');
   });
 });

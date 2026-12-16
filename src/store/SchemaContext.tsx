@@ -1,7 +1,7 @@
 import { useState, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import type { SchemaInfo } from '../types/schema';
 import { schemaEngine } from '../schema/SchemaEngine';
-import { parseSchematron, type SchematronSchema } from '../schema/schematron';
+import { parseSchematron, type SchematronParseOptions, type SchematronSchema } from '../schema/schematron';
 import { loadStoredSchemas, MAX_STORED_SCHEMAS, removeStoredSchema, saveStoredSchema } from '../schema/customSchemaStore';
 import { SchemaContext, type CustomSchemaSource, type UnrestoredSchema } from './useSchema';
 import { SchemaLoadError } from '../schema/schemaFile';
@@ -221,8 +221,8 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
   const [schematron, setSchematron] = useState<SchematronSchema | null>(null);
 
   /** Parse + activate a Schematron ruleset. Throws on unusable input. */
-  const loadSchematron = useCallback((schXml: string, name: string): SchematronSchema => {
-    const parsed = parseSchematron(schXml, name);
+  const loadSchematron = useCallback((schXml: string, name: string, options?: SchematronParseOptions): SchematronSchema => {
+    const parsed = parseSchematron(schXml, name, options);
     setSchematron(parsed);
     return parsed;
   }, []);

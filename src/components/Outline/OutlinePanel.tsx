@@ -124,7 +124,10 @@ export function OutlinePanel() {
   // iteratively (O(nodes)), so re-annotating on an error change is cheap.
   const { tree, parseIssues } = useMemo(
     () => ({
-      tree: parsed.root ? annotateTreeWithErrors(parsed.root, deferredErrors) : null,
+      // Schematron checks that could not run are not places in the text (v0.7.0).
+      tree: parsed.root
+        ? annotateTreeWithErrors(parsed.root, deferredErrors.filter((e) => e.notice !== 'skipped'))
+        : null,
       parseIssues: parsed.parseErrors,
     }),
     [parsed, deferredErrors],

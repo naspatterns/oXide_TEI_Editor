@@ -1,0 +1,20 @@
+{
+  "item": "A: defaultPhase; patterns outside it are listed as skipped",
+  "crossCheck": "lxml 6.0.2 isoschematron (XSLT 1.0 skeleton): same fired messages",
+  "active": 1,
+  "skipped": 1,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "error",
+      "message": "[Schematron] A chapter needs a title."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  }
+}

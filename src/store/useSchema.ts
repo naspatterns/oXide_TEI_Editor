@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { RngFile } from '../schema/relaxng';
 import type { SchemaInfo } from '../types/schema';
-import type { SchematronSchema } from '../schema/schematron';
+import type { SchematronParseOptions, SchematronSchema } from '../schema/schematron';
 
 /** Source of an uploaded schema — given to persist it across reloads. */
 export interface CustomSchemaSource {
@@ -67,7 +67,7 @@ export interface SchemaContextValue {
   /** Active Schematron project rules (app-level second validation layer) */
   schematron: SchematronSchema | null;
   /** Parse + activate a Schematron ruleset; throws on unusable input */
-  loadSchematron: (schXml: string, name: string) => SchematronSchema;
+  loadSchematron: (schXml: string, name: string, options?: SchematronParseOptions) => SchematronSchema;
   /** Deactivate the Schematron ruleset */
   clearSchematron: () => void;
 }

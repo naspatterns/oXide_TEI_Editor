@@ -11,7 +11,7 @@
 import type { FileTreeNode } from '../types/workspace';
 import type { SchemaInfo, ValidationError } from '../types/schema';
 import { validateXml } from '../schema/xmlValidator';
-import { validateSchematron, type SchematronSchema } from '../schema/schematron';
+import { prepareSchematron, validateSchematron, type SchematronSchema } from '../schema/schematron';
 import { checkingLevelForDiagnostics, getActiveEmbeddedRules, type CheckingLevel } from '../schema/schemaQuery';
 import { isRelaxNgSchema } from '../schema/schemaFile';
 import { builtinSchemaName, detectSchemaIdFromContent, isCustomSchemaId } from '../utils/schemaDetector';
@@ -26,6 +26,11 @@ export interface BatchFileResult {
   errors: ValidationError[];
   errorCount: number;
   warningCount: number;
+  /**
+   * Schematron checks that could not be evaluated on this file (v0.7.0,
+   * `notice: 'skipped'` entries) — not counted as errors or warnings.
+   */
+  skippedChecks?: number;
   /**
    * How thoroughly the file was checked (v0.6.3): a corpus is only "all
    * valid" when every file was checked at the `full` level.
@@ -124,9 +129,12 @@ export async function runBatchValidation(
       }
       const embedded = getActiveEmbeddedRules(schema);
       if (embedded) {
+        // Loads the XPath 2.0 engine once if the rules need it (v0.7.0).
+        await prepareSchematron(embedded);
         errors.push(...validateSchematron(content, embedded));
       }
       if (schematron) {
+        await prepareSchematron(schematron);
         errors.push(...validateSchematron(content, schematron));
       }
     } catch (err) {
@@ -143,8 +151,11 @@ export async function runBatchValidation(
       fileName: node.name,
       schemaId,
       errors,
-      errorCount: errors.filter(e => e.severity === 'error').length,
-      warningCount: errors.filter(e => e.severity === 'warning').length,
+      errorCount: errors.filter(e => e.severity === 'error' && e.notice !== 'skipped').length,
+      warningCount: errors.filter(e => e.severity === 'warning' && e.notice !== 'skipped').length,
+      skippedChecks: errors
+        .filter((e) => e.notice === 'skipped')
+        .reduce((n, e) => n + (e.checks ?? 1), 0),
       checkingLevel: level,
     });
 

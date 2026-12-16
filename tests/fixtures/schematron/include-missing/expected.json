@@ -1,0 +1,20 @@
+{
+  "item": "A: an include that was not supplied is listed as skipped",
+  "crossCheck": "no: lxml fails on the missing file",
+  "active": 1,
+  "skipped": 0,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 2,
+      "column": 2,
+      "endColumn": 6,
+      "severity": "error",
+      "message": "[Schematron] A book needs chapters."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  }
+}

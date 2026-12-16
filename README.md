@@ -18,7 +18,7 @@ The editor was developed to provide digital humanities researchers with a free, 
 
 - **Validation against the real grammar** — documents are checked with a RELAX NG engine against the official TEI Lite / TEI All grammars or your own schema, with results that agree with `xmllint --relaxng`; errors are underlined, listed, and grouped by kind. The status bar says how thoroughly a document was checked: *Valid* only after a full grammar check; *limited* or *basic checking* otherwise; *well-formed only* when the schema is missing.
 - **The schema follows the document** — read from its `<?xml-model?>` declaration, also while you edit it. Choose another schema in the toolbar for one document, and **Write to document** to declare it in the file. When nothing is declared, TEI Lite is assumed and shown as an assumption.
-- **Schematron** — rules embedded in the schema (ODD constraints, XPath 1.0) and a separate project rule file (**Rules…**).
+- **Schematron** — rules embedded in the schema (ODD constraints) and a separate project rule file (**Rules…**), with XPath 2.0 support; see [Schematron](#schematron).
 - **Project folders** (Chrome/Edge) — file tree, schemas found next to the documents, and **Validate workspace** for the whole corpus (Problems panel).
 - Schema-aware autocompletion, opening/closing tag sync, quick wrap-in-tag menu
 - Multi-tab editing with crash recovery (autosave in the browser), save-conflict detection
@@ -81,6 +81,21 @@ npm run dev
 | Your own RELAX NG | any | **Load…** button, drag & drop, or found automatically in an open project folder |
 
 Any RELAX NG schema in XML syntax works, TEI-based or not. A document that declares `<?xml-model href="…/project.rng"?>` uses the loaded file of that name; uploaded schemas are remembered in the browser (up to 8 — the app tells you when one is dropped, and lists any it could not restore under **Uploaded…**). When the project folder holds a newer version of a remembered schema, the folder's file is used. A schema split over several files (`<include>` / `<externalRef>`) works when you select or drop all its files together, or when it sits in the opened folder; a missing file is named, never skipped. Files are never downloaded from the web. RNC, XSD and DTD are not supported. Datatype details the engine cannot decide with certainty (for example `anyURI` syntax) are accepted rather than guessed.
+
+## Schematron
+
+Schematron rules are checked on top of the schema, with the same underlines and problem lists:
+
+- **Rules inside the schema** — the constraints TEI and ODD-generated schemas embed (`<sch:pattern>` in the `.rng`). They follow the document's schema and can be turned off with **Schema rules: on/off**.
+- **Project rules** — a `.sch` file loaded with **Rules…** applies to every open document. If it uses `<sch:include>`, choose the included files together with it (nothing is downloaded).
+
+Supported: `pattern` / `rule` / `assert` / `report`, `let` at every level, abstract rules (`extends`) and abstract patterns (`is-a`, `param`), `include`, phases (the `defaultPhase` runs), `value-of` and `name` in messages, `@role` (`error`/`fatal` → error, `warning`/`info` → warning; by default `assert` is an error, `report` a warning), and attribute and text contexts.
+
+**XPath version.** A rule set's `queryBinding` decides: `xslt2` / `xslt3` / `xpath2` / … rules (TEI's own rules among them) are evaluated with XPath 2.0+ by [fontoxpath](https://github.com/FontoXML/fontoxpath), loaded only when such a rule set is in use and available offline afterwards; rule sets without a `queryBinding` (or with `xslt`) use XPath 1.0.
+
+**Nothing is guessed.** A rule that cannot be evaluated with certainty — an undefined variable, a function the engine does not have, a missing include file, a pattern outside the active phase — is skipped and listed, never reported as an error. The status bar shows *Schematron: N active · M skipped*; click it for the list of skipped rules and their reasons. A check that fails with a runtime error on one document (for example `xs:integer(@n)` on a non-number) is counted as "not evaluated here" for that document.
+
+Licences of bundled third-party code: [THIRD-PARTY-NOTICES.txt](public/THIRD-PARTY-NOTICES.txt).
 
 ## Changelog
 

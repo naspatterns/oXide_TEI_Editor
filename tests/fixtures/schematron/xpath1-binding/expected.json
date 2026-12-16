@@ -1,0 +1,20 @@
+{
+  "item": "D: an XPath 1.0 rule set using matches() skips that assertion with its reason",
+  "crossCheck": "no: lxml refuses the whole schema",
+  "active": 1,
+  "skipped": 1,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "error",
+      "message": "[Schematron] A chapter needs a title."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  }
+}

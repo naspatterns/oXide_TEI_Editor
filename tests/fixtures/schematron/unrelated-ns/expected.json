@@ -1,0 +1,21 @@
+{
+  "item": "A: an unrelated <ns> does not disable unprefixed names on a namespaced document",
+  "crossCheck": "no (deliberate): plain XSLT never matches unprefixed names in a namespaced document; this editor treats them as the document namespace when no prefix is bound to it",
+  "active": 1,
+  "skipped": 0,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 4,
+      "column": 6,
+      "endColumn": 9,
+      "severity": "error",
+      "message": "[Schematron] A division needs a heading."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  },
+  "browserOnly": true
+}

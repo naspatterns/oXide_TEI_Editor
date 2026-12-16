@@ -4,6 +4,7 @@ import type { EditorView, ViewUpdate } from '@codemirror/view';
 import { useEditor } from '../../store/useEditor';
 import { useActiveSchema } from '../../hooks/useActiveSchema';
 import { useSchema } from '../../store/useSchema';
+import { useXPath2Engine } from '../../hooks/useSchematronStatus';
 import { useCursor } from '../../store/useCursor';
 import { useFileDrop } from '../../hooks/useFileDrop';
 import { useWrapSelection } from '../../hooks/useWrapSelection';
@@ -38,6 +39,9 @@ export function XmlEditor() {
   } = useEditor();
   const schema = useActiveSchema();
   const { schematron } = useSchema();
+  // The XPath 2.0 engine failed / came back after a retry (v0.7.0): a new
+  // linter re-validates with or without it.
+  const xpath2Failed = useXPath2Engine().status === 'failed';
   const { setLiveCursor } = useCursor();
   const wrapSelection = useWrapSelection();
   const { isDragOver, resetDragState, dragProps } = useFileDrop();
@@ -196,8 +200,11 @@ export function XmlEditor() {
   // (reconfigure는 교체 방식 — tests/editorExtensions.test.ts가 고정)
   // 에러 업데이트는 useEffect에서 Compartment.reconfigure()로 처리
   const extensions = useMemo(
-    () => createEditorExtensions(schema, setErrors, isDarkMode, schematron),
-    [schema, setErrors, isDarkMode, schematron],
+    () => {
+      void xpath2Failed;
+      return createEditorExtensions(schema, setErrors, isDarkMode, schematron);
+    },
+    [schema, setErrors, isDarkMode, schematron, xpath2Failed],
   );
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -212,7 +219,8 @@ export function XmlEditor() {
     const view = editorViewRef.current;
     if (!view) return;
 
-    const currentErrors = activeDoc?.errors ?? [];
+    // Schematron checks that could not run are not places in the text (v0.7.0).
+    const currentErrors = (activeDoc?.errors ?? []).filter((e) => e.notice !== 'skipped');
 
     // Compartment를 통해 facet 값만 동적으로 업데이트
     view.dispatch({

@@ -1,0 +1,30 @@
+{
+  "item": "A: <name/>, <name path>, <value-of>, emph; no double brackets",
+  "crossCheck": "lxml 6.0.2 isoschematron (XSLT 1.0 skeleton): same fired messages (in a real browser; jsdom has a name() bug, see jsdomInvalid)",
+  "active": 1,
+  "skipped": 0,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "error",
+      "message": "[Schematron] <chapter> number 7 inside <book> needs a title."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  },
+  "browserOnly": false,
+  "jsdomInvalid": [
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "error",
+      "message": "[Schematron] <chapter> number 7 inside <…> needs a title."
+    }
+  ]
+}

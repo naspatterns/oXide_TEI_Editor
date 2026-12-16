@@ -30,6 +30,30 @@ test('works offline after the first visit, including lazily loaded schemas', asy
   await expect(statusBar(page)).toContainText('Text is not allowed in <body>');
 });
 
+test('XPath 2.0 Schematron rules work offline (the lazy chunk is precached)', async ({ page, context }) => {
+  await gotoApp(page);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await expect
+    .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
+    .toBe(true);
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(statusBar(page)).toContainText('TEI Lite (140)');
+  const dir = 'tests/fixtures/schematron/xpath2';
+  await page.getByTestId('schematron-file-input').setInputFiles(`${dir}/rules.sch`);
+  await expect(page.getByTestId('schematron-rules-details')).toHaveText('3 active · 0 skipped');
+  await openDocument(page, 'x2-offline.xml', readFileSync(`${dir}/invalid.xml`, 'utf8'));
+  await expect(statusBar(page)).not.toContainText('loading XPath 2.0');
+  await page.getByRole('button', { name: /^Show all/ }).click();
+  const problems = page.getByRole('dialog', { name: /Problems/ });
+  await expect(problems).toContainText('[Schematron] Every @ana pointer must start with #.');
+  await expect(problems).toContainText('[Schematron] Duplicate chapter number 1.');
+});
+
 test('a first install does not announce an "update"', async ({ page }) => {
   await gotoApp(page);
   await page.evaluate(async () => {

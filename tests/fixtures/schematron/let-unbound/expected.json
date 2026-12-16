@@ -1,0 +1,20 @@
+{
+  "item": "A: an unbound $variable is skipped, never evaluated as \"\"",
+  "crossCheck": "no: lxml refuses the whole schema (undefined variable); we skip that one assertion",
+  "active": 1,
+  "skipped": 1,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "error",
+      "message": "[Schematron] A chapter needs @n."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  }
+}

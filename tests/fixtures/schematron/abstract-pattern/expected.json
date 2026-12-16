@@ -1,0 +1,27 @@
+{
+  "item": "A: abstract patterns + is-a + param (also in message text)",
+  "crossCheck": "lxml 6.0.2 isoschematron (XSLT 1.0 skeleton): same fired messages",
+  "active": 2,
+  "skipped": 0,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "error",
+      "message": "[Schematron] The chapter element needs @title."
+    },
+    {
+      "line": 2,
+      "column": 2,
+      "endColumn": 6,
+      "severity": "error",
+      "message": "[Schematron] The book element needs @lang."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  }
+}

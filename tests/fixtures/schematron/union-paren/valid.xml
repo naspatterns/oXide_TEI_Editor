@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<book>
+  <front><note type="a"/></front>
+  <body><note/></body>
+  <back><note type="b"/></back>
+</book>

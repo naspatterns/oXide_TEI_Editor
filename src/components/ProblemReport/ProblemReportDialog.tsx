@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { useSchema } from '../../store/useSchema';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { useActiveSchema } from '../../hooks/useActiveSchema';
 import { useEditor } from '../../store/useEditor';
@@ -31,6 +32,7 @@ function ProblemReportContent({ onClose }: { onClose: () => void }) {
   const detailsId = useId();
   const { getActiveDocument, multiTabState } = useEditor();
   const schema = useActiveSchema();
+  const { schematron } = useSchema();
   const toast = useToast();
   const [description, setDescription] = useState('');
 
@@ -47,6 +49,7 @@ function ProblemReportContent({ onClose }: { onClose: () => void }) {
       schemaId: doc?.schemaId ?? null,
       schemaSource: doc?.schemaSource,
       schema,
+      projectRules: schematron,
       document: doc ? { content: doc.content, errors: doc.errors } : null,
       openTabs: multiTabState.tabOrder.length,
     });

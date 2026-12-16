@@ -1,0 +1,69 @@
+Third-party software in oXide TEI Editor
+========================================
+
+This file lists third-party code that is bundled into the built
+application and whose licence asks for its notice to be included. It is
+served with the application (THIRD-PARTY-NOTICES.txt next to index.html).
+
+The XPath 2.0+ engine used for Schematron rules (loaded only when a rule
+set needs it, as a separate script) is fontoxpath with its dependencies
+xspattern, prsc and whynot. All four are MIT-licensed.
+
+--------------------------------------------------------------------------
+fontoxpath — https://github.com/FontoXML/fontoxpath
+--------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2017 Fonto Group BV, Martin Middel
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------
+xspattern — https://github.com/bwrrp/xspattern.js
+prsc      — https://github.com/bwrrp/prsc.js
+  Copyright (c) 2019 Stef Busking
+whynot    — https://github.com/bwrrp/whynot.js
+  Copyright (c) 2017 Stef Busking
+--------------------------------------------------------------------------
+
+The MIT License (MIT)
+
+Copyright (c) 2019 Stef Busking (xspattern, prsc)
+Copyright (c) 2017 Stef Busking (whynot)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+This file was started in v0.7.0 and so far lists only the libraries added
+then; the other runtime dependencies are listed in package.json.

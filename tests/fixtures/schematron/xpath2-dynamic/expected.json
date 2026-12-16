@@ -1,0 +1,27 @@
+{
+  "item": "D: a dynamic error skips that check on that node, never a failure",
+  "crossCheck": "no: XPath 2.0",
+  "active": 2,
+  "skipped": 0,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "error",
+      "message": "[Schematron] @n must be positive."
+    },
+    {
+      "line": 4,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "error",
+      "message": "[Schematron] A chapter needs a title."
+    }
+  ],
+  "notValidated": {
+    "valid": 1,
+    "invalid": 1
+  }
+}

@@ -32,6 +32,13 @@ vi.mock('../src/hooks/useBatchValidation', () => ({ useBatchValidation: () => ru
 vi.mock('../src/components/SchemaIntake/useSchemaIntake', () => ({ useSchemaIntake: () => intake }));
 vi.mock('../src/components/Toast/useToast', () => ({ useToast: () => toast }));
 
+// v0.7.0: the Schematron counts come from useSchematronStatus (needs the
+// editor + schema providers); no rule set applies in these tests.
+vi.mock('../src/hooks/useSchematronStatus', () => ({
+  useSchematronStatus: () => ({ ruleSets: [], engine: { status: 'idle', version: 0, error: null } }),
+  useXPath2Engine: () => ({ status: 'idle', version: 0, error: null }),
+}));
+
 function resetState() {
   ws.state = { rootHandle: null };
   ws.batch = { results: null, running: false, done: 0, total: 0 };

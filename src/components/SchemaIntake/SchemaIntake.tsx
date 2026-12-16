@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { summarizeSchematron } from '../../schema/schematron';
+import { formatRuleSetCounts } from '../../utils/schematronLabels';
 import type { SchemaInfo } from '../../types/schema';
 import type { FileTreeNode, OpenDocument } from '../../types/workspace';
 import { useSchema } from '../../store/useSchema';
@@ -49,8 +51,8 @@ function describeLoadedSchema(info: SchemaInfo, appliedTo: number): string {
   if (info.sourceFileCount) text += ` from ${info.sourceFileCount} files`;
   const rules = info.embeddedRules;
   if (rules) {
-    text += `, ${rules.testCount} embedded rule${rules.testCount === 1 ? '' : 's'}`;
-    if (rules.skippedCount) text += ` (${rules.skippedCount} more need XPath 2.0 and are skipped)`;
+    // Same wording and counts as the status bar / rules dialog (v0.7.0).
+    text += `, embedded Schematron: ${formatRuleSetCounts(summarizeSchematron(rules))}`;
   }
   if (appliedTo > 1) text += ` · applied to ${appliedTo} open documents`;
   return text;
@@ -109,7 +111,7 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
       if (classifySchemaFile(text, fileName) === 'schematron') {
         try {
           const rules = loadSchematron(text, fileName.replace(/\.(sch|xml)$/i, ''));
-          toast.success(`Rules loaded: ${rules.name} — ${rules.testCount} checks`);
+          toast.success(`Rules loaded: ${rules.name} — ${formatRuleSetCounts(summarizeSchematron(rules))}`);
         } catch (err) {
           setNotice(
             `⚠️ ${fileName}: Schematron 규칙을 읽지 못했습니다.\n\n${err instanceof Error ? err.message : ''}`,

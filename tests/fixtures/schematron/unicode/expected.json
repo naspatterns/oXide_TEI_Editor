@@ -1,0 +1,20 @@
+{
+  "item": "A: non-ASCII element and attribute names (no namespace)",
+  "crossCheck": "lxml 6.0.2 isoschematron (XSLT 1.0 skeleton): same fired messages",
+  "active": 1,
+  "skipped": 0,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 4,
+      "column": 4,
+      "endColumn": 5,
+      "severity": "error",
+      "message": "[Schematron] 장에는 제목이 필요합니다."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  }
+}

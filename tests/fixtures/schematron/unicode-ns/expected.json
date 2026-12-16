@@ -1,0 +1,21 @@
+{
+  "item": "A: non-ASCII names on a namespaced document (rewrite)",
+  "crossCheck": "no (deliberate): as unrelated-ns",
+  "active": 1,
+  "skipped": 0,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 5,
+      "severity": "error",
+      "message": "[Schematron] 장에는 제목이 필요합니다."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  },
+  "browserOnly": true
+}

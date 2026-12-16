@@ -1,0 +1,48 @@
+{
+  "item": "A: @role inherited from the rule; assert/report default severities",
+  "crossCheck": "lxml 6.0.2 isoschematron (XSLT 1.0 skeleton): same fired messages (severity mapping is ours)",
+  "active": 5,
+  "skipped": 0,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "warning",
+      "message": "[Schematron] Rule role: warning."
+    },
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "warning",
+      "message": "[Schematron] Rule role: info."
+    },
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "error",
+      "message": "[Schematron] Own role: error."
+    },
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "error",
+      "message": "[Schematron] Assert without role."
+    },
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "warning",
+      "message": "[Schematron] Report without role."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  }
+}

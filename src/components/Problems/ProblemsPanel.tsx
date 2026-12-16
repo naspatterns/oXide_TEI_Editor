@@ -8,6 +8,7 @@ import { countCheckingLevels, type BatchFileResult } from '../../file/batchValid
 import { CHECKING_LEVEL_LABEL, type CheckingLevel } from '../../schema/schemaQuery';
 import type { ValidationError } from '../../types/schema';
 import { GroupedDiagnosticList } from '../Diagnostics/GroupedDiagnosticList';
+import { SchematronCountsButton } from '../Schematron/SchematronCountsButton';
 import './ProblemsPanel.css';
 
 /**
@@ -54,7 +55,11 @@ export function ProblemsPanel() {
 
   const hasWorkspace = state.rootHandle !== null;
   const results = batch.results;
-  const dirtyResults = results?.filter(r => r.errors.length > 0) ?? [];
+  // 'skipped' notices (Schematron checks that could not run, v0.7.0) are not
+  // problems: a file with only those is clean, and they are counted apart.
+  const dirtyResults = results?.filter(r => r.errors.some((e) => e.notice !== 'skipped')) ?? [];
+  const skippedFiles = results?.filter((r) => (r.skippedChecks ?? 0) > 0) ?? [];
+  const totalSkippedChecks = skippedFiles.reduce((n, r) => n + (r.skippedChecks ?? 0), 0);
   const totalErrors = results?.reduce((n, r) => n + r.errorCount, 0) ?? 0;
   const totalWarnings = results?.reduce((n, r) => n + r.warningCount, 0) ?? 0;
   // v0.6.3: "all valid" only when EVERY file got the full grammar check.
@@ -114,6 +119,11 @@ export function ProblemsPanel() {
             <span className="problems-count-error">{totalErrors} error{totalErrors === 1 ? '' : 's'}</span> ·{' '}
             <span className="problems-count-warning">{totalWarnings} warning{totalWarnings === 1 ? '' : 's'}</span>
           </div>
+          <div className="problems-levels" data-testid="problems-schematron">
+            <SchematronCountsButton testId="problems-schematron-counts" />
+            {totalSkippedChecks > 0 &&
+              ` ${totalSkippedChecks} Schematron check${totalSkippedChecks === 1 ? '' : 's'} could not be evaluated in ${skippedFiles.length} file${skippedFiles.length === 1 ? '' : 's'} (not counted as problems).`}
+          </div>
           {partiallyChecked > 0 && (
             <div className="problems-levels" data-testid="problems-levels">
               Checking: {levelBreakdown}. Files checked without the full grammar can still contain errors.
@@ -143,11 +153,16 @@ export function ProblemsPanel() {
                     <span className="problems-file-counts">
                       {result.errorCount > 0 && <span className="problems-count-error">{result.errorCount}✕</span>}
                       {result.warningCount > 0 && <span className="problems-count-warning">{result.warningCount}⚠</span>}
+                      {(result.skippedChecks ?? 0) > 0 && (
+                        <span className="problems-file-level" title="Schematron checks that could not be evaluated on this file">
+                          {result.skippedChecks} not evaluated
+                        </span>
+                      )}
                     </span>
                   </div>
                   {/* Same kind once with a count, expandable (v0.5.2) */}
                   <GroupedDiagnosticList
-                    errors={result.errors}
+                    errors={result.errors.filter((e) => e.notice !== 'skipped')}
                     onSelect={(error) => void handleDiagnosticClick(result, error)}
                     label={`Problems in ${result.fileName}`}
                     formatLocation={(error) => `:${error.line}`}

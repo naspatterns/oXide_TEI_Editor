@@ -1,0 +1,27 @@
+{
+  "item": "A: attribute and text-node contexts",
+  "crossCheck": "partly: the attribute rule agrees; the XSLT 1.0 skeleton does not visit text nodes by default (visit-text=false), we do",
+  "active": 2,
+  "skipped": 0,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 4,
+      "column": 12,
+      "endColumn": 13,
+      "severity": "error",
+      "message": "[Schematron] @n must be a positive number."
+    },
+    {
+      "line": 4,
+      "column": 19,
+      "endColumn": 20,
+      "severity": "warning",
+      "message": "[Schematron] Unfinished text."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  }
+}

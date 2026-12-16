@@ -1,0 +1,27 @@
+{
+  "item": "A: parenthesised context (a|b)/c",
+  "crossCheck": "no: XSLT 1.0 patterns cannot have parentheses (lxml refuses); XSLT 3.0 allows them",
+  "active": 1,
+  "skipped": 0,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 3,
+      "column": 11,
+      "endColumn": 15,
+      "severity": "error",
+      "message": "[Schematron] A note in front or back matter needs @type."
+    },
+    {
+      "line": 5,
+      "column": 6,
+      "endColumn": 10,
+      "severity": "error",
+      "message": "[Schematron] A note in front or back matter needs @type."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  }
+}

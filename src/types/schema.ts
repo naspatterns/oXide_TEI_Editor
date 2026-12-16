@@ -124,9 +124,13 @@ export interface ValidationError {
    * Not a problem in the document but a note about the check itself
    * (v0.6.1): 'truncated' — the validator stopped after its first 1,000
    * problems (this is the last entry); 'limited' — the document was NOT
-   * checked against the schema (e.g. entities that cannot be expanded).
+   * checked against the schema (e.g. entities that cannot be expanded);
+   * 'skipped' (v0.7.0) — Schematron checks that could not be evaluated on
+   * this document (dynamic errors), one entry per reason; line 1.
    */
-  notice?: 'truncated' | 'limited';
+  notice?: 'truncated' | 'limited' | 'skipped';
+  /** For a 'skipped' notice: how many checks it stands for. */
+  checks?: number;
 }
 
 /** Schema information loaded by SchemaEngine */

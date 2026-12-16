@@ -1,0 +1,41 @@
+{
+  "item": "D: XPath 2.0 rules (tokenize, every, matches, eq, current(), let sequences) through fontoxpath",
+  "crossCheck": "no: no XSLT 2.0 processor on this machine",
+  "active": 3,
+  "skipped": 0,
+  "valid": [],
+  "invalid": [
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "error",
+      "message": "[Schematron] Every @ana pointer must start with #."
+    },
+    {
+      "line": 3,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "warning",
+      "message": "[Schematron] Duplicate chapter number 1."
+    },
+    {
+      "line": 4,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "error",
+      "message": "[Schematron] @n must be digits."
+    },
+    {
+      "line": 5,
+      "column": 4,
+      "endColumn": 11,
+      "severity": "warning",
+      "message": "[Schematron] Duplicate chapter number 1."
+    }
+  ],
+  "notValidated": {
+    "valid": 0,
+    "invalid": 0
+  }
+}

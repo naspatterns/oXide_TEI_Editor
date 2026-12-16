@@ -10,6 +10,7 @@ import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { GroupedDiagnosticList } from '../Diagnostics/GroupedDiagnosticList';
 import { groupDiagnostics } from '../../utils/diagnosticGroups';
 import { checkingLevelForDiagnostics } from '../../schema/schemaQuery';
+import { SchematronCountsButton } from '../Schematron/SchematronCountsButton';
 import './StatusBar.css';
 
 export function StatusBar() {
@@ -66,6 +67,11 @@ export function StatusBar() {
   const problems = useMemo(() => state.errors.filter((e) => !e.notice), [state.errors]);
   const truncated = problems.length < state.errors.length && state.errors.some((e) => e.notice === 'truncated');
   const limitedNotice = state.errors.find((e) => e.notice === 'limited');
+  // Schematron checks that could not be evaluated on this document (v0.7.0).
+  const skippedNotices = useMemo(() => state.errors.filter((e) => e.notice === 'skipped'), [state.errors]);
+  // The problems dialog lists places in the text; Schematron checks that could
+  // not run are listed by the rules dialog instead (v0.7.0).
+  const listed = useMemo(() => state.errors.filter((e) => e.notice !== 'skipped'), [state.errors]);
   const errorCount = problems.length;
   // What the verdict below is worth (v0.6.3): only a full check is "Valid".
   const level = checkingLevelForDiagnostics(schema, state.errors);
@@ -213,6 +219,7 @@ export function StatusBar() {
               Limited checking — entities not expanded
             </span>
           )}
+          <SchematronCountsButton documentNotices={skippedNotices} className="statusbar-schema" testId="statusbar-schematron" />
           {schema && (
             <span
               className={`statusbar-schema${assumedSchema ? ' statusbar-schema-assumed' : ''}`}
@@ -261,7 +268,7 @@ export function StatusBar() {
             </div>
             <div className="error-dialog-content">
               <GroupedDiagnosticList
-                errors={state.errors}
+                errors={listed}
                 onSelect={handleErrorClick}
                 label="Problems in this document"
               />

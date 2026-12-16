@@ -5,6 +5,97 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-16 — Schematron
+
+A minor release that makes Schematron rules trustworthy: rules that use
+XPath 2.0 now run (through a lazily loaded engine) instead of being
+skipped, the parts of ISO Schematron that real rule sets use are
+implemented, and every rule that cannot be evaluated is listed with its
+reason — never reported as an error, never silently dropped.
+
+### Added
+
+- **XPath 2.0 rules run.** Rule sets declared `queryBinding="xslt2"` (or
+  xslt3, xpath2, …) — which includes the rules embedded in the TEI schemas
+  and in ODD-generated project schemas — are now evaluated with XPath 2.0+
+  semantics by [fontoxpath](https://github.com/FontoXML/fontoxpath) (MIT).
+  It is a separate script (326 KB, 94 KB gzipped) loaded only when a rule
+  set needs it, precached for offline use, and it runs under the existing
+  Content Security Policy (no `eval`). Expressions whose result is the same in
+  XPath 1.0 and 2.0 still run in the browser's own (faster) engine; anything
+  else — including 1.0-looking tests such as `@from < @to`, which compare
+  strings in 2.0 — goes to fontoxpath, so one rule set has one meaning. Rule
+  sets with no `queryBinding` (or `xslt`) keep XPath 1.0 semantics; a test
+  that uses 2.0 syntax there is skipped with the reason. If the engine cannot
+  be downloaded, its rules are listed as skipped ("the XPath 2.0 engine could
+  not be loaded") with a **Retry** button; nothing is reported for them.
+- **Which rules run, and why not.** A **Schematron rules** dialog lists, per
+  rule set (the schema's own rules and the project rules), how many checks
+  are active and skipped, the XPath version, the engine status, and every
+  skipped rule with its reason (undefined variable, unknown function,
+  missing include file, phase not selected, …). It opens from the status bar
+  chip ("Schematron: 22 active · 0 skipped"), from the counts next to the
+  **Rules: …** button, and from the Problems panel. The same counts appear
+  everywhere, including the problem report. Checks that fail with a runtime
+  error on a particular document ("could not be evaluated on this document")
+  are counted separately ("· 2 not evaluated here") and listed in the dialog
+  — not as problems.
+- **ISO Schematron features:** `sch:let` (schema, phase, pattern and rule
+  level), abstract rules with `extends`, abstract patterns with `is-a` and
+  `param` (also in messages), `sch:include` (choose the included files
+  together with the rule set; nothing is fetched), phases (`defaultPhase`;
+  patterns outside it are listed as skipped), `value-of`, `name` and
+  `name path="…"` in messages, and `@role` inherited from the rule and the
+  pattern.
+- **Attribute and text contexts** (`tei:rt/@target`, `p/text()`) are
+  evaluated; the diagnostic is placed on the attribute name. Parenthesised
+  contexts such as `(front|back)/note` work.
+
+### Fixed
+
+- **False errors and false passes in project rules.** An unbound `$variable`
+  was evaluated as an empty string in Chrome (false errors); it is now a
+  skipped check. A rule with no assertions (an exemption rule) was dropped,
+  so the next rule in its pattern wrongly checked the exempted nodes. A
+  context that failed let later rules of the same pattern claim its nodes;
+  now the rest of that pattern is skipped and listed. A rule set declaring an
+  unrelated namespace (`<ns prefix="xs" …/>`) stopped unprefixed names from
+  matching a namespaced document (every rule silently passed); element names
+  with non-ASCII letters never matched a namespaced document either.
+- **Messages:** `<name/>` gave the name wrapped in a second pair of angle
+  brackets (`<<div>>`), `value-of` and `name path` printed nothing.
+- **Severity:** a rule's `@role` now applies to its assertions; `report`
+  without a role is a warning, `assert` an error, as before.
+- **Diagnostics are anchored** on the element's tag name (or the attribute's
+  name) instead of column 1.
+
+### Notes
+
+- Active/skipped checks before → after: embedded TEI Lite rules 19/3 →
+  22/0; TEI All 57/46 → 103/0. Every check of an ODD-generated project schema
+  with 50 checks now runs (was 25/25), and its valid 2,500-line document still
+  gives 0 diagnostics.
+- A lint pass on a 2,000-paragraph TEI All document runs the embedded rules
+  in about 45 ms (about 70 ms in all); the editor validates 500 ms after
+  typing stops, so nothing runs while typing. Rules whose leading element
+  does not occur in the document are not evaluated at all.
+- Not implemented: `extends href` and `let` with element content (listed
+  as skipped); XSLT functions such as `key()` and `document()` (skipped
+  with that reason; `current()` works in XPath 2.0 rule sets); a phase picker (the default
+  phase is used); `@subject` (the diagnostic stays on the rule's node) and
+  `diagnostics` / `properties` (not added to messages). A context such as
+  `p/text()` does select text nodes (the XSLT 1.0 skeleton does not visit
+  them by default).
+- fontoxpath deviations seen: `xs:integer div 0` gives INF instead of an
+  error.
+- Committed fixture set `tests/fixtures/schematron/` (23 cases with
+  expected verdicts), cross-checked with lxml's ISO Schematron where it can
+  judge (see its README); `scripts/schematronReference.py` reruns that.
+- Main bundle 347.6 → 386.6 KB (111.1 → 124.3 KB gzipped): the Schematron
+  interpreter and XPath analysis. The library itself is only in its own
+  chunk. Licence notices: `THIRD-PARTY-NOTICES.txt` (served with the app).
+- The RELAX NG engine (`src/schema/relaxng/`) is unchanged.
+
 ## [0.6.3] - 2026-12-16 — Honest state
 
 A patch release about saying what was actually checked, and with which
