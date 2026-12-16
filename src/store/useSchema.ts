@@ -13,6 +13,20 @@ export interface CustomSchemaSource {
   mainPath?: string;
 }
 
+/**
+ * A schema remembered by an earlier session that could not be restored
+ * (v0.6.3) — e.g. a v0.5.x copy of a multi-file schema that was stored
+ * without the files it includes. Listed in "Uploaded schemas" with the
+ * reason, and removable there; it used to occupy a storage slot invisibly.
+ */
+export interface UnrestoredSchema {
+  id: string;
+  name: string;
+  fileName: string;
+  /** Short English reason for the list. */
+  reason: string;
+}
+
 export interface SchemaContextValue {
   /** Legacy app-level schema (the default). Prefer useActiveSchema(). */
   schema: SchemaInfo | null;
@@ -40,13 +54,16 @@ export interface SchemaContextValue {
   registerCustomSchema: (info: SchemaInfo, source?: CustomSchemaSource) => void;
   /**
    * Remove an uploaded schema from the registry, the engine cache and storage
-   * (resolves when the stored copy is gone). Built-in ids are ignored.
+   * (resolves when the stored copy is gone) — also one that failed to
+   * restore. Built-in ids are ignored.
    */
   removeCustomSchema: (id: string) => Promise<void>;
   /** Switch a schema's embedded Schematron rules on/off */
   setEmbeddedRulesEnabled: (id: string, enabled: boolean) => void;
   /** True once schemas stored by earlier sessions have been restored */
   customSchemasRestored: boolean;
+  /** Stored schemas that failed to restore (removable via removeCustomSchema) */
+  unrestoredSchemas: UnrestoredSchema[];
   /** Active Schematron project rules (app-level second validation layer) */
   schematron: SchematronSchema | null;
   /** Parse + activate a Schematron ruleset; throws on unusable input */

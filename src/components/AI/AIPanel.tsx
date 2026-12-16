@@ -1,8 +1,10 @@
 /**
- * AI Panel
+ * AI Panel — a DEMO (v0.6.3).
  *
- * Main AI assistant panel component.
- * Displays chat messages, input field, and quick actions.
+ * There is no AI model behind it: answers are canned samples from the mock
+ * provider. It is labelled as such, and nothing in it changes the document
+ * (the "Apply" buttons were removed — a canned answer must never look like a
+ * working assistant editing your text). Code in answers can still be copied.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -10,21 +12,18 @@ import { useAI } from '../../ai/useAI';
 import { useEditor } from '../../store/useEditor';
 import { useActiveSchema } from '../../hooks/useActiveSchema';
 import { useCursor } from '../../store/useCursor';
-import { useEditorActions } from '../../hooks/useEditorActions';
 import { buildXMLContext } from '../../ai/utils/contextBuilder';
-import type { AIAction, QuickAction } from '../../ai/types';
+import type { QuickAction } from '../../ai/types';
 import { ChatMessage } from './ChatMessage';
 import { ChatInput } from './ChatInput';
-import { AILoginPlaceholder } from './AILoginPlaceholder';
 import { AIActions } from './AIActions';
 import './AIPanel.css';
 
 export function AIPanel() {
-  const { state: aiState, sendMessage, clearMessages, startMockMode, applyAction, setApplyActionHandler } = useAI();
+  const { state: aiState, sendMessage, clearMessages } = useAI();
   const { state: editorState, getSelection } = useEditor();
   const schema = useActiveSchema();
   const { line: cursorLine, column: cursorColumn } = useCursor();
-  const editorActions = useEditorActions();
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [hasSelection, setHasSelection] = useState(false);
@@ -72,30 +71,6 @@ export function AIPanel() {
     return () => clearInterval(interval);
   }, [getSelection]);
 
-  // Set up the action handler. Imperative editor mutations go through
-  // `useEditorActions` so this component never touches `view.dispatch` directly.
-  useEffect(() => {
-    const handleApplyAction = (action: AIAction) => {
-      switch (action.type) {
-        case 'wrap':
-          if (action.payload.tagName) editorActions.wrapSelection(action.payload.tagName);
-          break;
-        case 'insert':
-          if (action.payload.xml) editorActions.insertAtCursor(action.payload.xml);
-          break;
-        case 'replace':
-          if (action.payload.xml) editorActions.replaceSelection(action.payload.xml);
-          break;
-        case 'navigate':
-          if (action.payload.startLine) editorActions.goToLine(action.payload.startLine);
-          break;
-        // 'explain' doesn't need an editor action
-      }
-    };
-
-    setApplyActionHandler(handleApplyAction);
-  }, [editorActions, setApplyActionHandler]);
-
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -136,19 +111,6 @@ export function AIPanel() {
     [getSelection, handleSendMessage],
   );
 
-  // Handle action from message
-  const handleApplyAction = useCallback(
-    (action: AIAction) => {
-      applyAction(action);
-    },
-    [applyAction],
-  );
-
-  // Show login placeholder if not authenticated
-  if (aiState.authStatus === 'unauthenticated') {
-    return <AILoginPlaceholder onStartMockMode={startMockMode} />;
-  }
-
   return (
     <div className="ai-panel">
       {/* Header */}
@@ -156,9 +118,7 @@ export function AIPanel() {
         <div className="ai-panel-title">
           <span className="ai-icon">🤖</span>
           <span>TEI Assistant</span>
-          {aiState.authStatus === 'mock' && (
-            <span className="mock-indicator">Mock</span>
-          )}
+          <span className="mock-indicator">Demo</span>
         </div>
         <div className="ai-panel-actions">
           {aiState.messages.length > 0 && (
@@ -173,13 +133,19 @@ export function AIPanel() {
         </div>
       </div>
 
+      {/* Always visible: this is not an AI model (v0.6.3). */}
+      <div className="ai-demo-notice" role="note" data-testid="ai-demo-notice">
+        Demo only — answers are canned samples, not from an AI model. Nothing you type is sent anywhere, and
+        nothing here changes your document.
+      </div>
+
       {/* Messages */}
       <div className="ai-messages">
         {totalMessages === 0 ? (
           <div className="ai-welcome">
-            <p>안녕하세요! TEI XML 인코딩을 도와드리겠습니다.</p>
+            <p>This panel shows what a TEI encoding assistant could look like.</p>
             <p className="ai-welcome-hint">
-              질문을 입력하거나 아래 Quick Actions를 사용해 보세요.
+              Type a question or use a Quick Action to see a sample answer.
             </p>
           </div>
         ) : (
@@ -196,11 +162,7 @@ export function AIPanel() {
               </button>
             )}
             {visibleMessages.map((message) => (
-              <ChatMessage
-                key={message.id}
-                message={message}
-                onApplyAction={handleApplyAction}
-              />
+              <ChatMessage key={message.id} message={message} />
             ))}
           </>
         )}

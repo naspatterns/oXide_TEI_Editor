@@ -4,7 +4,8 @@ import { useEditor } from '../../store/useEditor';
 import { useBatchValidation } from '../../hooks/useBatchValidation';
 import { useSchemaIntake } from '../SchemaIntake/useSchemaIntake';
 import { useToast } from '../Toast/useToast';
-import type { BatchFileResult } from '../../file/batchValidation';
+import { countCheckingLevels, type BatchFileResult } from '../../file/batchValidation';
+import { CHECKING_LEVEL_LABEL, type CheckingLevel } from '../../schema/schemaQuery';
 import type { ValidationError } from '../../types/schema';
 import { GroupedDiagnosticList } from '../Diagnostics/GroupedDiagnosticList';
 import './ProblemsPanel.css';
@@ -56,6 +57,15 @@ export function ProblemsPanel() {
   const dirtyResults = results?.filter(r => r.errors.length > 0) ?? [];
   const totalErrors = results?.reduce((n, r) => n + r.errorCount, 0) ?? 0;
   const totalWarnings = results?.reduce((n, r) => n + r.warningCount, 0) ?? 0;
+  // v0.6.3: "all valid" only when EVERY file got the full grammar check.
+  const levels = results ? countCheckingLevels(results) : null;
+  const partiallyChecked = levels ? results!.length - levels.full : 0;
+  const levelBreakdown = levels
+    ? (['full', 'limited', 'basic', 'none'] as CheckingLevel[])
+        .filter((l) => levels[l] > 0)
+        .map((l) => `${levels[l]} ${CHECKING_LEVEL_LABEL[l]}`)
+        .join(', ')
+    : '';
 
   return (
     <div className="problems-panel">
@@ -104,10 +114,19 @@ export function ProblemsPanel() {
             <span className="problems-count-error">{totalErrors} error{totalErrors === 1 ? '' : 's'}</span> ·{' '}
             <span className="problems-count-warning">{totalWarnings} warning{totalWarnings === 1 ? '' : 's'}</span>
           </div>
+          {partiallyChecked > 0 && (
+            <div className="problems-levels" data-testid="problems-levels">
+              Checking: {levelBreakdown}. Files checked without the full grammar can still contain errors.
+            </div>
+          )}
 
           {dirtyResults.length === 0 ? (
             <div className="problems-clean">
-              {batch.cancelled ? 'No problems in the files checked so far' : '✓ All files valid'}
+              {batch.cancelled
+                ? 'No problems in the files checked so far'
+                : partiallyChecked === 0
+                  ? '✓ All files valid'
+                  : `No problems found — but only ${levels!.full} of ${results.length} file${results.length === 1 ? ' was' : 's were'} fully checked`}
             </div>
           ) : (
             <div className="problems-list">
@@ -116,6 +135,11 @@ export function ProblemsPanel() {
                   <div className="problems-file-header" title={result.path}>
                     <span className="problems-file-name">{result.fileName}</span>
                     <span className="problems-file-schema">{result.schemaId}</span>
+                    {result.checkingLevel !== 'full' && (
+                      <span className="problems-file-level" title="How thoroughly this file was checked">
+                        {CHECKING_LEVEL_LABEL[result.checkingLevel]}
+                      </span>
+                    )}
                     <span className="problems-file-counts">
                       {result.errorCount > 0 && <span className="problems-count-error">{result.errorCount}✕</span>}
                       {result.warningCount > 0 && <span className="problems-count-warning">{result.warningCount}⚠</span>}

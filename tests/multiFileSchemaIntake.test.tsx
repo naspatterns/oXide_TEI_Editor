@@ -36,6 +36,10 @@ vi.mock('idb-keyval', () => ({
     idb.data.delete(k);
   }),
   keys: vi.fn(async () => [...idb.data.keys()]),
+  // One atomic read-modify-write, like an IndexedDB readwrite transaction.
+  update: vi.fn(async (k: string, updater: (old: unknown) => unknown) => {
+    idb.data.set(k, JSON.parse(JSON.stringify(updater(idb.data.get(k)))));
+  }),
 }));
 
 beforeEach(() => idb.data.clear());

@@ -38,7 +38,7 @@ function renderWorkspace() {
 }
 
 const SAMPLE_RESULTS: BatchFileResult[] = [
-  { path: 'old/a.xml', fileName: 'a.xml', schemaId: 'tei_lite', errors: [], errorCount: 0, warningCount: 0 },
+  { path: 'old/a.xml', fileName: 'a.xml', schemaId: 'tei_lite', errors: [], errorCount: 0, warningCount: 0, checkingLevel: 'full' },
 ];
 
 afterEach(() => {

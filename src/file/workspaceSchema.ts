@@ -76,9 +76,11 @@ function findByPath(files: FileTreeNode[], path: string): FileTreeNode | null {
 /**
  * Find the workspace file a schema reference points at.
  *
- * 1. the exact relative path from the declaring document, when known;
- * 2. otherwise the ONE file in the workspace with that file name
- *    (case-insensitive). An ambiguous name resolves to nothing — guessing
+ * 1. the exact relative path from the declaring document, when the
+ *    document's workspace path is known and `href` is a relative reference —
+ *    nothing else then (v0.6.3);
+ * 2. otherwise (a URL or absolute path, or a document outside the folder)
+ *    the ONE file in the workspace with that file name (case-insensitive). An ambiguous name resolves to nothing — guessing
  *    between two schemas would validate against the wrong one.
  */
 export function findSchemaNode(
@@ -92,8 +94,10 @@ export function findSchemaNode(
   if (docPath) {
     const target = resolveWorkspacePath(docPath, href);
     if (target) {
-      const exact = findByPath(files, target);
-      if (exact) return exact;
+      // v0.6.3: the document's relative reference is authoritative. A
+      // same-named file elsewhere in the folder is a different schema, not a
+      // fallback (it used to be picked by its name alone).
+      return findByPath(files, target);
     }
   }
 

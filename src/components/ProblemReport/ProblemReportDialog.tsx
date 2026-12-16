@@ -45,6 +45,7 @@ function ProblemReportContent({ onClose }: { onClose: () => void }) {
       serviceWorker: Boolean(navigator.serviceWorker?.controller),
       fileSystemAccess: 'showDirectoryPicker' in window,
       schemaId: doc?.schemaId ?? null,
+      schemaSource: doc?.schemaSource,
       schema,
       document: doc ? { content: doc.content, errors: doc.errors } : null,
       openTabs: multiTabState.tabOrder.length,

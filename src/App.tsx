@@ -32,10 +32,8 @@ import type { Command } from './components/CommandPalette/CommandPalette';
 import { openFile, isUserCancelledError } from './file/fileSystemAccess';
 import { useDocumentSave } from './hooks/useDocumentSave';
 import { startAutoSave, stopAutoSave, saveSnapshotToIDB, loadRecoverableSnapshots, initAutosaveLiveness, type RecoverableSnapshot, type AutosavedDocument } from './file/autoSave';
-import { createNewDocument } from './types/workspace';
-import { recoverDocuments } from './file/recovery';
+import { autosavedDocumentOf, recoverDocuments, recoveredDocument } from './file/recovery';
 import { useConfirmedTabClose } from './hooks/useConfirmedTabClose';
-import { detectSchemaIdFromContent } from './utils/schemaDetector';
 import { SchemaIntakeProvider } from './components/SchemaIntake/SchemaIntake';
 import { useSchemaIntake } from './components/SchemaIntake/useSchemaIntake';
 import { undo, redo } from '@codemirror/commands';
@@ -290,7 +288,8 @@ function EditorLayout() {
     (): AutosavedDocument[] =>
       openDocumentsRef.current
         .filter(doc => doc.isDirty)
-        .map(doc => ({ fileName: doc.fileName, content: doc.content })),
+        // A schema the user chose survives a crash (v0.6.3).
+        .map(autosavedDocumentOf),
     [],
   );
 
@@ -353,9 +352,9 @@ function EditorLayout() {
   const handleRecoverDocuments = useCallback(async (documents: AutosavedDocument[]): Promise<RecoverOutcome> => {
     // Recover into NEW tabs (never overwrite whatever is currently active)
     // and keep them dirty — the recovered content exists nowhere on disk.
-    // schemaId is re-detected from the content's xml-model PI: autosave
-    // deliberately does not persist it (a manual override without a PI is
-    // lost across recovery — acceptable).
+    // schemaId is re-detected from the content's xml-model PI unless the
+    // user had chosen one for the document — that choice is in the snapshot
+    // and restored as such (v0.6.3).
     // Each document is guarded so one that can't be processed can't abort
     // recovery of the rest (audit #11). This instance's own snapshot (with
     // the recovered documents) is stored BEFORE RecoveryDialog deletes the
@@ -363,13 +362,7 @@ function EditorLayout() {
     // lose them (v0.6.2).
     const { opened, failed, persisted } = await recoverDocuments(documents, {
       open: saved => {
-        const doc = createNewDocument(
-          saved.fileName ?? 'Recovered.xml',
-          saved.content,
-          detectSchemaIdFromContent(saved.content) ?? 'tei_lite',
-        );
-        doc.isDirty = true;
-        openTab(doc);
+        openTab(recoveredDocument(saved));
       },
       dirtySnapshot: collectDirtySnapshot,
       persist: snapshot => saveSnapshotToIDB(snapshot, handleAutosaveError),

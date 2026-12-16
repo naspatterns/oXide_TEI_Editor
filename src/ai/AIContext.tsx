@@ -5,14 +5,13 @@
  * Follows the same pattern as EditorContext and SchemaContext.
  */
 
-import { useReducer, useCallback, useRef, useMemo, type ReactNode } from 'react';
+import { useReducer, useCallback, useMemo, type ReactNode } from 'react';
 import type {
   AIState,
   AIMessage,
   AuthStatus,
   AIProvider,
   XMLContext,
-  AIAction,
 } from './types';
 import { getProvider } from './providers';
 import { parseAIResponse } from './utils/responseParser';
@@ -90,15 +89,6 @@ function reducer(state: AIState, action: Action): AIState {
 export function AIProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
 
-  // Store the apply action handler in a ref so it survives re-renders
-  // and can be updated imperatively by a child component (AIPanel) without
-  // triggering a re-render cascade across all AI consumers.
-  const applyActionHandlerRef = useRef<((action: AIAction) => void) | null>(null);
-
-  const setApplyActionHandler = useCallback((handler: (action: AIAction) => void) => {
-    applyActionHandlerRef.current = handler;
-  }, []);
-
   const generateMessageId = useCallback(() => {
     return `msg-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
   }, []);
@@ -172,41 +162,13 @@ export function AIProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'CLEAR_MESSAGES' });
   }, []);
 
-  const startMockMode = useCallback(() => {
-    dispatch({ type: 'SET_AUTH_STATUS', status: 'mock' });
-    dispatch({ type: 'SET_PROVIDER', provider: 'mock' });
-    dispatch({
-      type: 'SET_USER',
-      user: { name: 'Guest (Mock Mode)' },
-    });
-  }, []);
-
-  const logout = useCallback(() => {
-    dispatch({ type: 'SET_AUTH_STATUS', status: 'unauthenticated' });
-    dispatch({ type: 'SET_USER', user: null });
-    dispatch({ type: 'CLEAR_MESSAGES' });
-  }, []);
-
-  const applyAction = useCallback((action: AIAction) => {
-    const handler = applyActionHandlerRef.current;
-    if (handler) {
-      handler(action);
-    } else {
-      console.warn('No apply action handler set');
-    }
-  }, []);
-
   const value = useMemo(
     () => ({
       state,
       sendMessage,
       clearMessages,
-      startMockMode,
-      logout,
-      applyAction,
-      setApplyActionHandler,
     }),
-    [state, sendMessage, clearMessages, startMockMode, logout, applyAction, setApplyActionHandler],
+    [state, sendMessage, clearMessages],
   );
 
   return <AIContext.Provider value={value}>{children}</AIContext.Provider>;

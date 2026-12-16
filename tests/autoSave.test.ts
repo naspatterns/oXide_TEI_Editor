@@ -31,6 +31,7 @@ vi.mock('idb-keyval', () => ({
   set: vi.fn(),
   del: vi.fn(),
   keys: vi.fn(),
+  update: vi.fn(),
 }));
 
 const mockGet = vi.mocked(get);

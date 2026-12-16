@@ -6,6 +6,7 @@ import { flattenFileNodes, runBatchValidation } from '../file/batchValidation';
 import { readFileContent } from '../file/fileSystemAccess';
 import { collectWorkspaceSchemaFiles, findSchemaNode } from '../file/workspaceSchema';
 import { schemaEngine } from '../schema/SchemaEngine';
+import { schemaSourceFingerprint } from '../utils/contentFingerprint';
 import {
   detectSchemaDeclarations,
   findCustomSchemaDeclaration,
@@ -63,13 +64,14 @@ export function useBatchValidation(): () => Promise<void> {
           return builtin;
         }
 
-        const registered = resolveSchema(schemaId);
-        if (registered) return registered;
         if (projectSchemas.has(schemaId)) return projectSchemas.get(schemaId) ?? null;
+        const registered = resolveSchema(schemaId);
 
         // The document declares a project schema: look for the file in the
-        // workspace (relative to the document) and load it.
-        let info: SchemaInfo | null = null;
+        // workspace (relative to the document) and load it. v0.6.3: a file in
+        // the folder also wins over a stored copy of the same name whose
+        // content differs (it used to be ignored once anything was registered).
+        let info: SchemaInfo | null = registered;
         const declaration = findCustomSchemaDeclaration(detectSchemaDeclarations(file.content));
         const node = declaration ? findSchemaNode(state.fileTree, file.path, declaration.href) : null;
         if (declaration && node) {
@@ -79,18 +81,21 @@ export function useBatchValidation(): () => Promise<void> {
             const companions = await collectWorkspaceSchemaFiles(state.fileTree, node.path, rngXml, (n) =>
               readFileContent(n.handle as FileSystemFileHandle),
             );
-            info = await schemaEngine.loadCustomRng(rngXml, schemaNameFromFileName(declaration.href), node.name, {
-              companions,
-              mainPath: node.path,
-              exactPaths: true,
-            });
-            registerCustomSchema(info, {
-              rngXml,
-              fileName: node.name,
-              ...(companions.length > 0 ? { companions, mainPath: node.path } : {}),
-            });
+            if (!registered || registered.sourceFingerprint !== schemaSourceFingerprint(rngXml, companions)) {
+              info = await schemaEngine.loadCustomRng(rngXml, schemaNameFromFileName(declaration.href), node.name, {
+                companions,
+                mainPath: node.path,
+                exactPaths: true,
+              });
+              registerCustomSchema(info, {
+                rngXml,
+                fileName: node.name,
+                ...(companions.length > 0 ? { companions, mainPath: node.path } : {}),
+              });
+            }
           } catch {
-            info = null; // unusable schema file — reported per document as "not loaded"
+            // unusable schema file — the registered copy (if any) is used;
+            // otherwise reported per document as "not loaded"
           }
         }
         projectSchemas.set(schemaId, info);

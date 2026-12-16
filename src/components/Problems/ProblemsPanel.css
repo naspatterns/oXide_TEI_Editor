@@ -131,3 +131,20 @@
   border-left: 3px solid var(--color-warning);
   border-bottom: 1px solid var(--color-border);
 }
+
+/* How thoroughly the files were checked (v0.6.3) */
+.problems-levels {
+  padding: 4px 10px 6px;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.problems-file-level {
+  font-size: 10px;
+  color: var(--color-text-secondary);
+  border: 1px dashed var(--color-border);
+  border-radius: 3px;
+  padding: 0 4px;
+  flex-shrink: 0;
+}

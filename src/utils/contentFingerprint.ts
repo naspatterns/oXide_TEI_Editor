@@ -21,3 +21,13 @@ export function contentFingerprint(text: string): string {
   const hash = 4294967296 * (2097151 & h2) + (h1 >>> 0);
   return `${text.length}:${hash.toString(36)}`;
 }
+
+/**
+ * Fingerprint of a schema's source: the main file plus the files it includes
+ * (by content, in a fixed order — their paths differ between an upload set
+ * and a workspace folder). Tells whether a stored/uploaded copy is the same
+ * schema as a file in the open folder (v0.6.3).
+ */
+export function schemaSourceFingerprint(main: string, companions: readonly { text: string }[] = []): string {
+  return contentFingerprint([main, ...companions.map((c) => c.text).sort()].join('\u0000'));
+}

@@ -10,7 +10,7 @@
  * persistence must never break loading a schema for the current session.
  */
 
-import { get, set } from 'idb-keyval';
+import { get, update } from 'idb-keyval';
 import type { RngFile } from './relaxng';
 
 const STORE_KEY = 'tei-editor-custom-schemas';
@@ -79,9 +79,31 @@ export async function loadStoredSchemas(): Promise<StoredSchema[]> {
   }
 }
 
-// Writes are read-modify-write of one list: run them one at a time, so a
-// removal right after an upload (or two quick uploads) cannot overwrite each
-// other's result.
+/** Identity of a stored record, for messages (no source text). */
+export interface StoredSchemaRef {
+  id: string;
+  name: string;
+  fileName: string;
+}
+
+export type SaveStoredSchemaResult =
+  | { stored: true; /** Records dropped to stay within MAX_STORED_SCHEMAS. */ evicted: StoredSchemaRef[] }
+  | { stored: false; reason: 'too-large' | 'storage'; evicted: [] };
+
+function refOf(record: StoredSchema): StoredSchemaRef {
+  return { id: record.id, name: record.name, fileName: record.fileName };
+}
+
+/** The stored list as written, tolerating anything unexpected in the slot. */
+function asList(raw: unknown): StoredSchema[] {
+  return Array.isArray(raw) ? raw.filter(isStoredSchema) : [];
+}
+
+// Within ONE page, writes still run one at a time (a removal right after an
+// upload is applied after it). ACROSS tabs, each write is a single IndexedDB
+// readwrite transaction (`update`), so two tabs storing schemas at the same
+// time cannot overwrite each other's record (v0.6.3: they used to — read in
+// tab A, read in tab B, write A, write B → A's schema lost).
 let writeQueue: Promise<unknown> = Promise.resolve();
 function enqueueWrite<T>(write: () => Promise<T>): Promise<T> {
   const run = writeQueue.then(write, write);
@@ -89,16 +111,26 @@ function enqueueWrite<T>(write: () => Promise<T>): Promise<T> {
   return run;
 }
 
-/** Remember a schema across reloads. Resolves false when it was not stored. */
-export async function saveStoredSchema(record: Omit<StoredSchema, 'savedAt'>): Promise<boolean> {
-  if (storedSchemaSize(record) > MAX_SOURCE_LENGTH) return false;
-  return enqueueWrite(async () => {
+/**
+ * Remember a schema across reloads. Never throws: the result says whether it
+ * was stored, and which older schemas were dropped to make room — the caller
+ * tells the user (v0.6.3; both used to be silent).
+ */
+export async function saveStoredSchema(record: Omit<StoredSchema, 'savedAt'>): Promise<SaveStoredSchemaResult> {
+  if (storedSchemaSize(record) > MAX_SOURCE_LENGTH) return { stored: false, reason: 'too-large', evicted: [] };
+  return enqueueWrite(async (): Promise<SaveStoredSchemaResult> => {
+    let evicted: StoredSchemaRef[] = [];
     try {
-      const list = await loadStoredSchemas();
-      await set(STORE_KEY, upsertStoredSchema(list, { ...record, savedAt: Date.now() }));
-      return true;
+      await update<unknown>(STORE_KEY, (raw) => {
+        const list = asList(raw);
+        const next = upsertStoredSchema(list, { ...record, savedAt: Date.now() });
+        const kept = new Set(next.map((s) => s.id));
+        evicted = list.filter((s) => !kept.has(s.id)).map(refOf);
+        return next;
+      });
+      return { stored: true, evicted };
     } catch {
-      return false;
+      return { stored: false, reason: 'storage', evicted: [] };
     }
   });
 }
@@ -107,12 +139,7 @@ export async function saveStoredSchema(record: Omit<StoredSchema, 'savedAt'>): P
 export async function removeStoredSchema(id: string): Promise<void> {
   return enqueueWrite(async () => {
     try {
-      const list = await loadStoredSchemas();
-      if (!list.some((s) => s.id === id)) return;
-      await set(
-        STORE_KEY,
-        list.filter((s) => s.id !== id),
-      );
+      await update<unknown>(STORE_KEY, (raw) => asList(raw).filter((s) => s.id !== id));
     } catch {
       // storage unavailable — nothing to forget
     }

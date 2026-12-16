@@ -9,6 +9,7 @@ import { builtinSchemaName, isCustomSchemaId } from '../../utils/schemaDetector'
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { GroupedDiagnosticList } from '../Diagnostics/GroupedDiagnosticList';
 import { groupDiagnostics } from '../../utils/diagnosticGroups';
+import { checkingLevelForDiagnostics } from '../../schema/schemaQuery';
 import './StatusBar.css';
 
 export function StatusBar() {
@@ -17,11 +18,17 @@ export function StatusBar() {
   const { pickSchemaFile } = useSchemaIntake();
   // The document declares its own schema file, and that file is not loaded:
   // only well-formedness is being checked — say so instead of "Valid".
-  const activeSchemaId = getActiveDocument()?.schemaId;
-  const missingSchemaName = !schema && isCustomSchemaId(activeSchemaId) ? activeSchemaId!.replace(/^custom_/, '') : null;
+  const activeDocument = getActiveDocument();
+  const activeSchemaId = activeDocument?.schemaId;
   // A built-in schema that failed to load (e.g. TEI All offline): same
   // well-formedness-only state, plus a retry.
-  const { schemaLoadErrors, ensureSchema } = useSchema();
+  const { schemaLoadErrors, ensureSchema, customSchemasRestored } = useSchema();
+  // Schemas stored by earlier sessions are still being restored right after
+  // start: a declared custom schema is then "loading", not "not loaded"
+  // (v0.6.3 — the warning used to flash on every start).
+  const restoringCustom = !schema && isCustomSchemaId(activeSchemaId) && !customSchemasRestored;
+  const missingSchemaName =
+    !schema && isCustomSchemaId(activeSchemaId) && customSchemasRestored ? activeSchemaId!.replace(/^custom_/, '') : null;
   const failedSchemaId = activeSchemaId ?? 'tei_lite';
   const schemaLoadError = !schema && !missingSchemaName ? schemaLoadErrors[failedSchemaId] : undefined;
   // A built-in schema that loaded WITHOUT its official grammar (the grammar
@@ -44,6 +51,10 @@ export function StatusBar() {
     }
   }, [ensureSchema, failedSchemaId]);
   const notCheckedAgainstSchema = missingSchemaName !== null || schemaLoadError !== undefined;
+  // No schema yet, and it neither failed nor is missing: still loading.
+  const schemaPending = !schema && !notCheckedAgainstSchema;
+  // No schema declared: TEI Lite is ASSUMED — say so (v0.6.3).
+  const assumedSchema = activeDocument?.schemaSource === 'default';
   // Cursor lives in its own context so typing/clicking does not re-render
   // every editor consumer. See C7 in CHANGELOG.
   const { line: cursorLine, column: cursorColumn } = useCursor();
@@ -56,6 +67,8 @@ export function StatusBar() {
   const truncated = problems.length < state.errors.length && state.errors.some((e) => e.notice === 'truncated');
   const limitedNotice = state.errors.find((e) => e.notice === 'limited');
   const errorCount = problems.length;
+  // What the verdict below is worth (v0.6.3): only a full check is "Valid".
+  const level = checkingLevelForDiagnostics(schema, state.errors);
   const countLabel = truncated ? `${errorCount}+` : String(errorCount);
   // Only needed for the summary ("in N kinds"); grouping 1,000 is cheap.
   const kindCount = useMemo(() => (errorCount > 1 ? groupDiagnostics(problems).length : errorCount), [problems, errorCount]);
@@ -109,23 +122,44 @@ export function StatusBar() {
                 {kindCount < errorCount ? `All (${kindCount} kind${kindCount !== 1 ? 's' : ''})…` : 'All…'}
               </button>
             </>
+          ) : schemaPending ? (
+            <span className="statusbar-validating" data-testid="statusbar-verdict" data-level="pending">
+              {restoringCustom ? 'Restoring stored schemas…' : 'Loading schema…'}
+            </span>
+          ) : notCheckedAgainstSchema || limitedNotice ? (
+            <span
+              className="statusbar-wellformed"
+              data-testid="statusbar-verdict"
+              data-level={level}
+              aria-label={
+                limitedNotice && !notCheckedAgainstSchema
+                  ? 'Document is well-formed; not checked against the schema'
+                  : 'Document is well-formed; schema not loaded'
+              }
+            >
+              {limitedNotice && !notCheckedAgainstSchema
+                ? 'Well-formed (not checked against the schema)'
+                : 'Well-formed (not checked against a schema)'}
+            </span>
+          ) : level === 'full' ? (
+            <span className="statusbar-valid" data-testid="statusbar-verdict" data-level="full" aria-label="Document is valid">
+              Valid
+            </span>
           ) : (
-            notCheckedAgainstSchema || limitedNotice ? (
-              <span
-                className="statusbar-wellformed"
-                aria-label={
-                  limitedNotice && !notCheckedAgainstSchema
-                    ? 'Document is well-formed; not checked against the schema'
-                    : 'Document is well-formed; schema not loaded'
-                }
-              >
-                {limitedNotice && !notCheckedAgainstSchema
-                  ? 'Well-formed (not checked against the schema)'
-                  : 'Well-formed (not checked against a schema)'}
-              </span>
-            ) : (
-              <span className="statusbar-valid" aria-label="Document is valid">Valid</span>
-            )
+            // Checked, but not with the full grammar: never a plain "Valid".
+            <span
+              className="statusbar-wellformed"
+              data-testid="statusbar-verdict"
+              data-level={level}
+              aria-label={`No errors found; ${level === 'limited' ? 'limited' : 'basic'} checking only`}
+              title={
+                level === 'limited'
+                  ? 'The full grammar is not available, so simpler rules were used — some errors can be missed.'
+                  : 'This schema has no usable grammar, so simpler rules were used — some errors can be missed.'
+              }
+            >
+              No errors found ({level === 'limited' ? 'limited' : 'basic'} checking)
+            </span>
           )}
         </div>
         <div className="statusbar-center" aria-label="Current file">
@@ -180,8 +214,17 @@ export function StatusBar() {
             </span>
           )}
           {schema && (
-            <span className="statusbar-schema" aria-label={`Schema: ${schema.name} with ${schema.elements.length} elements`}>
-              {schema.name} ({schema.elements.length})
+            <span
+              className={`statusbar-schema${assumedSchema ? ' statusbar-schema-assumed' : ''}`}
+              data-testid="statusbar-schema"
+              aria-label={`Schema: ${schema.name} with ${schema.elements.length} elements${assumedSchema ? ' (assumed: the document declares no schema)' : ''}`}
+              title={
+                assumedSchema
+                  ? `The document declares no schema (no <?xml-model?>), so ${schema.name} is assumed. Choose a schema in the toolbar and use "Write to document" to declare it.`
+                  : undefined
+              }
+            >
+              {schema.name} ({schema.elements.length}){assumedSchema ? ' — assumed, none declared' : ''}
             </span>
           )}
           {basicChecking && (

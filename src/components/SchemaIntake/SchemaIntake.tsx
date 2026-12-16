@@ -15,6 +15,7 @@ import {
   SchemaLoadError,
 } from '../../schema/schemaFile';
 import { readFileContent } from '../../file/fileSystemAccess';
+import { schemaSourceFingerprint } from '../../utils/contentFingerprint';
 import { findDocumentForHandle } from '../../file/fileIdentity';
 import { collectWorkspaceSchemaFiles, findSchemaNode } from '../../file/workspaceSchema';
 import { splitSchemaFileSet } from '../../schema/schemaFileSet';
@@ -188,14 +189,21 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
       const custom = findCustomSchemaDeclaration(declarations);
       if (!custom) return;
       const id = customSchemaIdForFileName(custom.href);
-      if (latest.current.schemasById[id]) return;
+      const registered = latest.current.schemasById[id];
 
       // The project folder is open: the schema file is probably right there.
+      // v0.6.3: it also wins over a stored/uploaded copy of the same name
+      // whose content differs (the file in the folder was edited since).
       const node = findSchemaNode(latest.current.fileTree, filePath, custom.href);
       if (node) {
         try {
-          const text = await readFileContent(node.handle as FileSystemFileHandle);
+          const read = (n: FileTreeNode) => readFileContent(n.handle as FileSystemFileHandle);
+          const text = await read(node);
           if (isRelaxNgSchema(text, node.name)) {
+            if (registered) {
+              const companions = await collectWorkspaceSchemaFiles(latest.current.fileTree, node.path, text, read);
+              if (registered.sourceFingerprint === schemaSourceFingerprint(text, companions)) return;
+            }
             await loadSchemaText(text, node.name, {
               assign: 'none',
               name: schemaNameFromFileName(custom.href),
@@ -204,9 +212,10 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
             return;
           }
         } catch {
-          // unreadable — fall through to the prompt
+          // unreadable — fall through
         }
       }
+      if (registered) return;
 
       // Stored schemas may still be restoring right after startup.
       if (!latest.current.restored || promptedMissing.current.has(id)) return;

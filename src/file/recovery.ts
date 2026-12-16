@@ -1,4 +1,35 @@
 import type { AutosavedDocument } from './autoSave';
+import { createNewDocument, type OpenDocument } from '../types/workspace';
+import { detectSchemaAssignment } from '../utils/schemaDetector';
+
+/**
+ * What the autosave snapshot keeps of a dirty document: its text, and the
+ * schema only when the USER chose it (v0.6.3) — a declared or assumed schema
+ * is re-detected from the text on recovery.
+ */
+export function autosavedDocumentOf(doc: {
+  fileName: string | null;
+  content: string;
+  schemaId?: string;
+  schemaSource?: OpenDocument['schemaSource'];
+}): AutosavedDocument {
+  return {
+    fileName: doc.fileName,
+    content: doc.content,
+    ...(doc.schemaSource === 'user' && doc.schemaId ? { schemaId: doc.schemaId, schemaSource: 'user' as const } : {}),
+  };
+}
+
+/** A recovered document as a new, dirty tab (its text exists nowhere on disk). */
+export function recoveredDocument(saved: AutosavedDocument): OpenDocument {
+  const { schemaId, schemaSource } =
+    saved.schemaSource === 'user' && saved.schemaId
+      ? { schemaId: saved.schemaId, schemaSource: 'user' as const }
+      : detectSchemaAssignment(saved.content);
+  const doc = createNewDocument(saved.fileName ?? 'Recovered.xml', saved.content, schemaId, schemaSource);
+  doc.isDirty = true;
+  return doc;
+}
 
 export interface RecoveryResult {
   opened: AutosavedDocument[];
@@ -37,7 +68,7 @@ export async function recoverDocuments(
   }
   const persisted = await deps.persist([
     ...deps.dirtySnapshot(),
-    ...opened.map((d) => ({ fileName: d.fileName, content: d.content })),
+    ...opened.map(autosavedDocumentOf),
   ]);
   return { opened, failed, persisted };
 }

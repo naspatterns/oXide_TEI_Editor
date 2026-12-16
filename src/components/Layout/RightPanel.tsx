@@ -58,9 +58,10 @@ export function RightPanel() {
         <button
           className={`right-panel-tab ${mode === 'ai' ? 'right-panel-tab-active' : ''}`}
           onClick={() => handleModeChange('ai')}
-          title="AI Assistant for TEI encoding"
+          title="Demo of an AI assistant — canned sample answers, not an AI model"
+          aria-label="AI demo (sample answers, not an AI model)"
         >
-          AI ✨
+          AI (demo)
         </button>
       </div>
       <div className="right-panel-content">

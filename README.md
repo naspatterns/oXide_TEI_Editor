@@ -16,14 +16,16 @@ The editor was developed to provide digital humanities researchers with a free, 
 
 ## Features
 
-- Schema-aware autocompletion based on cursor context
-- Real-time XML validation with inline error markers
-- Multi-tab document editing
-- XML outline tree with click-to-navigate
-- TEI to HTML preview
-- Opening/closing tag synchronization
-- Dark and light themes
-- PWA support for offline use
+- **Validation against the real grammar** — documents are checked with a RELAX NG engine against the official TEI Lite / TEI All grammars or your own schema, with results that agree with `xmllint --relaxng`; errors are underlined, listed, and grouped by kind. The status bar says how thoroughly a document was checked: *Valid* only after a full grammar check; *limited* or *basic checking* otherwise; *well-formed only* when the schema is missing.
+- **The schema follows the document** — read from its `<?xml-model?>` declaration, also while you edit it. Choose another schema in the toolbar for one document, and **Write to document** to declare it in the file. When nothing is declared, TEI Lite is assumed and shown as an assumption.
+- **Schematron** — rules embedded in the schema (ODD constraints, XPath 1.0) and a separate project rule file (**Rules…**).
+- **Project folders** (Chrome/Edge) — file tree, schemas found next to the documents, and **Validate workspace** for the whole corpus (Problems panel).
+- Schema-aware autocompletion, opening/closing tag sync, quick wrap-in-tag menu
+- Multi-tab editing with crash recovery (autosave in the browser), save-conflict detection
+- Outline tree, breadcrumb, XPath search, TEI → HTML preview
+- Command palette, keyboard shortcuts (Help → Keyboard Shortcuts), light/dark themes
+- Works offline and installs as an app (PWA); nothing is uploaded — files stay on your computer
+- An **AI panel demo**: it shows canned sample answers, not an AI model, and never changes your document
 
 ## Quick Start
 
@@ -74,13 +76,11 @@ npm run dev
 
 | Schema | Elements | Description |
 |--------|----------|-------------|
-| TEI Lite | 140 | Official TEI Lite |
-| TEI All | 588 | Full TEI P5 |
-| Custom RNG | User-defined | **Load…** button, drag & drop, or automatic from an open project folder |
+| TEI Lite | 140 | Official TEI Lite grammar |
+| TEI All | 588 | Official TEI All grammar (TEI P5) |
+| Your own RELAX NG | any | **Load…** button, drag & drop, or found automatically in an open project folder |
 
-> **Custom schemas:** a document that declares `<?xml-model href=".../project.rng"?>` is matched to the loaded file of that name; loaded schemas are remembered across reloads, and Schematron rules embedded in the schema (ODD constraints) are applied when they are XPath 1.0. The schema must be RELAX NG in XML syntax; a schema split over several files (`<include>` / `<externalRef>`) works when you select (or drop) all of its files together, or when the schema sits in the project folder you opened — a missing file is named, never silently skipped. Files are never downloaded from the web, so a schema that refers to `http://…` URLs needs those files supplied locally too. RNC, XSD and DTD are not supported. Validation follows `xmllint --relaxng`: ID/IDREF/IDREFS attributes are checked (unique IDs, references that point to an ID), as are XSD date and number facets; datatype features it cannot evaluate with certainty (for example `anyURI` syntax, `\i`/`\c` in patterns) are accepted.
->
-> **Note:** Custom RNG schemas must be TEI conformant. Non-TEI schemas (e.g., DocBook, DITA) are not supported by the validator.
+Any RELAX NG schema in XML syntax works, TEI-based or not. A document that declares `<?xml-model href="…/project.rng"?>` uses the loaded file of that name; uploaded schemas are remembered in the browser (up to 8 — the app tells you when one is dropped, and lists any it could not restore under **Uploaded…**). When the project folder holds a newer version of a remembered schema, the folder's file is used. A schema split over several files (`<include>` / `<externalRef>`) works when you select or drop all its files together, or when it sits in the opened folder; a missing file is named, never skipped. Files are never downloaded from the web. RNC, XSD and DTD are not supported. Datatype details the engine cannot decide with certainty (for example `anyURI` syntax) are accepted rather than guessed.
 
 ## Changelog
 

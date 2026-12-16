@@ -49,6 +49,13 @@ const SELF_KEY = `${AUTOSAVE_PREFIX}:${INSTANCE_ID}`;
 export interface AutosavedDocument {
   fileName: string | null;
   content: string;
+  /**
+   * A schema the USER chose for this document (selector / loading a file for
+   * it) — recovery restores it instead of re-detecting (v0.6.3). Absent when
+   * the schema follows the document's own declaration.
+   */
+  schemaId?: string;
+  schemaSource?: 'user';
 }
 
 /** The record this instance writes to IndexedDB. */

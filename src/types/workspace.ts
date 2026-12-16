@@ -4,6 +4,9 @@
 
 import type { ValidationError } from './schema';
 
+/** Where an open document's schema id came from (v0.6.3). */
+export type SchemaSource = 'declared' | 'default' | 'user';
+
 /**
  * Represents a single open document (tab) in the editor.
  * Each document maintains its own independent state.
@@ -37,10 +40,19 @@ export interface OpenDocument {
    * Schema this document validates/completes against — a built-in id
    * ('tei_lite' | 'tei_all') or a custom id ('custom_<name>'). Undefined
    * (e.g. docs created before this field existed) resolves to the default
-   * 'tei_lite'. Not persisted by autosave: recovery re-detects it from the
-   * document's own xml-model declaration.
+   * 'tei_lite'. A choice made by the user (`schemaSource: 'user'`) is kept in
+   * the autosave snapshot; otherwise recovery re-detects it (v0.6.3).
    */
   schemaId?: string;
+  /**
+   * Where `schemaId` came from (v0.6.3):
+   * - 'declared' — the document's own xml-model declaration;
+   * - 'default'  — nothing declared, TEI Lite assumed (shown as an assumption);
+   * - 'user'     — chosen in the schema selector / by loading a schema file
+   *                for this document; re-detection never overrides it.
+   * Undefined (older code paths, tests) behaves like 'declared'.
+   */
+  schemaSource?: SchemaSource;
   /**
    * Fingerprint (contentFingerprint) of the text that was last read from or
    * written to `fileHandle` — i.e. what this tab believes is on disk. Saving
@@ -118,6 +130,7 @@ export function createNewDocument(
   fileName: string = 'Untitled.xml',
   content: string = '',
   schemaId?: string,
+  schemaSource?: SchemaSource,
 ): OpenDocument {
   return {
     id: generateDocumentId(),
@@ -132,5 +145,6 @@ export function createNewDocument(
     isValidating: false,
     documentVersion: 0,
     schemaId,
+    ...(schemaSource ? { schemaSource } : {}),
   };
 }

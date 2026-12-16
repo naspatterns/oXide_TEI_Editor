@@ -12,7 +12,7 @@ import type { FileTreeNode } from '../types/workspace';
 import type { SchemaInfo, ValidationError } from '../types/schema';
 import { validateXml } from '../schema/xmlValidator';
 import { validateSchematron, type SchematronSchema } from '../schema/schematron';
-import { getActiveEmbeddedRules } from '../schema/schemaQuery';
+import { checkingLevelForDiagnostics, getActiveEmbeddedRules, type CheckingLevel } from '../schema/schemaQuery';
 import { isRelaxNgSchema } from '../schema/schemaFile';
 import { builtinSchemaName, detectSchemaIdFromContent, isCustomSchemaId } from '../utils/schemaDetector';
 import { readFileContent } from './fileSystemAccess';
@@ -26,6 +26,18 @@ export interface BatchFileResult {
   errors: ValidationError[];
   errorCount: number;
   warningCount: number;
+  /**
+   * How thoroughly the file was checked (v0.6.3): a corpus is only "all
+   * valid" when every file was checked at the `full` level.
+   */
+  checkingLevel: CheckingLevel;
+}
+
+/** Number of checked files per checking level. */
+export function countCheckingLevels(results: readonly BatchFileResult[]): Record<CheckingLevel, number> {
+  const counts: Record<CheckingLevel, number> = { full: 0, limited: 0, basic: 0, none: 0 };
+  for (const r of results) counts[r.checkingLevel]++;
+  return counts;
 }
 
 /**
@@ -80,6 +92,7 @@ export async function runBatchValidation(
 
     let errors: ValidationError[];
     let schemaId = 'tei_lite';
+    let level: CheckingLevel = 'none';
 
     try {
       // FileTreeNode.handle is typed FileSystemHandle; file nodes always
@@ -95,6 +108,7 @@ export async function runBatchValidation(
       schemaId = detectSchemaIdFromContent(content) ?? 'tei_lite';
       const schema = await resolveSchema(schemaId, { path: node.path, content });
       errors = validateXml(content, schema);
+      level = checkingLevelForDiagnostics(schema, errors);
       if (!schema) {
         // Never a silent pass: say that only well-formedness was checked —
         // for an undeclared project schema AND for a built-in that failed to
@@ -131,6 +145,7 @@ export async function runBatchValidation(
       errors,
       errorCount: errors.filter(e => e.severity === 'error').length,
       warningCount: errors.filter(e => e.severity === 'warning').length,
+      checkingLevel: level,
     });
 
     // Yield to the UI thread between files so a large corpus doesn't

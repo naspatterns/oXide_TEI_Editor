@@ -158,6 +158,14 @@ export interface SchemaInfo {
   grammarLoadError?: string;
   /** File the schema was loaded from (custom schemas only). */
   sourceFileName?: string;
+  /** Workspace path of that file, when it was loaded from the open folder (v0.6.3). */
+  workspacePath?: string;
+  /**
+   * Fingerprint of the source files (custom schemas only, v0.6.3 —
+   * `schemaSourceFingerprint`): a stored copy is replaced by a workspace file
+   * of the same name only when their contents differ.
+   */
+  sourceFingerprint?: string;
   /** Number of files a multi-file custom schema was assembled from (v0.6.0). */
   sourceFileCount?: number;
   /** Schematron rules embedded in the RELAX NG schema, if any. */

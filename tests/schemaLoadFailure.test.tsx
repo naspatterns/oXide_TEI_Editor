@@ -28,6 +28,7 @@ vi.mock('idb-keyval', () => ({
   set: vi.fn(async () => undefined),
   del: vi.fn(async () => undefined),
   keys: vi.fn(async () => []),
+  update: vi.fn(async () => undefined),
 }));
 
 afterEach(() => {

@@ -5,6 +5,82 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.3] - 2026-12-16 — Honest state
+
+A patch release about saying what was actually checked, and with which
+schema: checking levels, uploaded schemas that could not be kept or
+restored, the schema following the document's own declaration, and an AI
+panel that no longer pretends to be an assistant.
+
+### Fixed
+
+- **"Valid" only when the full grammar ran.** Every check now has a level:
+  fully checked (the schema's RELAX NG grammar), limited (the grammar could
+  not be loaded, or the document uses entities that cannot be expanded),
+  basic (an uploaded schema whose grammar could not be compiled — element and
+  attribute tables only) or not checked against a schema. The status bar
+  says "Valid" only for a fully checked document and "No errors found
+  (limited checking)" / "(basic checking)" otherwise. While a schema is
+  loading it says "Loading schema…".
+- **Workspace validation says how much was checked.** The Problems panel
+  counts files per level ("Checking: 3 fully checked, 1 basic checking …")
+  and shows each file's level. "✓ All files valid" appears only when every
+  file was fully checked; otherwise "No problems found — but only N of M
+  files were fully checked".
+- **Problem reports** include the checking level, the grammar load error
+  (masked like the other text) and whether the schema was declared, assumed
+  or chosen by hand.
+- **Uploaded schemas that cannot be restored are listed.** A stored schema
+  that fails to load after a reload (for example a partial multi-file schema
+  saved by v0.5.x) appears in "Uploaded (N)…" marked "could not be
+  restored", with the reason, and can be removed. Before, it was invisible
+  but kept one of the 8 storage slots.
+- **Storage limits are announced.** Uploading a ninth schema says which
+  schema was removed from the browser's storage (it stays loaded until the
+  page is reloaded); a schema that is too large or could not be written says
+  it will have to be loaded again after a reload. Writes to the stored list
+  are one IndexedDB transaction, so two tabs uploading at the same time no
+  longer drop each other's schema.
+- **A changed project schema wins over the stored copy.** When a document
+  declares a schema file in the open folder, the folder's file is used if
+  its content differs from the stored upload of the same name (compared by
+  content fingerprint) — when opening a document and in workspace
+  validation.
+- **No "X.rng not loaded" flash** while stored schemas are still being
+  restored after a reload; the status bar says "Restoring stored schemas…".
+- **The schema follows the document.** Editing, adding or removing the
+  `<?xml-model?>` declaration in an open document switches its schema (only
+  the prolog is read, so typing in the body costs nothing). A schema chosen
+  in the selector is kept until the document is reopened, also across crash
+  recovery. When the document declares no schema, the status bar says "TEI
+  Lite — assumed, none declared". A new **Write to document** button next to
+  the selector adds or updates the `<?xml-model?>` declaration for the chosen
+  schema (one undoable edit).
+- **Schema declarations are read correctly:** `href` in any position,
+  declarations inside comments ignored, a declaration identified by
+  `schematypens` when the file name has no `.rng` extension, and a relative
+  path resolved exactly against the document's folder (no longer matched by
+  file name alone when the document's path is known).
+- **The AI panel is labelled as a demo.** Its tab reads "AI (demo)" and the
+  panel says that answers are canned samples, nothing is sent anywhere and
+  nothing changes the document. The Apply/Insert buttons and the unused
+  login screen (which used a native alert) are removed.
+- **Help → Keyboard Shortcuts lists the keys that work,** per platform
+  (generated from one table that a test checks against the editor's
+  keymaps): no more Ctrl+H for replace or Ctrl+[ / ] for folding. The Edit
+  menu shows the real Redo key (Ctrl+Y; Shift+Z with the command key on
+  macOS) and no longer claims a Replace shortcut.
+- **README** describes the current feature set and says that any RELAX NG
+  schema works, TEI or not.
+
+### Notes
+
+- The RELAX NG engine (`src/schema/relaxng/`) is unchanged.
+- Uploaded schemas are still identified by file name: two different
+  project schemas with the same file name share one registry entry (the
+  fingerprint check picks the folder's file, but switching between two such
+  documents reloads it).
+
 ## [0.6.2] - 2026-12-16 — Data integrity
 
 A patch release about not losing or silently overwriting text: saving,

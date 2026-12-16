@@ -65,3 +65,14 @@
 .custom-schemas-remove:focus-visible {
   border-color: var(--color-error);
 }
+
+/* A stored schema that could not be restored (v0.6.3) */
+.custom-schemas-badge {
+  font-size: 10px;
+  font-weight: normal;
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning);
+  border-radius: 3px;
+  padding: 0 4px;
+  margin-left: 4px;
+}

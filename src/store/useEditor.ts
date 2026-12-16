@@ -2,7 +2,7 @@ import { createContext, useContext, type MutableRefObject } from 'react';
 import type { EditorView } from '@codemirror/view';
 import type { ViewMode } from '../types/editor';
 import type { ValidationError } from '../types/schema';
-import type { OpenDocument, MultiTabEditorState } from '../types/workspace';
+import type { OpenDocument, MultiTabEditorState, SchemaSource } from '../types/workspace';
 
 /**
  * Legacy-compatible state interface.
@@ -85,8 +85,12 @@ export interface EditorContextValue {
   applySaveResult: (id: string, result: SaveResult) => void;
   setTabErrors: (id: string, errors: ValidationError[]) => void;
   setTabCursor: (id: string, line: number, column: number) => void;
-  /** Associate a schema id with a specific document (M3 per-doc schema) */
-  setDocumentSchemaId: (id: string, schemaId: string) => void;
+  /**
+   * Associate a schema id with a specific document (M3 per-doc schema).
+   * `source` defaults to 'user': re-detection from the document's xml-model
+   * declaration will not override it (v0.6.3).
+   */
+  setDocumentSchemaId: (id: string, schemaId: string, source?: SchemaSource) => void;
 
   // Global settings
   setEditorFontSize: (size: number) => void;

@@ -2,12 +2,12 @@ import { useReducer, useCallback, useRef, useMemo, type ReactNode } from 'react'
 import type { EditorView } from '@codemirror/view';
 import type { ViewMode } from '../types/editor';
 import type { ValidationError } from '../types/schema';
-import type { OpenDocument, MultiTabEditorState } from '../types/workspace';
+import type { OpenDocument, MultiTabEditorState, SchemaSource } from '../types/workspace';
 import { generateDocumentId, createNewDocument } from '../types/workspace';
 // Pure content→schema-id detection (keeps EditorProvider decoupled from
 // SchemaContext — the A1 boundary): every open/create path stamps the
 // document's schemaId here, and useActiveSchema resolves it later.
-import { detectSchemaIdFromContent } from '../utils/schemaDetector';
+import { detectSchemaAssignment } from '../utils/schemaDetector';
 import { validationErrorsEqual } from '../utils/validationErrors';
 import { goToLineInView } from '../utils/goToLineInView';
 import { contentFingerprint } from '../utils/contentFingerprint';
@@ -54,6 +54,7 @@ function createInitialDocument(): OpenDocument {
     isValidating: false,
     documentVersion: 0,
     schemaId: 'tei_lite', // matches DEFAULT_CONTENT's tei_lite xml-model PI
+    schemaSource: 'declared',
   };
 }
 
@@ -78,7 +79,7 @@ type Action =
   | { type: 'APPLY_SAVE_RESULT'; id: string; result: SaveResult }
   | { type: 'SET_TAB_ERRORS'; id: string; errors: ValidationError[] }
   | { type: 'SET_TAB_CURSOR'; id: string; line: number; column: number }
-  | { type: 'SET_TAB_SCHEMA'; id: string; schemaId: string }
+  | { type: 'SET_TAB_SCHEMA'; id: string; schemaId: string; source: SchemaSource }
   // Global settings
   | { type: 'SET_EDITOR_FONT_SIZE'; size: number }
   | { type: 'SET_OUTLINE_FONT_SIZE'; size: number }
@@ -96,6 +97,27 @@ function updateDocument(
   return documents.map(doc =>
     doc.id === id ? { ...doc, ...updates } : doc,
   );
+}
+
+/**
+ * New text for a document, with its schema re-detected (v0.6.3): when the
+ * xml-model declaration is added, edited or removed, the document follows it.
+ * Only the PROLOG is read (detectSchemaDeclarations stops at the root start
+ * tag), so this is cheap on every keystroke. A schema the USER chose is never
+ * overridden by re-detection.
+ */
+function withContent(documents: OpenDocument[], id: string, updates: Partial<OpenDocument> & { content: string }): OpenDocument[] {
+  return documents.map(doc => {
+    if (doc.id !== id) return doc;
+    const next = { ...doc, ...updates };
+    if (doc.schemaSource === 'user') return next;
+    const detected = detectSchemaAssignment(updates.content);
+    if (detected.schemaId !== doc.schemaId || detected.schemaSource !== (doc.schemaSource ?? 'declared')) {
+      next.schemaId = detected.schemaId;
+      next.schemaSource = detected.schemaSource;
+    }
+    return next;
+  });
 }
 
 function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorState {
@@ -159,7 +181,7 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
       if (!state.activeDocumentId) return state;
       return {
         ...state,
-        openDocuments: updateDocument(state.openDocuments, state.activeDocumentId, {
+        openDocuments: withContent(state.openDocuments, state.activeDocumentId, {
           content: action.content,
           isDirty: true,
         }),
@@ -215,7 +237,7 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
       if (!state.activeDocumentId) return state;
       return {
         ...state,
-        openDocuments: updateDocument(state.openDocuments, state.activeDocumentId, {
+        openDocuments: withContent(state.openDocuments, state.activeDocumentId, {
           content: action.content,
           isDirty: true,
           cursorLine: action.line,
@@ -260,7 +282,7 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
     case 'UPDATE_TAB_CONTENT':
       return {
         ...state,
-        openDocuments: updateDocument(state.openDocuments, action.id, {
+        openDocuments: withContent(state.openDocuments, action.id, {
           content: action.content,
           isDirty: true,
         }),
@@ -337,6 +359,7 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
         ...state,
         openDocuments: updateDocument(state.openDocuments, action.id, {
           schemaId: action.schemaId,
+          schemaSource: action.source,
         }),
       };
 
@@ -448,7 +471,8 @@ export function EditorProvider({ children }: { children: ReactNode }) {
 
   const openFileAsTab = useCallback(
     (content: string, fileName: string, fileHandle: FileSystemFileHandle | null, filePath: string | null = null) => {
-      const doc = createNewDocument(fileName, content, detectSchemaIdFromContent(content) ?? 'tei_lite');
+      const { schemaId, schemaSource } = detectSchemaAssignment(content);
+      const doc = createNewDocument(fileName, content, schemaId, schemaSource);
       doc.fileHandle = fileHandle;
       doc.filePath = filePath;
       // What this tab believes is on disk (save-conflict check, v0.6.2).
@@ -459,7 +483,8 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   );
 
   const createNewTab = useCallback((content: string = DEFAULT_CONTENT, fileName: string = 'Untitled.xml') => {
-    const doc = createNewDocument(fileName, content, detectSchemaIdFromContent(content) ?? 'tei_lite');
+    const { schemaId, schemaSource } = detectSchemaAssignment(content);
+    const doc = createNewDocument(fileName, content, schemaId, schemaSource);
     dispatch({ type: 'OPEN_TAB', document: doc });
   }, []);
 
@@ -486,7 +511,10 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   const applySaveResult = useCallback((id: string, result: SaveResult) => dispatch({ type: 'APPLY_SAVE_RESULT', id, result }), []);
   const setTabErrors = useCallback((id: string, errors: ValidationError[]) => dispatch({ type: 'SET_TAB_ERRORS', id, errors }), []);
   const setTabCursor = useCallback((id: string, line: number, column: number) => dispatch({ type: 'SET_TAB_CURSOR', id, line, column }), []);
-  const setDocumentSchemaId = useCallback((id: string, schemaId: string) => dispatch({ type: 'SET_TAB_SCHEMA', id, schemaId }), []);
+  const setDocumentSchemaId = useCallback(
+    (id: string, schemaId: string, source: SchemaSource = 'user') => dispatch({ type: 'SET_TAB_SCHEMA', id, schemaId, source }),
+    [],
+  );
 
   // ─── Global settings ───
 

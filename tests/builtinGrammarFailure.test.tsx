@@ -28,6 +28,7 @@ vi.mock('idb-keyval', () => ({
   set: vi.fn(async () => undefined),
   del: vi.fn(async () => undefined),
   keys: vi.fn(async () => []),
+  update: vi.fn(async () => undefined),
 }));
 
 afterEach(() => {
@@ -136,7 +137,8 @@ describe('status bar: limited checking notice', () => {
     // The schema itself is there (not the "could not be loaded" failure state).
     expect(api.active?.id).toBe('tei_lite');
     expect(api.active?.grammar).toBeUndefined();
-    expect(screen.getByText('TEI Lite (140)')).toBeTruthy();
+    // (no schema declared → shown as an assumption since v0.6.3)
+    expect(screen.getByText(/^TEI Lite \(140\)/)).toBeTruthy();
     expect(screen.queryByText(/could not be loaded — click to retry/)).toBeNull();
     expect(api.schema.schemaLoadErrors).toEqual({});
     const before = api.active;

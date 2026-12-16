@@ -1,4 +1,5 @@
 import type { SchemaInfo, ElementSpec } from '../types/schema';
+import { schemaSourceFingerprint } from '../utils/contentFingerprint';
 import { getTeiLiteElements, getTeiAllElements, getElementCounts } from './teiStaticSchema';
 import { parseRng } from './rngParser';
 import { extractEmbeddedSchematron } from './schematron';
@@ -163,7 +164,7 @@ export class SchemaEngine {
     // stale first parse until a full page reload).
     const cacheKey = `${id}#${hashString(
       [
-        files.exactPaths ? '\u0001' : '',
+        files.exactPaths ? `\u0001${files.mainPath ?? ''}\u0001` : '',
         rngXml,
         ...companions.map((f) => `\u0000${f.path}\u0000${f.text}`),
       ].join(''),
@@ -216,6 +217,8 @@ export class SchemaEngine {
 
     const info = this.buildSchemaInfo(id, name, elements);
     info.sourceFileName = fileName;
+    info.sourceFingerprint = schemaSourceFingerprint(rngXml, companions);
+    if (files.exactPaths && files.mainPath) info.workspacePath = files.mainPath;
     if (companions.length > 0) info.sourceFileCount = 1 + companions.length;
     info.embeddedRules = extractEmbeddedSchematron(source, name);
     try {

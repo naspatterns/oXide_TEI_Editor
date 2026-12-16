@@ -6,12 +6,11 @@
  */
 
 import { memo, useState } from 'react';
-import type { AIMessage, AIAction } from '../../ai/types';
+import type { AIMessage } from '../../ai/types';
 import './AIPanel.css';
 
 interface ChatMessageProps {
   message: AIMessage;
-  onApplyAction?: (action: AIAction) => void;
   onCopyCode?: (code: string) => void;
 }
 
@@ -146,7 +145,6 @@ function renderMarkdown(content: string): JSX.Element[] {
 
 export const ChatMessage = memo(function ChatMessage({
   message,
-  onApplyAction,
   onCopyCode,
 }: ChatMessageProps) {
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
@@ -185,34 +183,19 @@ export const ChatMessage = memo(function ChatMessage({
               {renderMarkdown(message.content)}
             </div>
 
-            {/* Action buttons */}
-            {message.actions && message.actions.length > 0 && (
+            {/* Demo answers never change the document (v0.6.3): no Apply
+                buttons — the suggested XML can only be copied. */}
+            {message.actions?.some(a => a.payload.xml) && (
               <div className="message-actions">
-                {message.actions.map((action, index) => (
-                  <button
-                    key={index}
-                    className="action-button apply"
-                    onClick={() => onApplyAction?.(action)}
-                    title={`Apply ${action.type} action`}
-                  >
-                    {action.type === 'insert' && '➕ 삽입'}
-                    {action.type === 'replace' && '🔄 교체'}
-                    {action.type === 'wrap' && '🏷️ 래핑'}
-                    {action.type === 'navigate' && '📍 이동'}
-                    {action.type === 'explain' && '💡 설명'}
-                  </button>
-                ))}
-                {message.actions.some(a => a.payload.xml) && (
-                  <button
-                    className={`action-button copy ${copiedIndex === 0 ? 'copied' : ''}`}
-                    onClick={() => {
-                      const xml = message.actions?.find(a => a.payload.xml)?.payload.xml;
-                      if (xml) handleCopy(xml, 0);
-                    }}
-                  >
-                    {copiedIndex === 0 ? '✓ 복사됨' : '📋 복사'}
-                  </button>
-                )}
+                <button
+                  className={`action-button copy ${copiedIndex === 0 ? 'copied' : ''}`}
+                  onClick={() => {
+                    const xml = message.actions?.find(a => a.payload.xml)?.payload.xml;
+                    if (xml) handleCopy(xml, 0);
+                  }}
+                >
+                  {copiedIndex === 0 ? '✓ 복사됨' : '📋 복사'}
+                </button>
               </div>
             )}
           </>

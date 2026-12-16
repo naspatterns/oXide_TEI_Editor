@@ -30,6 +30,7 @@ vi.mock('idb-keyval', () => ({
   set: vi.fn(async () => undefined),
   del: vi.fn(async () => undefined),
   keys: vi.fn(async () => []),
+  update: vi.fn(async () => undefined),
 }));
 
 afterEach(cleanup);
@@ -133,7 +134,8 @@ describe('a document that declares a project schema', () => {
     // Not TEI Lite (that buried such documents in false errors), not the
     // previous tab's schema: no schema.
     expect(api.active).toBeNull();
-    expect(screen.getByText(/poem\.rng not loaded — click to load/)).toBeTruthy();
+    // Once the stored schemas are restored (none here) — never before (v0.6.3).
+    expect(await screen.findByText(/poem\.rng not loaded — click to load/)).toBeTruthy();
     expect(screen.getByText(/Well-formed \(not checked against a schema\)/)).toBeTruthy();
   });
 

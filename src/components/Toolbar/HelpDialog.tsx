@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
+import { displayKeys, SHORTCUT_SECTIONS } from './helpShortcuts';
 import './HelpDialog.css';
 
 interface Props {
@@ -7,60 +8,7 @@ interface Props {
   onClose: () => void;
 }
 
-// Determine the modifier key based on platform
 const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
-const modKey = isMac ? '⌘' : 'Ctrl';
-
-interface Shortcut {
-  keys: string;
-  description: string;
-}
-
-interface ShortcutSection {
-  title: string;
-  shortcuts: Shortcut[];
-}
-
-const SHORTCUTS: ShortcutSection[] = [
-  {
-    title: 'File',
-    shortcuts: [
-      { keys: `${modKey}+N`, description: 'New document' },
-      { keys: `${modKey}+O`, description: 'Open file' },
-      { keys: `${modKey}+S`, description: 'Save file' },
-      { keys: `${modKey}+Shift+S`, description: 'Save as...' },
-    ],
-  },
-  {
-    title: 'Edit',
-    shortcuts: [
-      { keys: `${modKey}+Z`, description: 'Undo' },
-      { keys: `${modKey}+Shift+Z`, description: 'Redo' },
-      { keys: `${modKey}+F`, description: 'Find' },
-      { keys: `${modKey}+G`, description: 'Find next' },
-      { keys: `${modKey}+Shift+G`, description: 'Find previous' },
-      { keys: `${modKey}+H`, description: 'Replace' },
-    ],
-  },
-  {
-    title: 'Editor',
-    shortcuts: [
-      { keys: `${modKey}+/`, description: 'Toggle comment' },
-      { keys: 'Tab', description: 'Indent' },
-      { keys: 'Shift+Tab', description: 'Outdent' },
-      { keys: `${modKey}+[`, description: 'Fold code block' },
-      { keys: `${modKey}+]`, description: 'Unfold code block' },
-    ],
-  },
-  {
-    title: 'Autocomplete',
-    shortcuts: [
-      { keys: `${modKey}+Space`, description: 'Trigger autocomplete' },
-      { keys: 'Tab / Enter', description: 'Accept suggestion' },
-      { keys: 'Esc', description: 'Dismiss autocomplete' },
-    ],
-  },
-];
 
 /**
  * Help dialog showing keyboard shortcuts
@@ -91,14 +39,14 @@ export function HelpDialog({ open, onClose }: Props) {
         </div>
         {/* Scrollable region: focusable so it can be scrolled from the keyboard. */}
         <div className="help-dialog-content" tabIndex={0} role="group" aria-label="Shortcut list">
-          {SHORTCUTS.map((section) => (
+          {SHORTCUT_SECTIONS.map((section) => (
             <div key={section.title} className="shortcut-section">
               <h3 className="shortcut-section-title">{section.title}</h3>
               <div className="shortcut-list">
                 {section.shortcuts.map((shortcut) => (
-                  <div key={shortcut.keys} className="shortcut-item">
+                  <div key={`${shortcut.keys}-${shortcut.description}`} className="shortcut-item">
                     <span className="shortcut-keys">
-                      {shortcut.keys.split('+').map((key, i, arr) => (
+                      {displayKeys(shortcut, isMac).split('+').map((key, i, arr) => (
                         <span key={i}>
                           <kbd className="shortcut-key">{key}</kbd>
                           {i < arr.length - 1 && <span className="shortcut-plus">+</span>}

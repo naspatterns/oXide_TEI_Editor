@@ -12,6 +12,8 @@ import { Tooltip } from '../Tooltip/Tooltip';
 import logoUrl from '../../../imgs/logo-oxygen-style.svg';
 import './Toolbar.css';
 
+const IS_MAC = typeof navigator !== 'undefined' && navigator.platform.toUpperCase().includes('MAC');
+
 interface Props {
   onNewDocument: () => void;
   onNewEmptyTab: () => void;
@@ -89,10 +91,12 @@ export function Toolbar({
       label: 'Edit',
       items: [
         { label: 'Undo', shortcut: 'Ctrl+Z', action: onUndo },
-        { label: 'Redo', shortcut: 'Ctrl+Shift+Z', action: onRedo },
+        // The keys the editor really binds (v0.6.3): Ctrl+Y / ⇧⌘Z.
+        { label: 'Redo', shortcut: IS_MAC ? 'Ctrl+Shift+Z' : 'Ctrl+Y', action: onRedo },
         { divider: true, label: '' },
         { label: 'Find', shortcut: 'Ctrl+F', action: onFind },
-        { label: 'Replace', shortcut: 'Ctrl+H', action: onReplace },
+        // No key of its own: Ctrl+F opens the same panel (with Replace).
+        { label: 'Replace', action: onReplace },
       ],
     },
     {

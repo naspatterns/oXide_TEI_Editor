@@ -77,8 +77,8 @@ describe('ProblemsPanel render states (#U6)', () => {
     ws.state = { rootHandle: {} };
     ws.batch = {
       results: [
-        { path: 'a.xml', fileName: 'a.xml', schemaId: 'tei_lite', errors: [], errorCount: 0, warningCount: 0 },
-        { path: 'b.xml', fileName: 'b.xml', schemaId: 'tei_lite', errors: [], errorCount: 0, warningCount: 0 },
+        { path: 'a.xml', fileName: 'a.xml', schemaId: 'tei_lite', errors: [], errorCount: 0, warningCount: 0, checkingLevel: 'full' },
+        { path: 'b.xml', fileName: 'b.xml', schemaId: 'tei_lite', errors: [], errorCount: 0, warningCount: 0, checkingLevel: 'full' },
       ],
       running: false,
       done: 2,
@@ -100,6 +100,7 @@ describe('ProblemsPanel render states (#U6)', () => {
           schemaId: 'tei_all',
           errorCount: 1,
           warningCount: 1,
+          checkingLevel: 'full',
           errors: [
             { line: 12, column: 3, message: 'Unknown element <foo>', severity: 'error' },
             { line: 20, column: 1, message: 'Missing required attribute', severity: 'warning' },
@@ -139,6 +140,7 @@ describe('ProblemsPanel diagnostic navigation (#U6)', () => {
           schemaId: 'tei_all',
           errorCount: 1,
           warningCount: 0,
+          checkingLevel: 'full',
           errors: [{ line: 12, column: 3, message: 'Unknown element <foo>', severity: 'error' }],
         },
       ],
@@ -182,7 +184,7 @@ describe('ProblemsPanel grouping (v0.5.2)', () => {
     const errors = [3, 7, 11].map((line) => ({ line, column: 1, message: 'Unknown element <foo>', severity: 'error' }));
     ws.batch = {
       results: [
-        { path: 'poem.xml', fileName: 'poem.xml', schemaId: 'tei_all', errorCount: 3, warningCount: 0, errors },
+        { path: 'poem.xml', fileName: 'poem.xml', schemaId: 'tei_all', errorCount: 3, warningCount: 0, checkingLevel: 'full', errors },
       ],
       running: false,
       done: 1,
@@ -210,6 +212,7 @@ describe('ProblemsPanel v0.6.2 (cancel, partial results, dead clicks)', () => {
     schemaId: 'tei_all',
     errorCount: 1,
     warningCount: 0,
+    checkingLevel: 'full',
     errors: [{ line: 12, column: 3, message: 'Unknown element <foo>', severity: 'error' }],
   };
 
@@ -224,7 +227,7 @@ describe('ProblemsPanel v0.6.2 (cancel, partial results, dead clicks)', () => {
   it('labels the results of a cancelled run as partial and never says "All files valid"', () => {
     ws.state = { rootHandle: {} };
     ws.batch = {
-      results: [{ path: 'a.xml', fileName: 'a.xml', schemaId: 'tei_lite', errors: [], errorCount: 0, warningCount: 0 }],
+      results: [{ path: 'a.xml', fileName: 'a.xml', schemaId: 'tei_lite', errors: [], errorCount: 0, warningCount: 0, checkingLevel: 'full' }],
       running: false,
       done: 1,
       total: 4,
@@ -266,5 +269,41 @@ describe('ProblemsPanel v0.6.2 (cancel, partial results, dead clicks)', () => {
       fireEvent.click(screen.getByText('Unknown element <foo>'));
     });
     expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('no longer in the open folder'), 8000);
+  });
+});
+
+describe('ProblemsPanel v0.6.3 (checking levels)', () => {
+  const clean = (path: string, checkingLevel: string) => ({
+    path,
+    fileName: path,
+    schemaId: 'custom_x',
+    errors: [],
+    errorCount: 0,
+    warningCount: 0,
+    checkingLevel,
+  });
+
+  it('never says "All files valid" when a file was checked without the full grammar', () => {
+    ws.state = { rootHandle: {} };
+    ws.batch = {
+      results: [clean('a.xml', 'full'), clean('b.xml', 'basic'), clean('c.xml', 'limited')],
+      running: false,
+      done: 3,
+      total: 3,
+    };
+    render(<ProblemsPanel />);
+    expect(screen.queryByText(/All files valid/)).toBeNull();
+    expect(screen.getByText(/only 1 of 3 files were fully checked/)).toBeInTheDocument();
+    expect(screen.getByTestId('problems-levels')).toHaveTextContent(
+      'Checking: 1 fully checked, 1 limited checking, 1 basic checking.',
+    );
+  });
+
+  it('still says "All files valid" when every file got the full check', () => {
+    ws.state = { rootHandle: {} };
+    ws.batch = { results: [clean('a.xml', 'full'), clean('b.xml', 'full')], running: false, done: 2, total: 2 };
+    render(<ProblemsPanel />);
+    expect(screen.getByText('✓ All files valid')).toBeInTheDocument();
+    expect(screen.queryByTestId('problems-levels')).toBeNull();
   });
 });

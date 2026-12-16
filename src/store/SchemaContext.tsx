@@ -2,12 +2,24 @@ import { useState, useCallback, useContext, useEffect, useMemo, useRef, type Rea
 import type { SchemaInfo } from '../types/schema';
 import { schemaEngine } from '../schema/SchemaEngine';
 import { parseSchematron, type SchematronSchema } from '../schema/schematron';
-import { loadStoredSchemas, removeStoredSchema, saveStoredSchema } from '../schema/customSchemaStore';
-import { SchemaContext, type CustomSchemaSource } from './useSchema';
+import { loadStoredSchemas, MAX_STORED_SCHEMAS, removeStoredSchema, saveStoredSchema } from '../schema/customSchemaStore';
+import { SchemaContext, type CustomSchemaSource, type UnrestoredSchema } from './useSchema';
+import { SchemaLoadError } from '../schema/schemaFile';
 import { ToastContext } from '../components/Toast/useToast';
 import { builtinSchemaName } from '../utils/schemaDetector';
 
 const BUILTIN_SCHEMAS = ['tei_lite', 'tei_all'];
+
+/** Why a stored schema could not be restored, in one English line. */
+function unrestoredReason(err: unknown): string {
+  if (err instanceof SchemaLoadError) {
+    if (err.code === 'needs-includes') {
+      return 'It includes other files that were not stored with it (saved by an older version) — load the files again together.';
+    }
+    if (err.code === 'include-error') return 'Its included files no longer fit together — load the files again.';
+  }
+  return 'The stored copy could not be read as a RELAX NG schema.';
+}
 const DEFAULT_SCHEMA_ID = 'tei_lite';
 
 /**
@@ -34,8 +46,11 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
   // the stable `error` callback is taken — depending on the whole toast value
   // would give ensureSchema a new identity on every toast.
   const toastError = useContext(ToastContext)?.error;
+  const toastWarning = useContext(ToastContext)?.warning;
   // Ids the user removed this session (see removeCustomSchema).
   const removedIdsRef = useRef<Set<string>>(new Set());
+  // Stored schemas that could not be restored on start (v0.6.3).
+  const [unrestoredSchemas, setUnrestoredSchemas] = useState<UnrestoredSchema[]>([]);
 
   /**
    * Put an uploaded schema into the registry. With `source` it is also
@@ -44,6 +59,7 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
   const registerCustomSchema = useCallback((info: SchemaInfo, source?: CustomSchemaSource) => {
     removedIdsRef.current.delete(info.id);
     setSchemasById(prev => ({ ...prev, [info.id]: info }));
+    setUnrestoredSchemas(prev => (prev.some(s => s.id === info.id) ? prev.filter(s => s.id !== info.id) : prev));
     if (source) {
       void saveStoredSchema({
         id: info.id,
@@ -52,9 +68,26 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
         rngXml: source.rngXml,
         ...(source.companions?.length ? { companions: source.companions } : {}),
         ...(source.mainPath ? { mainPath: source.mainPath } : {}),
+      }).then(result => {
+        // v0.6.3: neither outcome is silent any more.
+        if (!result.stored) {
+          toastWarning?.(
+            result.reason === 'too-large'
+              ? `${info.name} is too large to be remembered in this browser — it is loaded now, but after a reload you will have to load the file again.`
+              : `${info.name} could not be saved in this browser's storage — it is loaded now, but after a reload you will have to load the file again.`,
+            12000,
+          );
+        } else if (result.evicted.length > 0) {
+          toastWarning?.(
+            `Only ${MAX_STORED_SCHEMAS} uploaded schemas are remembered: ${result.evicted
+              .map(e => `${e.name} (${e.fileName})`)
+              .join(', ')} ${result.evicted.length === 1 ? 'was' : 'were'} removed from this browser's storage. ${result.evicted.length === 1 ? 'It stays' : 'They stay'} loaded until you reload the page.`,
+            12000,
+          );
+        }
       });
     }
-  }, []);
+  }, [toastWarning]);
 
   /**
    * Drop an uploaded schema: from the registry (its grammar and embedded
@@ -68,6 +101,7 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
     if (BUILTIN_SCHEMAS.includes(id)) return;
     // A restore still running from mount must not bring it back.
     removedIdsRef.current.add(id);
+    setUnrestoredSchemas(prev => (prev.some(s => s.id === id) ? prev.filter(s => s.id !== id) : prev));
     setSchemasById(prev => {
       if (!(id in prev)) return prev;
       const next = { ...prev };
@@ -107,6 +141,17 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
           setSchemasById(prev => (prev[info.id] ? prev : { ...prev, [info.id]: info }));
         } catch (err) {
           console.warn(`Stored schema "${record.name}" could not be restored:`, err);
+          if (cancelled) return;
+          if (removedIdsRef.current.has(record.id)) continue;
+          // v0.6.3: listed (with the reason) and removable instead of
+          // silently occupying a storage slot.
+          const failed: UnrestoredSchema = {
+            id: record.id,
+            name: record.name,
+            fileName: record.fileName,
+            reason: unrestoredReason(err),
+          };
+          setUnrestoredSchemas(prev => [...prev.filter(s => s.id !== record.id), failed]);
         }
       }
       if (!cancelled) setCustomSchemasRestored(true);
@@ -222,11 +267,12 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
       removeCustomSchema,
       setEmbeddedRulesEnabled,
       customSchemasRestored,
+      unrestoredSchemas,
       schematron,
       loadSchematron,
       clearSchematron,
     }),
-    [schema, schemasById, schemaLoadErrors, isLoading, loadSchema, setSchema, ensureSchema, resolveSchema, registerCustomSchema, removeCustomSchema, setEmbeddedRulesEnabled, customSchemasRestored, schematron, loadSchematron, clearSchematron],
+    [schema, schemasById, schemaLoadErrors, isLoading, loadSchema, setSchema, ensureSchema, resolveSchema, registerCustomSchema, removeCustomSchema, setEmbeddedRulesEnabled, customSchemasRestored, unrestoredSchemas, schematron, loadSchematron, clearSchematron],
   );
 
   return <SchemaContext.Provider value={value}>{children}</SchemaContext.Provider>;
