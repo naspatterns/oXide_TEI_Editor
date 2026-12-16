@@ -1,7 +1,7 @@
-import type { EditorView } from '@codemirror/view';
+import { EditorView } from '@codemirror/view';
 
 /**
- * Move the cursor to the start of a 1-based line in a CodeMirror view and
+ * Move the cursor to a 1-based line (and column) in a CodeMirror view and
  * scroll it into view.
  *
  * The line is CLAMPED to the document's [1, doc.lines] range. CodeMirror's
@@ -14,11 +14,16 @@ import type { EditorView } from '@codemirror/view';
  * useEditorActions.goToLine, which had drifted into two implementations — the
  * latter unclamped and unguarded, so it threw (audit #4).
  */
-export function goToLineInView(view: EditorView, line: number): void {
+export function goToLineInView(view: EditorView, line: number, column?: number): void {
   try {
     const targetLine = Math.max(1, Math.min(line, view.state.doc.lines));
     const lineInfo = view.state.doc.line(targetLine);
-    view.dispatch({ selection: { anchor: lineInfo.from }, scrollIntoView: true });
+    // Column (1-based, v0.7.1) clamped into the line.
+    const offset = column && column > 1 ? Math.min(column - 1, lineInfo.length) : 0;
+    view.dispatch({
+      selection: { anchor: lineInfo.from + offset },
+      effects: EditorView.scrollIntoView(lineInfo.from + offset, { y: 'center' }),
+    });
     view.focus();
   } catch (e) {
     console.warn('goToLine failed:', e);

@@ -38,6 +38,8 @@ import { SchemaIntakeProvider } from './components/SchemaIntake/SchemaIntake';
 import { useSchemaIntake } from './components/SchemaIntake/useSchemaIntake';
 import { undo, redo } from '@codemirror/commands';
 import { openSearchPanel } from '@codemirror/search';
+import { matchAppShortcut, OPEN_PROBLEMS_EVENT, shortcutLabel } from './utils/appShortcuts';
+import { openDialogCount } from './hooks/useDialogFocus';
 
 // Lazy load CommandPalette (only shown when user presses Ctrl+K)
 const CommandPalette = lazy(() => import('./components/CommandPalette/CommandPalette').then(m => ({ default: m.CommandPalette })));
@@ -170,82 +172,69 @@ function EditorLayout() {
     setDialogOpen(true);
   }, []);
 
-  // Keyboard shortcuts
+  // Keyboard shortcuts — matched against the ONE table Help, the menus and
+  // the palette display from (utils/appShortcuts.ts, v0.7.1): platform
+  // modifier only, exact modifiers, nothing an editor/dialog/menu already
+  // handled (defaultPrevented), nothing during IME composition. While a modal
+  // dialog is open it owns the keyboard.
   const handleKeyDown = useCallback(
-    async (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey;
-      if (!mod) return;
-
-      switch (e.key.toLowerCase()) {
-        case 'n':
-          e.preventDefault();
-          if (e.shiftKey) {
-            createNewTab();
-          } else {
-            setDialogOpen(true);
-          }
+    (e: KeyboardEvent) => {
+      if (openDialogCount() > 0) return;
+      const hit = matchAppShortcut(e);
+      if (!hit) return;
+      e.preventDefault();
+      switch (hit.shortcut.command) {
+        case 'newDocument':
+          setDialogOpen(true);
           break;
-        case 'o':
-          e.preventDefault();
-          handleOpenFile();
+        case 'newEmptyTab':
+          createNewTab();
           break;
-        case 's':
-          e.preventDefault();
-          if (e.shiftKey) {
-            handleSaveAs();
-          } else {
-            handleSave();
-          }
+        case 'openFile':
+          void handleOpenFile();
           break;
-        case 'b':
-          e.preventDefault();
-          handleToggleExplorer();
+        case 'save':
+          handleSave();
           break;
-        case 'k':
-          e.preventDefault();
-          setCommandPaletteOpen(true);
+        case 'saveAs':
+          handleSaveAs();
           break;
-        case 'p':
-          if (e.shiftKey) {
-            e.preventDefault();
-            setCommandPaletteOpen(true);
-          }
-          break;
-        case 'w':
-          e.preventDefault();
+        case 'closeTab':
           handleCloseTab();
           break;
-        case '1':
-        case '2':
-        case '3':
-        case '4':
-        case '5':
-        case '6':
-        case '7':
-        case '8': {
-          e.preventDefault();
-          const tabIndex = parseInt(e.key) - 1;
+        case 'goToTab': {
+          const tabIndex = parseInt(hit.key, 10) - 1;
           if (tabIndex < multiTabState.tabOrder.length) {
             setActiveTab(multiTabState.tabOrder[tabIndex]);
           }
           break;
         }
+        case 'commandPalette':
+          setCommandPaletteOpen(true);
+          break;
+        case 'toggleExplorer':
+          handleToggleExplorer();
+          break;
+        case 'problems':
+          window.dispatchEvent(new CustomEvent(OPEN_PROBLEMS_EVENT));
+          break;
       }
     },
-    [createNewTab, handleOpenFile, handleSave, handleSaveAs, handleToggleExplorer, handleCloseTab, multiTabState, setActiveTab],
+    [createNewTab, handleOpenFile, handleSave, handleSaveAs, handleToggleExplorer, handleCloseTab, multiTabState.tabOrder, setActiveTab],
   );
 
   // Define available commands for Command Palette
   const commands = useMemo<Command[]>(() => {
     return [
-      { id: 'file:new', label: 'New Document', category: 'File', shortcut: 'Ctrl+N', icon: '📄', action: handleNewDocument },
-      { id: 'file:new-empty', label: 'New Empty Tab', category: 'File', shortcut: 'Ctrl+Shift+N', icon: '➕', action: createNewTab },
-      { id: 'file:open', label: 'Open File', category: 'File', shortcut: 'Ctrl+O', icon: '📂', action: handleOpenFile },
-      { id: 'file:save', label: 'Save', category: 'File', shortcut: 'Ctrl+S', icon: '💾', action: handleSave },
-      { id: 'file:save-as', label: 'Save As...', category: 'File', shortcut: 'Ctrl+Shift+S', icon: '💾', action: handleSaveAs },
+      { id: 'file:new', label: 'New Document', category: 'File', shortcut: shortcutLabel('newDocument'), icon: '📄', action: handleNewDocument },
+      { id: 'file:new-empty', label: 'New Empty Tab', category: 'File', shortcut: shortcutLabel('newEmptyTab'), icon: '➕', action: createNewTab },
+      { id: 'file:open', label: 'Open File', category: 'File', shortcut: shortcutLabel('openFile'), icon: '📂', action: handleOpenFile },
+      { id: 'file:save', label: 'Save', category: 'File', shortcut: shortcutLabel('save'), icon: '💾', action: handleSave },
+      { id: 'file:save-as', label: 'Save As...', category: 'File', shortcut: shortcutLabel('saveAs'), icon: '💾', action: handleSaveAs },
       { id: 'schema:load', label: 'Load Schema (.rng)...', category: 'Schema', icon: '📋', action: pickSchemaFile },
-      { id: 'edit:close-tab', label: 'Close Tab', category: 'Edit', shortcut: 'Ctrl+W', icon: '✕', action: handleCloseTab },
-      { id: 'view:toggle-explorer', label: 'Toggle File Explorer', category: 'View', shortcut: 'Ctrl+B', icon: '📁', action: handleToggleExplorer },
+      { id: 'edit:close-tab', label: 'Close Tab', category: 'Edit', shortcut: shortcutLabel('closeTab'), icon: '✕', action: handleCloseTab },
+      { id: 'view:toggle-explorer', label: 'Toggle File Explorer', category: 'View', shortcut: shortcutLabel('toggleExplorer'), icon: '📁', action: handleToggleExplorer },
+      { id: 'view:problems', label: 'Show All Problems', category: 'View', shortcut: shortcutLabel('problems'), icon: '⚠', action: () => window.dispatchEvent(new CustomEvent(OPEN_PROBLEMS_EVENT)) },
       { id: 'help:shortcuts', label: 'Keyboard Shortcuts', category: 'Help', icon: '⌨️', action: handleKeyboardShortcuts },
       { id: 'help:report', label: 'Report a Problem…', category: 'Help', icon: '🐞', action: handleReportProblem },
       { id: 'help:about', label: 'About oXide TEI Editor', category: 'Help', icon: 'ℹ️', action: handleAbout },
@@ -439,6 +428,9 @@ function EditorLayout() {
             </ErrorBoundary>
           }
           showLeft={showExplorer}
+          // Code view = editor only (v0.7.1: it used to keep the right panel —
+          // and its Outline/Preview work — on screen).
+          showRight={state.viewMode !== 'editor'}
         />
       </AppShell>
       <NewDocumentDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />

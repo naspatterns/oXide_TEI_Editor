@@ -1,6 +1,5 @@
 import { useCallback } from 'react';
 import { useWorkspace } from '../../store/useWorkspace';
-import { useEditor } from '../../store/useEditor';
 import { useBatchValidation } from '../../hooks/useBatchValidation';
 import { useSchemaIntake } from '../SchemaIntake/useSchemaIntake';
 import { useToast } from '../Toast/useToast';
@@ -21,7 +20,6 @@ import './ProblemsPanel.css';
  */
 export function ProblemsPanel() {
   const { state, batch, findFileNode, cancelBatch } = useWorkspace();
-  const { goToLine } = useEditor();
   const { openFileHandle } = useSchemaIntake();
   const toast = useToast();
   const runBatch = useBatchValidation();
@@ -36,21 +34,18 @@ export function ProblemsPanel() {
 
       try {
         // An already-open (possibly dirty) tab on the same file is simply
-        // activated — its content is NOT overwritten.
-        const outcome = await openFileHandle(node.handle as FileSystemFileHandle, { filePath: result.path });
-        if (outcome === 'schema') return;
+        // activated — its content is NOT overwritten. The place is shown by
+        // that document's editor once its view exists (a reveal request,
+        // v0.7.1 — it used to be two blind timers).
+        await openFileHandle(node.handle as FileSystemFileHandle, {
+          filePath: result.path,
+          reveal: { line: error.line, column: error.column },
+        });
       } catch (err) {
         toast.error(`Could not open ${result.path}: ${err instanceof Error ? err.message : 'unknown error'}`, 8000);
-        return;
       }
-
-      // The editor remounts asynchronously when a new tab opens, and
-      // goToLine targets the live view ref. Navigate once quickly (covers
-      // the already-open case) and once after the remount settles.
-      setTimeout(() => goToLine(error.line), 50);
-      setTimeout(() => goToLine(error.line), 400);
     },
-    [findFileNode, openFileHandle, goToLine, toast],
+    [findFileNode, openFileHandle, toast],
   );
 
   const hasWorkspace = state.rootHandle !== null;
@@ -165,7 +160,7 @@ export function ProblemsPanel() {
                     errors={result.errors.filter((e) => e.notice !== 'skipped')}
                     onSelect={(error) => void handleDiagnosticClick(result, error)}
                     label={`Problems in ${result.fileName}`}
-                    formatLocation={(error) => `:${error.line}`}
+                    formatLocation={(error) => `:${error.line}:${error.column}`}
                     itemTitle={(error) => `${result.path}:${error.line}`}
                   />
                 </div>

@@ -23,7 +23,7 @@ function err(line: number, severity: 'error' | 'warning', message = 'x'): Valida
 
 /** Build a linear chain of `depth` nodes iteratively (line == depth index). */
 function deepChain(depth: number): XmlNode {
-  const root: XmlNode = { name: 'div', attributes: {}, children: [], line: 1 };
+  const root: XmlNode = { name: 'div', attributes: {}, children: [], line: 1, column: 1 };
   let cur = root;
   for (let i = 2; i <= depth; i++) {
     const child: XmlNode = { name: 'div', attributes: {}, children: [], line: i };
@@ -98,10 +98,11 @@ describe('annotateTreeWithErrors', () => {
       name: 'lg',
       attributes: {},
       line: 1,
+      column: 1,
       children: [
-        { name: 'l', attributes: {}, children: [], line: 2 },
-        { name: 'l', attributes: {}, children: [], line: 3 },
-        { name: 'l', attributes: {}, children: [], line: 4 },
+        { name: 'l', attributes: {}, children: [], line: 2, column: 1 },
+        { name: 'l', attributes: {}, children: [], line: 3, column: 1 },
+        { name: 'l', attributes: {}, children: [], line: 4, column: 1 },
       ],
     };
     const annotated = annotateTreeWithErrors(root, []);

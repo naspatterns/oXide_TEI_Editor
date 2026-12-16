@@ -12,6 +12,8 @@ import { Tooltip } from '../Tooltip/Tooltip';
 import logoUrl from '../../../imgs/logo-oxygen-style.svg';
 import './Toolbar.css';
 
+import { shortcutLabel } from '../../utils/appShortcuts';
+
 const IS_MAC = typeof navigator !== 'undefined' && navigator.platform.toUpperCase().includes('MAC');
 
 interface Props {
@@ -76,15 +78,15 @@ export function Toolbar({
     {
       label: 'File',
       items: [
-        { label: 'New Document', shortcut: 'Ctrl+N', action: onNewDocument },
-        { label: 'New Empty Tab', shortcut: 'Ctrl+Shift+N', action: onNewEmptyTab },
+        { label: 'New Document', shortcut: shortcutLabel('newDocument'), action: onNewDocument },
+        { label: 'New Empty Tab', shortcut: shortcutLabel('newEmptyTab'), action: onNewEmptyTab },
         { divider: true, label: '' },
-        { label: 'Open File', shortcut: 'Ctrl+O', action: onOpenFile },
+        { label: 'Open File', shortcut: shortcutLabel('openFile'), action: onOpenFile },
         { divider: true, label: '' },
-        { label: 'Save', shortcut: 'Ctrl+S', action: onSave },
-        { label: 'Save As...', shortcut: 'Ctrl+Shift+S', action: onSaveAs },
+        { label: 'Save', shortcut: shortcutLabel('save'), action: onSave },
+        { label: 'Save As...', shortcut: shortcutLabel('saveAs'), action: onSaveAs },
         { divider: true, label: '' },
-        { label: 'Close Tab', shortcut: 'Ctrl+W', action: onCloseTab },
+        { label: 'Close Tab', shortcut: shortcutLabel('closeTab'), action: onCloseTab },
       ],
     },
     {
@@ -92,7 +94,7 @@ export function Toolbar({
       items: [
         { label: 'Undo', shortcut: 'Ctrl+Z', action: onUndo },
         // The keys the editor really binds (v0.6.3): Ctrl+Y / ⇧⌘Z.
-        { label: 'Redo', shortcut: IS_MAC ? 'Ctrl+Shift+Z' : 'Ctrl+Y', action: onRedo },
+        { label: 'Redo', shortcut: IS_MAC ? 'Cmd+Shift+Z' : 'Ctrl+Y', action: onRedo },
         { divider: true, label: '' },
         { label: 'Find', shortcut: 'Ctrl+F', action: onFind },
         // No key of its own: Ctrl+F opens the same panel (with Replace).
@@ -102,7 +104,7 @@ export function Toolbar({
     {
       label: 'View',
       items: [
-        { label: 'Toggle File Explorer', shortcut: 'Ctrl+B', action: onToggleExplorer },
+        { label: 'Toggle File Explorer', shortcut: shortcutLabel('toggleExplorer'), action: onToggleExplorer },
         { divider: true, label: '' },
         { label: 'Code View', action: () => setViewMode('editor') },
         { label: 'Split View', action: () => setViewMode('split') },
@@ -110,7 +112,7 @@ export function Toolbar({
         { divider: true, label: '' },
         { label: 'Toggle Dark/Light Theme', action: onToggleTheme },
         { divider: true, label: '' },
-        { label: 'Command Palette', shortcut: 'Ctrl+K', action: onCommandPalette },
+        { label: 'Command Palette', shortcut: shortcutLabel('commandPalette'), action: onCommandPalette },
       ],
     },
     {

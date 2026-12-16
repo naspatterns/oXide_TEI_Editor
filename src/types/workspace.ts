@@ -142,7 +142,9 @@ export function createNewDocument(
     cursorLine: 1,
     cursorColumn: 1,
     errors: [],
-    isValidating: false,
+    // Not checked yet: the status bar says "Checking…" until the first lint
+    // result for this document arrives (v0.7.1 — it used to say "Valid").
+    isValidating: true,
     documentVersion: 0,
     schemaId,
     ...(schemaSource ? { schemaSource } : {}),

@@ -1,12 +1,15 @@
+import { APP_SHORTCUTS, type AppShortcut } from '../../utils/appShortcuts';
+
 /**
  * The keyboard shortcuts listed in Help → Keyboard Shortcuts (v0.6.3).
  *
- * Every entry is a key that actually works: either handled by the app's
- * window-level handler (App.tsx `handleKeyDown`) or bound by a CodeMirror
- * keymap the editor installs (`cm`: the binding as CodeMirror writes it —
- * tests/helpShortcuts.test.ts checks each one against those keymaps). The
- * old list advertised Ctrl+H (replace) and Ctrl+[ / ] (fold), which do
- * something else or nothing.
+ * Every entry is a key that actually works: either one of the app's own
+ * shortcuts — taken from the table App.tsx matches against
+ * (`utils/appShortcuts.ts`, v0.7.1), so the two cannot drift — or bound by a
+ * CodeMirror keymap the editor installs (`cm`: the binding as CodeMirror
+ * writes it — tests/helpShortcuts.test.ts checks each one against those
+ * keymaps). The old list advertised Ctrl+H (replace) and Ctrl+[ / ] (fold),
+ * which do something else or nothing.
  */
 
 export interface Shortcut {
@@ -19,7 +22,16 @@ export interface Shortcut {
   cm?: string;
   /** macOS binding when CodeMirror binds a different key there. */
   cmMac?: string;
+  /** Set for the app's own shortcuts (from APP_SHORTCUTS). */
+  app?: AppShortcut;
 }
+
+const appShortcuts = (section: AppShortcut['section']): Shortcut[] =>
+  APP_SHORTCUTS.filter((s) => s.section === section).map((s) => ({
+    keys: s.keys,
+    description: s.description,
+    app: s,
+  }));
 
 export interface ShortcutSection {
   title: string;
@@ -27,26 +39,8 @@ export interface ShortcutSection {
 }
 
 export const SHORTCUT_SECTIONS: ShortcutSection[] = [
-  {
-    title: 'File and tabs',
-    shortcuts: [
-      { keys: 'Mod+N', description: 'New document (from a template)' },
-      { keys: 'Mod+Shift+N', description: 'New empty tab' },
-      { keys: 'Mod+O', description: 'Open file' },
-      { keys: 'Mod+S', description: 'Save' },
-      { keys: 'Mod+Shift+S', description: 'Save as…' },
-      { keys: 'Mod+W', description: 'Close tab' },
-      { keys: 'Mod+1 … Mod+8', description: 'Go to tab 1 … 8' },
-    ],
-  },
-  {
-    title: 'View',
-    shortcuts: [
-      { keys: 'Mod+K', description: 'Command palette' },
-      { keys: 'Mod+Shift+P', description: 'Command palette' },
-      { keys: 'Mod+B', description: 'Show/hide the file explorer' },
-    ],
-  },
+  { title: 'File and tabs', shortcuts: appShortcuts('file') },
+  { title: 'View', shortcuts: appShortcuts('view') },
   {
     title: 'Edit',
     shortcuts: [
@@ -76,7 +70,7 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
   {
     title: 'Problems',
     shortcuts: [
-      { keys: 'Mod+Shift+M', description: 'Open the problems list in the editor', cm: 'Mod-Shift-m' },
+      ...appShortcuts('problems'),
       { keys: 'F8', description: 'Go to the next problem', cm: 'F8' },
     ],
   },

@@ -35,6 +35,24 @@ export interface SaveResult {
   downloaded?: boolean;
 }
 
+/**
+ * "Show this place in this document" (v0.7.1, plan R5 item 3). The editor
+ * consumes it once the view for THAT document exists — on slow machines too,
+ * never on another tab — then forgets it; a new request (new nonce) for the
+ * same place works again. Replaces the blind 50 ms / 400 ms timers.
+ */
+export interface RevealRequest {
+  /** The document; when unknown (file not open yet), its workspace path. */
+  docId?: string;
+  filePath?: string;
+  line: number;
+  /** 1-based; the line start when absent. */
+  column?: number;
+  nonce: number;
+  /** Date.now() when requested: a request nobody could serve expires. */
+  at: number;
+}
+
 export interface EditorContextValue {
   /** Multi-tab state */
   multiTabState: MultiTabEditorState;
@@ -49,13 +67,13 @@ export interface EditorContextValue {
   openTab: (document: OpenDocument) => void;
   closeTab: (id: string) => void;
   setActiveTab: (id: string) => void;
-  /** Open a file and create a new tab */
+  /** Open a file in a new tab; returns the new document's id. */
   openFileAsTab: (
     content: string,
     fileName: string,
     fileHandle: FileSystemFileHandle | null,
     filePath?: string | null,
-  ) => void;
+  ) => string;
   /** Create a new empty tab */
   createNewTab: (content?: string, fileName?: string) => void;
 
@@ -98,9 +116,14 @@ export interface EditorContextValue {
 
   // Editor view ref and helpers
   editorViewRef: MutableRefObject<EditorView | null>;
-  scrollToLine: (line: number) => void;
+  /** Show a line (and column) of the ACTIVE document (a reveal request). */
+  scrollToLine: (line: number, column?: number) => void;
   /** Alias for scrollToLine - used by XPath search */
-  goToLine: (line: number) => void;
+  goToLine: (line: number, column?: number) => void;
+  /** The pending reveal request, for the editor (v0.7.1). */
+  revealRequest: RevealRequest | null;
+  /** Ask the editor to show a place in a (possibly not yet open) document. */
+  requestReveal: (target: { docId?: string; filePath?: string | null }, line: number, column?: number) => void;
   getSelection: () => string;
 }
 

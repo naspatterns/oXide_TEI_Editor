@@ -234,4 +234,17 @@ describe('evaluateXPath', () => {
     // indexed subset positions [0,1] into all-rs lines → [4, 5] (2nd wrong).
     expect(matches.map(m => m.line)).toEqual([4, 6]);
   });
+  it('gives the column too, so a click lands on the match (v0.7.1)', () => {
+    const xml = [
+      '<tei:TEI xmlns:tei="http://www.tei-c.org/ns/1.0">', // 1
+      '  <tei:p><tei:hi>a</tei:hi> and <tei:hi\n      rend="b">b</tei:hi></tei:p>', // 2
+      '</tei:TEI>',
+    ].join('\n');
+    const els = evaluateXPath(xml, '//tei:hi');
+    expect(els.error).toBeNull();
+    expect(els.matches.map(m => [m.line, m.column])).toEqual([[2, 10], [2, 33]]);
+    // An attribute match points at the attribute itself, on its own line.
+    const atts = evaluateXPath(xml, '//tei:hi/@rend');
+    expect(atts.matches.map(m => [m.line, m.column])).toEqual([[3, 7]]);
+  });
 });

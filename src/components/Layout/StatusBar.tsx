@@ -1,4 +1,4 @@
-import { useState, useCallback, useId, useMemo } from 'react';
+import { useState, useCallback, useEffect, useId, useMemo } from 'react';
 import { useEditor } from '../../store/useEditor';
 import { useActiveSchema } from '../../hooks/useActiveSchema';
 import { useCursor } from '../../store/useCursor';
@@ -11,6 +11,7 @@ import { GroupedDiagnosticList } from '../Diagnostics/GroupedDiagnosticList';
 import { groupDiagnostics } from '../../utils/diagnosticGroups';
 import { checkingLevelForDiagnostics } from '../../schema/schemaQuery';
 import { SchematronCountsButton } from '../Schematron/SchematronCountsButton';
+import { OPEN_PROBLEMS_EVENT } from '../../utils/appShortcuts';
 import './StatusBar.css';
 
 export function StatusBar() {
@@ -87,12 +88,19 @@ export function StatusBar() {
 
   // Navigate to error line when clicked
   const handleErrorClick = useCallback((error: ValidationError) => {
-    scrollToLine(error.line);
+    scrollToLine(error.line, error.column);
     setShowErrorDialog(false);
   }, [scrollToLine]);
 
   const closeDialog = useCallback(() => {
     setShowErrorDialog(false);
+  }, []);
+  // Mod+Shift+M / "Show All Problems" (v0.7.1): this grouped list replaces
+  // CodeMirror's ungrouped lint panel.
+  useEffect(() => {
+    const open = () => setShowErrorDialog(true);
+    window.addEventListener(OPEN_PROBLEMS_EVENT, open);
+    return () => window.removeEventListener(OPEN_PROBLEMS_EVENT, open);
   }, []);
   const dialogRef = useDialogFocus(showErrorDialog, closeDialog);
   const dialogTitleId = useId();
@@ -101,9 +109,7 @@ export function StatusBar() {
     <>
       <footer className="statusbar" role="status" aria-label="Editor status">
         <div className="statusbar-left" aria-live="polite">
-          {state.isValidating ? (
-            <span className="statusbar-validating" aria-busy="true">Validating...</span>
-          ) : errorCount > 0 ? (
+          {errorCount > 0 ? (
             <>
               <span
                 className="statusbar-errors statusbar-errors-clickable"
@@ -131,6 +137,13 @@ export function StatusBar() {
           ) : schemaPending ? (
             <span className="statusbar-validating" data-testid="statusbar-verdict" data-level="pending">
               {restoringCustom ? 'Restoring stored schemas…' : 'Loading schema…'}
+            </span>
+          ) : state.isValidating ? (
+            // No result for this document yet (v0.7.1): neutral — the verdicts
+            // below ("Valid", "Well-formed…") need one. A new tab used to say
+            // "Valid" for half a second before its first check.
+            <span className="statusbar-validating" aria-busy="true" data-testid="statusbar-verdict" data-level="checking">
+              Checking…
             </span>
           ) : notCheckedAgainstSchema || limitedNotice ? (
             <span
@@ -267,11 +280,17 @@ export function StatusBar() {
               </button>
             </div>
             <div className="error-dialog-content">
-              <GroupedDiagnosticList
-                errors={listed}
-                onSelect={handleErrorClick}
-                label="Problems in this document"
-              />
+              {listed.length === 0 ? (
+                <p className="error-dialog-empty">
+                  {state.isValidating ? 'Not checked yet.' : 'No problems in this document.'}
+                </p>
+              ) : (
+                <GroupedDiagnosticList
+                  errors={listed}
+                  onSelect={handleErrorClick}
+                  label="Problems in this document"
+                />
+              )}
             </div>
           </div>
         </div>

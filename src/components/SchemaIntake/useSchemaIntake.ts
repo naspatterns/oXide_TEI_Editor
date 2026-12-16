@@ -79,7 +79,12 @@ export interface SchemaIntakeContextValue {
    */
   openFileHandle: (
     handle: FileSystemFileHandle,
-    options?: { filePath?: string | null; content?: string },
+    options?: {
+      filePath?: string | null;
+      content?: string;
+      /** Show this place once the document's editor is ready (v0.7.1). */
+      reveal?: { line: number; column?: number };
+    },
   ) => Promise<OpenFileOutcome>;
 }
 

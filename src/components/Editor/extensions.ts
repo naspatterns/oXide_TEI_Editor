@@ -1,6 +1,6 @@
 import { xml, autoCloseTags } from '@codemirror/lang-xml';
 import { autocompletion } from '@codemirror/autocomplete';
-import { lintGutter } from '@codemirror/lint';
+import { lintGutter, nextDiagnostic } from '@codemirror/lint';
 import { keymap, EditorView } from '@codemirror/view';
 import { indentWithTab } from '@codemirror/commands';
 import type { Extension } from '@codemirror/state';
@@ -147,7 +147,7 @@ export function createFileDropExtension(): Extension {
  */
 export function createEditorExtensions(
   schema: SchemaInfo | null,
-  onValidationErrors?: (errors: ValidationError[]) => void,
+  onValidationErrors?: (errors: ValidationError[], view: EditorView) => void,
   isDarkMode?: boolean,
   schematron?: SchematronSchema | null,
 ): Extension[] {
@@ -174,8 +174,10 @@ export function createEditorExtensions(
     createValidationLinter(schema, onValidationErrors, schematron),
     // Lint gutter for error markers
     lintGutter(),
-    // Tab indentation
-    keymap.of([indentWithTab]),
+    // Tab indentation; F8 = next problem (CodeMirror's lint keymap is not
+    // installed: its Mod-Shift-M ungrouped panel is replaced by the app's
+    // grouped problems list — editorSetup.ts, v0.7.1).
+    keymap.of([indentWithTab, { key: 'F8', run: nextDiagnostic }]),
     // Line wrapping (no horizontal scroll)
     EditorView.lineWrapping,
     // Custom theme (Light or Dark based on current setting)

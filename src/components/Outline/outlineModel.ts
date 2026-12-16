@@ -1,5 +1,5 @@
 import type { ValidationError } from '../../types/schema';
-import { tokenizeXmlTags, parseAttributes } from '../../schema/xmlTokenizer';
+import { tokenizeXmlTags, parseAttributes, createNodeLocator } from '../../schema/xmlTokenizer';
 
 /**
  * Pure tree model for the Outline panel.
@@ -20,6 +20,8 @@ export interface XmlNode {
   attributes: Record<string, string>;
   children: XmlNode[];
   line: number; // Line number in source for navigation
+  /** 1-based column of the start tag's `<` (v0.7.1). */
+  column: number;
   textContent?: string; // Brief text preview
   // Error display fields
   hasError?: boolean;
@@ -41,7 +43,7 @@ export interface ParseResult {
 export function parseXmlWithRegex(xmlStr: string): ParseResult {
   const parseErrors: Array<{ line: number; message: string }> = [];
   const stack: Array<{ node: XmlNode; expectedClosing: string }> = [];
-  const root: XmlNode = { name: '#root', attributes: {}, children: [], line: 0 };
+  const root: XmlNode = { name: '#root', attributes: {}, children: [], line: 0, column: 0 };
   let current = root;
 
   for (const tok of tokenizeXmlTags(xmlStr)) {
@@ -76,6 +78,7 @@ export function parseXmlWithRegex(xmlStr: string): ParseResult {
         attributes: parseAttributes(tok.attributesText),
         children: [],
         line: tok.line,
+        column: tok.column,
       };
       current.children.push(node);
       if (tok.kind === 'open') {
@@ -107,18 +110,17 @@ export function parseXmlToTreeTolerant(xmlStr: string): ParseResult {
     const errorNode = doc.querySelector('parsererror');
 
     if (!errorNode) {
-      // Parse succeeded - use DOM-based conversion
-      const lines = xmlStr.split('\n');
+      // Parse succeeded - use DOM-based conversion. Each element's place comes
+      // from the shared tokenizer-based locator (v0.7.1) — the one XPath
+      // search and Schematron use — so the three agree; the old per-line
+      // `<name` scan put inline siblings on later lines.
+      const locate = createNodeLocator(xmlStr, doc);
 
-      function domToNode(element: Element, lineHint: number): XmlNode {
-        // Try to find actual line number
-        let line = lineHint;
-        for (let i = lineHint - 1; i < lines.length; i++) {
-          if (lines[i]?.includes(`<${element.tagName}`)) {
-            line = i + 1;
-            break;
-          }
-        }
+      function domToNode(element: Element): XmlNode {
+        // The locator spans the tag NAME; the node is placed at its `<`.
+        const span = locate(element);
+        const line = span?.line ?? 1;
+        const column = span ? Math.max(1, span.column - 1) : 1;
 
         // Get attributes
         const attributes: Record<string, string> = {};
@@ -140,11 +142,8 @@ export function parseXmlToTreeTolerant(xmlStr: string): ParseResult {
 
         // Process child elements
         const children: XmlNode[] = [];
-        let childLineHint = line;
         for (const child of element.children) {
-          const childNode = domToNode(child, childLineHint);
-          children.push(childNode);
-          childLineHint = childNode.line + 1;
+          children.push(domToNode(child));
         }
 
         return {
@@ -152,11 +151,12 @@ export function parseXmlToTreeTolerant(xmlStr: string): ParseResult {
           attributes,
           children,
           line,
+          column,
           textContent: textContent || undefined,
         };
       }
 
-      const root = doc.documentElement ? domToNode(doc.documentElement, 1) : null;
+      const root = doc.documentElement ? domToNode(doc.documentElement) : null;
 
       return { root, parseErrors: [] };
     }
@@ -217,4 +217,45 @@ export function annotateTreeWithErrors(node: XmlNode, errors: ValidationError[])
   }
 
   return root;
+}
+
+/** One visible row of the (windowed) Outline tree (v0.7.1). */
+export interface OutlineRow {
+  node: XmlNode;
+  depth: number;
+  /** Child-index path from the root ("0.3.2"): expansion state follows it. */
+  key: string;
+  /** Index of the parent row in the same list, -1 for the root. */
+  parentIndex: number;
+  hasChildren: boolean;
+  expanded: boolean;
+}
+
+/** Nodes shallower than this start expanded (the pre-v0.7.1 default). */
+export const DEFAULT_EXPANDED_DEPTH = 3;
+
+/**
+ * The rows the Outline shows, in document order: the root and every node
+ * whose ancestors are all expanded. `overrides` holds the user's
+ * expand/collapse choices by row key; others follow DEFAULT_EXPANDED_DEPTH.
+ * Iterative (deep documents).
+ */
+export function flattenOutline(root: XmlNode, overrides: ReadonlyMap<string, boolean>): OutlineRow[] {
+  const rows: OutlineRow[] = [];
+  const stack: Array<{ node: XmlNode; depth: number; key: string; parentIndex: number }> = [
+    { node: root, depth: 0, key: '0', parentIndex: -1 },
+  ];
+  while (stack.length > 0) {
+    const { node, depth, key, parentIndex } = stack.pop()!;
+    const hasChildren = node.children.length > 0;
+    const expanded = hasChildren && (overrides.get(key) ?? depth < DEFAULT_EXPANDED_DEPTH);
+    const index = rows.length;
+    rows.push({ node, depth, key, parentIndex, hasChildren, expanded });
+    if (expanded) {
+      for (let i = node.children.length - 1; i >= 0; i--) {
+        stack.push({ node: node.children[i], depth: depth + 1, key: `${key}.${i}`, parentIndex: index });
+      }
+    }
+  }
+  return rows;
 }

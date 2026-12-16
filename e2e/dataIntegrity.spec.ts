@@ -64,7 +64,7 @@ test.beforeEach(async ({ page }) => {
 test('after Save the same file is still one tab, from the tree and from the picker', async ({ page }) => {
   const edited = teiDoc('<p>edited</p>', 'tei_lite');
   await setText(page, edited);
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect(page.getByText('Saved a.xml')).toBeVisible();
   expect(await readOnDisk(page)).toBe(edited);
   await expect(tabsNamed(page, 'a.xml')).toHaveCount(1);
@@ -77,7 +77,7 @@ test('after Save the same file is still one tab, from the tree and from the pick
 
   // The picker returns a different handle object for the same file.
   await setText(page, teiDoc('<p>unsaved</p>', 'tei_lite'));
-  await page.keyboard.press('Control+o');
+  await page.keyboard.press('ControlOrMeta+o');
   await expect(page.getByText('a.xml is already open — switched to its tab')).toBeVisible();
   await expect(tabsNamed(page, 'a.xml')).toHaveCount(1);
   expect(await page.locator('.cm-content').innerText()).toContain('unsaved');
@@ -88,7 +88,7 @@ test('a file changed by another program is not overwritten without asking', asyn
   const theirs = teiDoc('<p>theirs</p>', 'tei_lite');
   await writeBehindTheAppsBack(page, theirs);
 
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   const question = page.getByRole('alertdialog', { name: 'File Changed on Disk' });
   await expect(question).toBeVisible();
   await question.getByRole('button', { name: 'Cancel' }).click();
@@ -96,7 +96,7 @@ test('a file changed by another program is not overwritten without asking', asyn
   expect(await readOnDisk(page)).toBe(theirs);
   await expect(tabsNamed(page, 'a.xml')).toHaveAccessibleName('a.xml (unsaved changes)');
 
-  await page.keyboard.press('Control+s');
+  await page.keyboard.press('ControlOrMeta+s');
   await question.getByRole('button', { name: 'Overwrite' }).click();
   await expect(page.getByText('Saved a.xml')).toBeVisible();
   expect(await readOnDisk(page)).toContain('<p>mine</p>');

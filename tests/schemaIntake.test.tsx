@@ -136,6 +136,9 @@ describe('a document that declares a project schema', () => {
     expect(api.active).toBeNull();
     // Once the stored schemas are restored (none here) — never before (v0.6.3).
     expect(await screen.findByText(/poem\.rng not loaded — click to load/)).toBeTruthy();
+    // The editor's first lint pass (no editor in this test; v0.7.1 shows
+    // "Checking…" until there is one).
+    act(() => api.editor.setErrors([]));
     expect(screen.getByText(/Well-formed \(not checked against a schema\)/)).toBeTruthy();
   });
 

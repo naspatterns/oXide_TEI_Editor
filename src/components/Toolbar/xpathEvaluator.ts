@@ -3,13 +3,15 @@
  * Split out of XPathSearch.tsx so the component file only exports a
  * component (Fast Refresh) and the pure logic is unit-testable.
  */
-import { createElementLineResolver } from '../../schema/xmlTokenizer';
+import { createNodeLocator } from '../../schema/xmlTokenizer';
 import { rewriteUnprefixedNamesToLocalName } from '../../schema/xpathLocalName';
 
 export interface XPathMatch {
   nodeName: string;
   textContent: string;
   line: number;
+  /** 1-based: an element's `<`, an attribute's name (v0.7.1). */
+  column: number;
 }
 
 /**
@@ -74,7 +76,15 @@ export function evaluateXPath(xmlContent: string, expression: string): { matches
     // multi-line tags / commented markup AND whenever the query matched a
     // SUBSET of a tag's occurrences (e.g. //rs[@type='view']), since the k-th
     // match is then NOT the k-th <rs> in the file (audit #19/#20).
-    const lineOf = createElementLineResolver(xmlContent, doc);
+    // v0.7.1: the node locator (same occurrence technique, same lines) also
+    // gives the column — shared with the Outline and Schematron.
+    const locate = createNodeLocator(xmlContent, doc);
+    const placeOf = (n: Node | null): { line: number; column: number } => {
+      const span = n ? locate(n) : null;
+      if (!span) return { line: 1, column: 1 };
+      // Elements are placed at their `<` (the span covers the name).
+      return { line: span.line, column: n!.nodeType === 2 ? span.column : Math.max(1, span.column - 1) };
+    };
 
     for (let i = 0; i < result.snapshotLength; i++) {
       const node = result.snapshotItem(i);
@@ -82,30 +92,31 @@ export function evaluateXPath(xmlContent: string, expression: string): { matches
 
       let nodeName = '';
       let textContent = '';
-      let line = 1;
+      let place = { line: 1, column: 1 };
 
       if (node.nodeType === Node.ELEMENT_NODE) {
         const element = node as Element;
         nodeName = element.localName || element.tagName;
         textContent = (element.textContent || '').slice(0, 60).trim().replace(/\s+/g, ' ');
-        line = lineOf(element);
+        place = placeOf(element);
       } else if (node.nodeType === Node.ATTRIBUTE_NODE) {
         const attr = node as Attr;
         nodeName = `@${attr.name}`;
         textContent = attr.value.slice(0, 60);
-        // Attribute nodes live on their owner element's line.
-        line = attr.ownerElement ? lineOf(attr.ownerElement) : 1;
+        // An attribute is placed at its name inside the owner's start tag.
+        place = placeOf(attr);
       } else if (node.nodeType === Node.TEXT_NODE) {
         nodeName = '#text';
         textContent = (node.textContent || '').slice(0, 60).trim();
-        // Attribute a text node to its containing element's line.
-        line = node.parentElement ? lineOf(node.parentElement) : 1;
+        // Attribute a text node to its containing element.
+        place = placeOf(node.parentElement);
       }
 
       matches.push({
         nodeName,
         textContent,
-        line,
+        line: place.line,
+        column: place.column,
       });
     }
 

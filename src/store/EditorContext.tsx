@@ -1,4 +1,4 @@
-import { useReducer, useCallback, useRef, useMemo, type ReactNode } from 'react';
+import { useReducer, useCallback, useRef, useMemo, useState, type ReactNode } from 'react';
 import type { EditorView } from '@codemirror/view';
 import type { ViewMode } from '../types/editor';
 import type { ValidationError } from '../types/schema';
@@ -9,9 +9,8 @@ import { generateDocumentId, createNewDocument } from '../types/workspace';
 // document's schemaId here, and useActiveSchema resolves it later.
 import { detectSchemaAssignment } from '../utils/schemaDetector';
 import { validationErrorsEqual } from '../utils/validationErrors';
-import { goToLineInView } from '../utils/goToLineInView';
 import { contentFingerprint } from '../utils/contentFingerprint';
-import { EditorContext, type LegacyEditorState, type SaveResult } from './useEditor';
+import { EditorContext, type LegacyEditorState, type RevealRequest, type SaveResult } from './useEditor';
 
 const DEFAULT_CONTENT = `<?xml version="1.0" encoding="UTF-8"?>
 <?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_lite.rng" type="application/xml" schematypens="http://relaxng.org/ns/structure/1.0"?>
@@ -51,7 +50,7 @@ function createInitialDocument(): OpenDocument {
     cursorLine: 1,
     cursorColumn: 1,
     errors: [],
-    isValidating: false,
+    isValidating: true, // until its first lint result (v0.7.1)
     documentVersion: 0,
     schemaId: 'tei_lite', // matches DEFAULT_CONTENT's tei_lite xml-model PI
     schemaSource: 'declared',
@@ -370,6 +369,7 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
         ...state,
         openDocuments: updateDocument(state.openDocuments, action.id, {
           documentVersion: doc.documentVersion + 1,
+          isValidating: true,
         }),
       };
     }
@@ -478,6 +478,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       // What this tab believes is on disk (save-conflict check, v0.6.2).
       doc.diskFingerprint = fileHandle ? contentFingerprint(content) : null;
       dispatch({ type: 'OPEN_TAB', document: doc });
+      return doc.id;
     },
     [],
   );
@@ -523,11 +524,33 @@ export function EditorProvider({ children }: { children: ReactNode }) {
 
   // ─── Editor view helpers ───
 
-  const scrollToLine = useCallback((line: number) => {
-    const view = editorViewRef.current;
-    if (!view) return;
-    goToLineInView(view, line);
-  }, []);
+  // Reveal requests (v0.7.1): consumed by XmlEditor once the target
+  // document's view exists. Kept apart from the reducer state so a request
+  // does not re-render every document consumer.
+  const [revealRequest, setRevealRequest] = useState<RevealRequest | null>(null);
+  const revealNonceRef = useRef(0);
+  const requestReveal = useCallback(
+    (target: { docId?: string; filePath?: string | null }, line: number, column?: number) => {
+      revealNonceRef.current += 1;
+      setRevealRequest({
+        ...(target.docId ? { docId: target.docId } : {}),
+        ...(target.filePath ? { filePath: target.filePath } : {}),
+        line,
+        ...(column !== undefined ? { column } : {}),
+        nonce: revealNonceRef.current,
+        at: Date.now(),
+      });
+    },
+    [],
+  );
+
+  const activeDocumentId = multiTabState.activeDocumentId;
+  const scrollToLine = useCallback(
+    (line: number, column?: number) => {
+      if (activeDocumentId) requestReveal({ docId: activeDocumentId }, line, column);
+    },
+    [activeDocumentId, requestReveal],
+  );
 
   const getSelection = useCallback(() => {
     const view = editorViewRef.current;
@@ -567,6 +590,8 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       editorViewRef,
       scrollToLine,
       goToLine: scrollToLine, // Alias for XPath search
+      revealRequest,
+      requestReveal,
       getSelection,
     }),
     [
@@ -597,6 +622,8 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       setOutlineFontSize,
       editorViewRef,
       scrollToLine,
+      revealRequest,
+      requestReveal,
       getSelection,
     ],
   );

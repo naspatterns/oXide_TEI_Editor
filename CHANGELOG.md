@@ -5,6 +5,74 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-12-17 — Editor experience
+
+A patch release about how the editor feels: switching tabs no longer throws
+away your undo history, shortcuts do one thing on each platform, clicking a
+problem or an outline entry lands exactly on it, and large documents stay
+responsive while you type. Validation results are unchanged — the same
+document gives the same diagnostics as in 0.7.0.
+
+### Changed
+
+- **Each open tab keeps its editing state.** Undo/redo history, the cursor
+  and selection, folded regions and the scroll position now survive switching
+  to another tab and back (they were lost on every switch: undo after a round
+  trip did nothing, the cursor was put back at the start while the status bar
+  still showed the old Ln/Col). Each tab's history stays its own. The state is
+  dropped when the tab is closed, and it is never reused for text that changed
+  outside the editor (the kept state must match the tab's current text and
+  version exactly) — then the editor starts fresh on the new text. The kept
+  state holds no copy of the text; with six 20,000-line tabs open the heap was
+  52.1 MB with it and 52.0 MB without it.
+- **Keyboard shortcuts follow the platform.** App shortcuts (New, Open, Save,
+  Save As, Close Tab, tab 1–8, Command Palette, Toggle Explorer, Problems)
+  use **Cmd on macOS and Ctrl elsewhere** — not either. So on a Mac, Ctrl+K,
+  Ctrl+O, Ctrl+N and Ctrl+B are the editor's own line commands again instead
+  of also opening the palette, a file, a dialog or hiding the explorer. A
+  shortcut needs exactly its modifiers: Cmd/Ctrl+Shift+K deletes the line and
+  no longer opens the command palette too. A key the editor, a dialog or the
+  quick-tag menu already handled is left alone, shortcuts do nothing while a
+  dialog is open or during IME composition, and they work with focus outside
+  the editor (Korean layouts included). One table now drives the handler, the
+  menus, the command palette and **Help → Keyboard Shortcuts**, so they can no
+  longer disagree; on macOS the menus and palette now say Cmd (they said Ctrl).
+- **Cmd/Ctrl+Shift+M opens the grouped problems list** (the status-bar list,
+  grouped by kind) instead of CodeMirror's ungrouped lint panel. **F8** moves
+  to the next problem. The duplicate autocompletion setup (two Ctrl+Space
+  bindings) is gone.
+- **"Checking…" instead of an early "Valid".** A newly opened or created tab
+  shows a neutral **Checking…** in the status bar until its first check has
+  run; it used to say "Valid" for about half a second.
+- **Code view shows only the editor.** The right panel (Outline/Preview) is
+  hidden in Code view; it used to stay on screen and keep working.
+
+### Fixed
+
+- **Problems panel, status-bar list, Outline and XPath results go to the
+  exact place.** A click now moves to the line **and column** of the
+  diagnostic or element (it always landed on column 1). Navigation into
+  another file is a request that the editor serves once that file's editor is
+  ready, instead of two blind timers (50 ms and 400 ms) that could fire before
+  it existed. Problems panel locations show the column (`:12:3`).
+- **Outline lines for elements on the same line.** Elements that share a line
+  with a sibling (`<p>a <hi>b</hi> and <hi>c</hi></p>`) were placed on later
+  lines; the Outline now uses the same element locator as Schematron and XPath
+  search, so every entry has its real line and column.
+- **Outline on large documents.** Only the visible rows are rendered
+  (20,000 elements: about 210 DOM nodes instead of ~120,000), and the outline is
+  keyboard-navigable (↑/↓, Page Up/Down, Home/End, ←/→ to collapse and expand,
+  Enter to go to the element).
+- **Typing in large documents.** Outline and Preview re-parse a large
+  document (≥ 50,000 characters) only after typing pauses, the Preview does no
+  work while the page is hidden and does not re-transform unchanged text, and a
+  lint pass parses the document once instead of up to three times. Measured
+  in Chrome on a 20,000-line TEI document in split view: key-to-paint latency
+  median 195 → 33 ms (p95 229 → 36 ms), long tasks while typing 30 → 0; on a
+  2,500-line document 33 → 22 ms. Small documents are unchanged (~21 ms).
+- A Schematron result that finished after you switched tabs could be shown on
+  the tab you switched to; results now go to the tab they were computed for.
+
 ## [0.7.0] - 2026-12-16 — Schematron
 
 A minor release that makes Schematron rules trustworthy: rules that use

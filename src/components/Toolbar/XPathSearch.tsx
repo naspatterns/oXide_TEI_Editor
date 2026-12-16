@@ -28,7 +28,7 @@ export function XPathSearch() {
       setCurrentIndex(validIndex);
       const match = matches[validIndex];
       if (match) {
-        goToLine(match.line);
+        goToLine(match.line, match.column);
       }
     },
     [matches, goToLine],
@@ -164,7 +164,7 @@ export function XPathSearch() {
                     className={`xpath-result-item ${idx === currentIndex ? 'active' : ''}`}
                     onClick={() => {
                       setCurrentIndex(idx);
-                      goToLine(match.line);
+                      goToLine(match.line, match.column);
                     }}
                   >
                     <span className="xpath-result-line">Ln {match.line}</span>

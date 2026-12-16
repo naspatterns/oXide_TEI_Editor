@@ -1011,8 +1011,14 @@ type NativeValue = { literal: string } | { error: string };
  * not be evaluated on THIS document come back as `notice: 'skipped'` entries
  * (one per reason) — never as problems.
  */
-export function validateSchematron(xmlContent: string, schema: SchematronSchema): ValidationError[] {
-  const doc = new DOMParser().parseFromString(xmlContent, 'application/xml');
+export function validateSchematron(
+  xmlContent: string,
+  schema: SchematronSchema,
+  parsed?: Document,
+): ValidationError[] {
+  // `parsed`: the caller's DOMParser result for exactly this text (v0.7.1 —
+  // one parse per lint pass). Evaluation only reads the DOM.
+  const doc = parsed ?? new DOMParser().parseFromString(xmlContent, 'application/xml');
   if (doc.querySelector('parsererror')) {
     // Not well-formed — the main validator already reports this.
     return [];

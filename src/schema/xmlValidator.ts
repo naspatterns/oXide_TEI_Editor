@@ -17,11 +17,14 @@ import { hasDeclaredEntityReferences, unresolvedEntitiesMessage } from './xmlEnt
 export function validateXml(
   xmlStr: string,
   schema: SchemaInfo | null,
+  options: { parsed?: Document } = {},
 ): ValidationError[] {
   const errors: ValidationError[] = [];
 
-  // Phase 1: Well-formedness check
-  const wellFormedErrors = checkWellFormedness(xmlStr);
+  // Phase 1: Well-formedness check. `parsed` is the caller's DOMParser result
+  // for exactly this text (one parse per lint pass, shared with Schematron —
+  // v0.7.1); the result is the same as parsing here.
+  const wellFormedErrors = checkWellFormedness(xmlStr, options.parsed);
   if (wellFormedErrors.length > 0) {
     return wellFormedErrors; // Can't do schema checks on malformed XML
   }
@@ -78,10 +81,9 @@ function validateAgainstSchema(xmlStr: string, schema: SchemaInfo): ValidationEr
  * - Different browser implementations
  * For tag mismatch errors, we run our own detection to get accurate line numbers.
  */
-function checkWellFormedness(xmlStr: string): ValidationError[] {
+function checkWellFormedness(xmlStr: string, parsed?: Document): ValidationError[] {
   const errors: ValidationError[] = [];
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(xmlStr, 'application/xml');
+  const doc = parsed ?? new DOMParser().parseFromString(xmlStr, 'application/xml');
   const errorNode = doc.querySelector('parsererror');
 
   if (errorNode) {

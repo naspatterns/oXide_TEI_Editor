@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useEffect, useState, useSyncExternalStore } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import type { EditorView, ViewUpdate } from '@codemirror/view';
+import type { EditorState, StateEffect } from '@codemirror/state';
 import { useEditor } from '../../store/useEditor';
 import { useActiveSchema } from '../../hooks/useActiveSchema';
 import { useSchema } from '../../store/useSchema';
@@ -10,6 +11,12 @@ import { useFileDrop } from '../../hooks/useFileDrop';
 import { useWrapSelection } from '../../hooks/useWrapSelection';
 import { createEditorExtensions, FILE_DROP_EVENT, QUICK_TAG_MENU_EVENT } from './extensions';
 import { validationErrorsCompartment, validationErrorsFacet } from './scrollbarMarkers';
+import { captureEditorState, EditorStateCache, restorableState, selectionAt } from './editorStateCache';
+import type { ValidationError } from '../../types/schema';
+import { goToLineInView } from '../../utils/goToLineInView';
+
+/** A reveal request nobody could serve within this time is dropped. */
+const REVEAL_TTL_MS = 30_000;
 
 // Subscribe to theme changes via MutationObserver
 function subscribeToTheme(callback: () => void) {
@@ -25,6 +32,7 @@ function getThemeSnapshot() {
   return document.documentElement.getAttribute('data-theme') === 'dark';
 }
 import { QuickTagMenu } from './QuickTagMenu';
+import { EDITOR_BASIC_SETUP } from './editorSetup';
 import './XmlEditor.css';
 
 export function XmlEditor() {
@@ -34,8 +42,9 @@ export function XmlEditor() {
     setContent,
     setCursor,
     setTabCursor,
-    setErrors,
+    setTabErrors,
     editorViewRef,
+    revealRequest,
   } = useEditor();
   const schema = useActiveSchema();
   const { schematron } = useSchema();
@@ -74,6 +83,26 @@ export function XmlEditor() {
   // Local ref for capturing EditorView from CodeMirror
   const localViewRef = useRef<EditorView | null>(null);
 
+  // Per-document editor state (v0.7.1): see editorStateCache.ts.
+  const [stateCache] = useState(() => new EditorStateCache());
+  // Each live view's latest state and scroll position, by document id
+  // (updated on every transaction / scroll — references only, no
+  // serialisation). Keyed by id because the next document's view can be
+  // created before the previous one's cleanup runs.
+  const [liveStates] = useState(() => new Map<string, { state: EditorState; scroll: StateEffect<unknown> | null }>());
+  // Which document each view shows: lint results go to THAT document, never
+  // to whichever tab happens to be active when an async pass finishes.
+  const [viewDocIds] = useState(() => new WeakMap<EditorView, string>());
+  // Which document (id + version) the live view shows — a reveal request
+  // waits for the view of ITS document (v0.7.1).
+  const [shownDocKey, setShownDocKey] = useState<string | null>(null);
+  const handledRevealRef = useRef(0);
+  // The open documents, for reading the left document's text on a switch.
+  const openDocumentsRef = useRef(multiTabState.openDocuments);
+  useEffect(() => {
+    openDocumentsRef.current = multiTabState.openDocuments;
+  });
+
   // Quick tag menu state
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
   const [selectedText, setSelectedText] = useState('');
@@ -93,14 +122,11 @@ export function XmlEditor() {
   // We intentionally key on doc id only — `cursorLine` / `cursorColumn`
   // updates feed back here and would loop.
   const activeDocId = activeDoc?.id;
+  const activeDocVersion = activeDoc?.documentVersion;
   useEffect(() => {
-    if (activeDoc) {
-      setLiveCursor(activeDoc.cursorLine, activeDoc.cursorColumn);
-      lastCursorRef.current = {
-        line: activeDoc.cursorLine,
-        column: activeDoc.cursorColumn,
-      };
-    }
+    // The live cursor of the newly shown document is set from its view when
+    // that view is created (handleCreateEditor), so Ln/Col always describes
+    // the caret actually shown (v0.7.1).
     // On tab switch (or unmount) this cleanup runs BEFORE the effect re-runs
     // for the new doc — while lastCursorRef still holds THIS doc's latest
     // cursor. Flush any pending debounced write to THIS doc by id, then clear
@@ -116,15 +142,104 @@ export function XmlEditor() {
           setTabCursor(activeDocId, lastCursorRef.current.line, lastCursorRef.current.column);
         }
       }
+      // Keep the left document's editor state (history, selection, folds,
+      // scroll) for when its tab is shown again (v0.7.1). Only a state whose
+      // text is exactly the document's current text is kept.
+      const latest = activeDocId ? liveStates.get(activeDocId) : undefined;
+      if (activeDocId && latest) {
+        const leaving = openDocumentsRef.current.find((d) => d.id === activeDocId);
+        const entry = leaving
+          ? captureEditorState(latest.state, leaving.content, leaving.documentVersion, latest.scroll)
+          : null;
+        stateCache.set(activeDocId, entry);
+      }
+      if (activeDocId) liveStates.delete(activeDocId);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeDocId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per shown document (id + reload version); see "Known intentional disables"
+  }, [activeDocId, activeDocVersion]);
 
-  // Register EditorView with the context when it changes
+  // Drop the cached state of a tab once it is closed.
+  const openIdsKey = multiTabState.tabOrder.join('\n');
+  useEffect(() => {
+    stateCache.prune(openIdsKey ? openIdsKey.split('\n') : []);
+  }, [openIdsKey, stateCache]);
+
+  // Remount CodeMirror only on tab switch / doc reload (id or documentVersion
+  // change), never on a keystroke.
+  const editorKey = activeDoc ? `editor-${activeDoc.id}-${activeDoc.documentVersion}` : 'editor-empty';
+  // The value passed to CodeMirror is the doc content captured at MOUNT (keyed
+  // on editorKey), NOT the live content. Feeding live content back made @uiw's
+  // value-sync effect run on every keystroke — re-materializing the whole doc
+  // via toString() and doing an O(n) string compare. CodeMirror now owns the
+  // live text; React state stays current via handleChange's setContent for
+  // other consumers. INVARIANT: any external reset of the active doc's content
+  // must bump documentVersion (→ new editorKey → remount) to reach the editor.
+  //
+  // Per-tab state (v0.7.1): when the document's state was kept on leaving
+  // and its text is unchanged, the editor starts FROM that state (history,
+  // selection, folds); otherwise from the text with the caret at the
+  // document's saved cursor position.
+  const mount = useMemo(() => {
+    const content = activeDoc?.content ?? '';
+    if (!activeDoc) return { content, initialState: undefined, selection: undefined, cached: undefined };
+    const cached = stateCache.get(activeDoc.id);
+    const initialState = restorableState(cached, content, activeDoc.documentVersion);
+    return {
+      content,
+      initialState,
+      cached: initialState ? cached : undefined,
+      selection: initialState ? undefined : selectionAt(content, activeDoc.cursorLine, activeDoc.cursorColumn),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recapture only when editorKey changes, not on content edits
+  }, [editorKey]);
+
+  // Register EditorView with the context when it changes. A new view is
+  // created per shown document (id + documentVersion): remember which
+  // document it shows (lint results are routed by it), restore the scroll
+  // position of a cached state, and put Ln/Col where the caret really is.
   const handleCreateEditor = useCallback((view: EditorView) => {
     localViewRef.current = view;
     editorViewRef.current = view;
-  }, [editorViewRef]);
+    if (!activeDocId) return;
+    viewDocIds.set(view, activeDocId);
+    setShownDocKey(editorKey);
+    const cached = mount.cached;
+    const live = { state: view.state, scroll: cached?.scroll ?? null };
+    liveStates.set(activeDocId, live);
+    if (cached?.scroll) view.dispatch({ effects: cached.scroll });
+    const head = view.state.selection.main.head;
+    const line = view.state.doc.lineAt(head);
+    lastCursorRef.current = { line: line.number, column: head - line.from + 1 };
+    setLiveCursor(line.number, head - line.from + 1);
+    // Track the scroll position while this view is shown (cheap: one
+    // snapshot per animation frame while scrolling).
+    let frame = 0;
+    view.scrollDOM.addEventListener('scroll', () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (liveStates.get(activeDocId) === live) live.scroll = view.scrollSnapshot();
+      });
+    }, { passive: true });
+  }, [editorViewRef, activeDocId, setLiveCursor, mount, viewDocIds, liveStates, editorKey]);
+
+  // Serve a reveal request (Problems panel, status bar list, Outline, XPath
+  // search, breadcrumb…) once the view of its document is shown. Each
+  // request is served once; a repeated click is a new request.
+  const activeFilePath = activeDoc?.filePath ?? null;
+  useEffect(() => {
+    const request = revealRequest;
+    const view = localViewRef.current;
+    if (!request || !view || !activeDocId || shownDocKey !== editorKey) return;
+    if (handledRevealRef.current >= request.nonce) return;
+    const forThisDoc = request.docId
+      ? request.docId === activeDocId
+      : !!request.filePath && request.filePath === activeFilePath;
+    if (!forThisDoc) return;
+    handledRevealRef.current = request.nonce;
+    if (Date.now() - request.at > REVEAL_TTL_MS) return;
+    goToLineInView(view, request.line, request.column);
+  }, [revealRequest, shownDocKey, editorKey, activeDocId, activeFilePath]);
 
   // Cleanup on unmount: EditorView 참조 + 타임아웃 정리
   useEffect(() => {
@@ -199,12 +314,19 @@ export function XmlEditor() {
   // Extensions는 schema, schematron, isDarkMode 변경 시에만 재생성
   // (reconfigure는 교체 방식 — tests/editorExtensions.test.ts가 고정)
   // 에러 업데이트는 useEffect에서 Compartment.reconfigure()로 처리
+  const handleLintResult = useCallback(
+    (errors: ValidationError[], view: EditorView) => {
+      const docId = viewDocIds.get(view);
+      if (docId) setTabErrors(docId, errors);
+    },
+    [setTabErrors, viewDocIds],
+  );
   const extensions = useMemo(
     () => {
       void xpath2Failed;
-      return createEditorExtensions(schema, setErrors, isDarkMode, schematron);
+      return createEditorExtensions(schema, handleLintResult, isDarkMode, schematron);
     },
-    [schema, setErrors, isDarkMode, schematron, xpath2Failed],
+    [schema, handleLintResult, isDarkMode, schematron, xpath2Failed],
   );
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -263,6 +385,9 @@ export function XmlEditor() {
   // - 콘텐츠 변경: SET_CONTENT 디스패치 (reducer state는 cursor와 분리)
   const handleUpdate = useCallback(
     (update: ViewUpdate) => {
+      const docId = viewDocIds.get(update.view);
+      const live = docId ? liveStates.get(docId) : undefined;
+      if (live) live.state = update.state;
       if (update.selectionSet || update.docChanged) {
         const pos = update.state.selection.main.head;
         const line = update.state.doc.lineAt(pos);
@@ -294,7 +419,7 @@ export function XmlEditor() {
         setSelectedText('');
       }
     },
-    [setLiveCursor, persistCursorDebounced],
+    [setLiveCursor, persistCursorDebounced, viewDocIds, liveStates],
   );
 
   // Handle tag selection from quick menu
@@ -321,18 +446,7 @@ export function XmlEditor() {
     setSelectedText('');
   }, [editorViewRef]);
 
-  // Remount CodeMirror only on tab switch / doc reload (id or documentVersion
-  // change), never on a keystroke.
-  const editorKey = activeDoc ? `editor-${activeDoc.id}-${activeDoc.documentVersion}` : 'editor-empty';
-  // The value passed to CodeMirror is the doc content captured at MOUNT (keyed
-  // on editorKey), NOT the live content. Feeding live content back made @uiw's
-  // value-sync effect run on every keystroke — re-materializing the whole doc
-  // via toString() and doing an O(n) string compare. CodeMirror now owns the
-  // live text; React state stays current via handleChange's setContent for
-  // other consumers. INVARIANT: any external reset of the active doc's content
-  // must bump documentVersion (→ new editorKey → remount) to reach the editor.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- recapture only when editorKey changes, not on content edits
-  const initialContent = useMemo(() => (activeDoc?.content ?? ''), [editorKey]);
+
 
   // No active document - show empty state
   if (!activeDoc) {
@@ -366,23 +480,15 @@ export function XmlEditor() {
     >
       <CodeMirror
         key={editorKey}
-        value={initialContent}
+        value={mount.content}
+        initialState={mount.initialState}
+        selection={mount.selection}
         height="100%"
         extensions={extensions}
         onChange={handleChange}
         onUpdate={handleUpdate}
         onCreateEditor={handleCreateEditor}
-        basicSetup={{
-          lineNumbers: false,  // Disabled - using custom visual line numbers
-          highlightActiveLineGutter: true,
-          highlightActiveLine: true,
-          foldGutter: true,
-          bracketMatching: true,
-          closeBrackets: false,  // Disabled to avoid conflict with XML autoCloseTags
-          indentOnInput: true,
-          history: true,
-          searchKeymap: true,
-        }}
+        basicSetup={EDITOR_BASIC_SETUP}
       />
 
       {/* Quick tag menu - appears when text is selected */}

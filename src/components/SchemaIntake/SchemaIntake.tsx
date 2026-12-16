@@ -69,7 +69,7 @@ function describeLoadedSchema(info: SchemaInfo, appliedTo: number): string {
  */
 export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
   const { schemasById, registerCustomSchema, loadSchematron, customSchemasRestored } = useSchema();
-  const { multiTabState, openFileAsTab, setDocumentSchemaId, setActiveTab } = useEditor();
+  const { multiTabState, openFileAsTab, setDocumentSchemaId, setActiveTab, requestReveal } = useEditor();
   const { state: workspace } = useWorkspace();
   const toast = useToast();
 
@@ -230,33 +230,45 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
     [loadSchemaText, toast],
   );
 
-  const openDocument = useCallback<SchemaIntakeContextValue['openDocument']>(
-    (content, fileName, fileHandle, filePath) => {
+  /** Open as a document tab; the new tab's id, or null for a schema file. */
+  const openDocumentTab = useCallback(
+    (content: string, fileName: string, fileHandle: FileSystemFileHandle | null, filePath: string | null): string | null => {
       if (isRelaxNgSchema(content, fileName)) {
         setPendingSchemaFiles((queue) => [...queue, { content, fileName, fileHandle, filePath }]);
-        return false;
+        return null;
       }
-      openFileAsTab(content, fileName, fileHandle, filePath);
+      const id = openFileAsTab(content, fileName, fileHandle, filePath);
       void resolveDeclaredSchema(content, fileName, filePath);
-      return true;
+      return id;
     },
     [openFileAsTab, resolveDeclaredSchema],
+  );
+
+  const openDocument = useCallback<SchemaIntakeContextValue['openDocument']>(
+    (content, fileName, fileHandle, filePath) => openDocumentTab(content, fileName, fileHandle, filePath) !== null,
+    [openDocumentTab],
   );
 
   const openFileHandle = useCallback<SchemaIntakeContextValue['openFileHandle']>(
     async (handle, options = {}) => {
       const filePath = options.filePath ?? null;
+      const { reveal } = options;
       const existing = await findDocumentForHandle(latest.current.documents, handle, filePath);
       if (existing) {
         // Never a second tab on the same file (two tabs saving over each
         // other), and never replace what the open tab holds.
         setActiveTab(existing.id);
+        if (reveal) requestReveal({ docId: existing.id }, reveal.line, reveal.column);
         return 'activated';
       }
       const content = options.content ?? (await readFileContent(handle));
-      return openDocument(content, handle.name, handle, filePath) ? 'opened' : 'schema';
+      const id = openDocumentTab(content, handle.name, handle, filePath);
+      if (id === null) return 'schema';
+      // The new tab's editor serves this once its view exists (v0.7.1).
+      if (reveal) requestReveal({ docId: id, filePath }, reveal.line, reveal.column);
+      return 'opened';
     },
-    [openDocument, setActiveTab],
+    [openDocumentTab, setActiveTab, requestReveal],
   );
 
   const loadSchemaFiles = useCallback<SchemaIntakeContextValue['loadSchemaFiles']>(

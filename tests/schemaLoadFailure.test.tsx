@@ -99,6 +99,9 @@ describe('built-in schema load failure', () => {
 
     // The TEI All document is NOT validated as TEI Lite.
     expect(api.active).toBeNull();
+    // The editor's first lint pass (no editor in this test; v0.7.1 shows
+    // "Checking…" until there is one).
+    act(() => api.editor.setErrors([]));
     expect(screen.getByText('Well-formed (not checked against a schema)')).toBeTruthy();
     const retry = screen.getByRole('button', {
       name: /TEI All could not be loaded — click to retry/,

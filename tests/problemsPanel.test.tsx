@@ -122,8 +122,8 @@ describe('ProblemsPanel render states (#U6)', () => {
     expect(screen.getByText('poem.xml')).toBeInTheDocument();
     expect(screen.getByText('tei_all')).toBeInTheDocument();
     expect(screen.getByText('Unknown element <foo>')).toBeInTheDocument();
-    expect(screen.getByText(':12')).toBeInTheDocument();
-    expect(screen.getByText(':20')).toBeInTheDocument();
+    expect(screen.getByText(/^:12:/)).toBeInTheDocument();
+    expect(screen.getByText(/^:20:/)).toBeInTheDocument();
   });
 });
 
@@ -157,22 +157,22 @@ describe('ProblemsPanel diagnostic navigation (#U6)', () => {
     };
     render(<ProblemsPanel />);
 
-    // Click the diagnostic; the async openFileHandle chain must settle
-    // before the goToLine timers.
     await act(async () => {
       fireEvent.click(screen.getByText('Unknown element <foo>'));
     });
 
     expect(ws.findFileNode).toHaveBeenCalledWith('nested/poem.xml');
     // Through SchemaIntake: deduped by path AND by file identity (v0.6.2).
-    expect(intake.openFileHandle).toHaveBeenCalledWith(handle, { filePath: 'nested/poem.xml' });
-
-    // goToLine fires on 50ms + 400ms timers.
+    // v0.7.1: the place travels WITH the open as a reveal request that the
+    // editor serves once that document's view exists — no blind timers.
+    expect(intake.openFileHandle).toHaveBeenCalledWith(handle, {
+      filePath: 'nested/poem.xml',
+      reveal: { line: 12, column: 3 },
+    });
     await act(async () => {
       vi.advanceTimersByTime(500);
     });
-    expect(ed.goToLine).toHaveBeenCalledWith(12);
-    expect(ed.goToLine).toHaveBeenCalledTimes(2);
+    expect(ed.goToLine).not.toHaveBeenCalled();
   });
 });
 
@@ -200,15 +200,15 @@ describe('ProblemsPanel grouping (v0.5.2)', () => {
     render(<ProblemsPanel />);
 
     const header = screen.getByRole('button', { name: /Unknown element <foo>.*3 occurrences/ });
-    expect(screen.queryByText(':7')).toBeNull();
+    expect(screen.queryByText(':7:1')).toBeNull();
     fireEvent.click(header);
     await act(async () => {
-      fireEvent.click(screen.getByText(':7'));
+      fireEvent.click(screen.getByText(':7:1'));
     });
-    await act(async () => {
-      vi.advanceTimersByTime(500);
+    expect(intake.openFileHandle).toHaveBeenCalledWith(handle, {
+      filePath: 'poem.xml',
+      reveal: { line: 7, column: 1 },
     });
-    expect(ed.goToLine).toHaveBeenCalledWith(7);
   });
 });
 

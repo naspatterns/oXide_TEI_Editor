@@ -98,6 +98,9 @@ describe('status bar verdict', () => {
     // (First test of the file: nothing has loaded the official grammar yet.)
     const api = mount();
     await waitFor(() => expect(api.active?.grammarLoadError).toBeDefined());
+    // The editor's first lint pass (no editor in this test; v0.7.1 shows
+    // "Checking…" until there is one).
+    act(() => api.editor.setErrors([]));
     const verdict = screen.getByTestId('statusbar-verdict');
     expect(verdict).not.toHaveTextContent(/^Valid$/);
     expect(verdict).toHaveTextContent('No errors found (limited checking)');
@@ -108,6 +111,10 @@ describe('status bar verdict', () => {
     const api = mount();
     act(() => api.editor.openFileAsTab(LITE_DOC, 'lite.xml', null, null));
     await waitFor(() => expect(api.active?.grammar).toBeDefined());
+    expect(screen.getByTestId('statusbar-verdict')).toHaveTextContent('Checking…');
+    // The editor's first lint pass (no editor in this test; v0.7.1 shows
+    // "Checking…" until there is one).
+    act(() => api.editor.setErrors([]));
     expect(screen.getByTestId('statusbar-verdict')).toHaveTextContent(/^Valid$/);
   });
 
@@ -117,6 +124,9 @@ describe('status bar verdict', () => {
     act(() => api.editor.openFileAsTab('<note/>', 'n.xml', null, null));
     act(() => api.editor.setDocumentSchemaId(api.editor.getActiveDocument()!.id, 'custom_modular'));
     await waitFor(() => expect(api.active?.id).toBe('custom_modular'));
+    // The editor's first lint pass (no editor in this test; v0.7.1 shows
+    // "Checking…" until there is one).
+    act(() => api.editor.setErrors([]));
     const verdict = screen.getByTestId('statusbar-verdict');
     expect(verdict).toHaveTextContent('No errors found (basic checking)');
     expect(verdict).toHaveAttribute('data-level', 'basic');

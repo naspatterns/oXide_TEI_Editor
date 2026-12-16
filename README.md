@@ -21,9 +21,9 @@ The editor was developed to provide digital humanities researchers with a free, 
 - **Schematron** — rules embedded in the schema (ODD constraints) and a separate project rule file (**Rules…**), with XPath 2.0 support; see [Schematron](#schematron).
 - **Project folders** (Chrome/Edge) — file tree, schemas found next to the documents, and **Validate workspace** for the whole corpus (Problems panel).
 - Schema-aware autocompletion, opening/closing tag sync, quick wrap-in-tag menu
-- Multi-tab editing with crash recovery (autosave in the browser), save-conflict detection
-- Outline tree, breadcrumb, XPath search, TEI → HTML preview
-- Command palette, keyboard shortcuts (Help → Keyboard Shortcuts), light/dark themes
+- Multi-tab editing with crash recovery (autosave in the browser), save-conflict detection; each open tab keeps its own undo history, cursor, folds and scroll position
+- Outline tree (keyboard navigable, fast on very large documents), breadcrumb, XPath search, TEI → HTML preview
+- Command palette, keyboard shortcuts (Help → Keyboard Shortcuts; app shortcuts use Cmd on macOS and Ctrl elsewhere — Cmd/Ctrl+Shift+M lists every problem grouped by kind, F8 jumps to the next one), light/dark themes
 - Works offline and installs as an app (PWA); nothing is uploaded — files stay on your computer
 - An **AI panel demo**: it shows canned sample answers, not an AI model, and never changes your document
 
