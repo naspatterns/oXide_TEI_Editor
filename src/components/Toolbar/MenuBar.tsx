@@ -11,6 +11,10 @@ export interface MenuItem {
   action?: () => void;
   disabled?: boolean;
   divider?: boolean;
+  /** A setting (v0.8.0): shown with a check mark, role menuitemcheckbox. */
+  checked?: boolean;
+  /** With `checked`: one of a set (role menuitemradio). */
+  radio?: boolean;
 }
 
 export interface MenuDefinition {
@@ -257,13 +261,19 @@ export function MenuBar({ menus }: MenuBarProps) {
                   <div
                     key={item.label}
                     className={`menubar-dropdown-item${selectedItemIndex === itemIndex ? ' selected' : ''}${item.disabled ? ' disabled' : ''}`}
-                    role="menuitem"
+                    role={item.checked === undefined ? 'menuitem' : item.radio ? 'menuitemradio' : 'menuitemcheckbox'}
+                    aria-checked={item.checked}
                     tabIndex={-1}
                     aria-disabled={item.disabled}
                     onClick={() => handleItemClick(item)}
                     onMouseEnter={() => setSelectedItemIndex(itemIndex)}
                     onMouseLeave={() => setSelectedItemIndex(-1)}
                   >
+                    {item.checked !== undefined && (
+                      <span className="menubar-dropdown-check" aria-hidden="true">
+                        {item.checked ? '✓' : ''}
+                      </span>
+                    )}
                     <span className="menubar-dropdown-label">{item.label}</span>
                     {item.shortcut && (
                       <span className="menubar-dropdown-shortcut">{formatShortcut(item.shortcut)}</span>

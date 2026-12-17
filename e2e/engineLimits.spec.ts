@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { gotoApp, openDocument, statusBar, teiDoc } from './helpers';
+import { gotoApp, koreanUi, openDocument, statusBar, teiDoc } from './helpers';
 
 // v0.6.1 engine fixes as the user sees them.
 const NS = 'http://relaxng.org/ns/structure/1.0';
@@ -12,6 +12,7 @@ const file = (name: string, text: string) => ({
 test('a layered schema uploaded flat (common.rng includes base/common.rng): missing-file dialog, no hang', async ({
   page,
 }) => {
+  await koreanUi(page); // the dialog text below is the Korean message
   await gotoApp(page);
   const started = Date.now();
   await page

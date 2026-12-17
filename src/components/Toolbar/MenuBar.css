@@ -150,3 +150,10 @@
 .menubar-dropdown-item:focus {
   outline: none;
 }
+
+/* Settings in a menu (v0.8.0): a fixed-width check column. */
+.menubar-dropdown-check {
+  display: inline-block;
+  width: 1.2em;
+  margin-right: 4px;
+}

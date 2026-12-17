@@ -11,6 +11,8 @@
  * works on large documents when deciding whether an opened file is a schema.
  */
 
+import { t } from '../i18n/i18n';
+
 export const RNG_NS = 'http://relaxng.org/ns/structure/1.0';
 const RNG_OLD_NS = 'http://relaxng.org/ns/structure/0.9';
 const XSD_NS = 'http://www.w3.org/2001/XMLSchema';
@@ -165,94 +167,43 @@ export function isRelaxNgSchema(text: string, fileName = ''): boolean {
   return kind === 'rng' || kind === 'rng-old';
 }
 
-const ROMA_HINT =
-  'TEI Roma(https://roma.tei-c.org/)에서 "RELAX NG schema (XML syntax)"로 내려받은 .rng 파일을 사용하세요.';
-
 /**
  * Explain why a file of the given kind cannot be used as a schema.
  * Returns null for kinds that are loadable ('rng') or handled elsewhere
- * ('schematron').
+ * ('schematron'). Messages come from the message table in the current UI
+ * language (v0.8.0).
  */
 export function explainUnusableSchemaFile(
   kind: SchemaFileKind,
   fileName: string,
 ): SchemaLoadError | null {
-  const file = fileName || '선택한 파일';
+  const file = fileName || t('schema.selectedFile');
   switch (kind) {
     case 'rng':
     case 'schematron':
       return null;
     case 'rng-old':
-      return new SchemaLoadError(
-        kind,
-        `⚠️ ${file}: 옛 RELAX NG 0.9 형식입니다.\n\n` +
-          '이 편집기는 RELAX NG 1.0(xmlns="http://relaxng.org/ns/structure/1.0")만 읽습니다.\n\n' +
-          '💡 해결 방법:\n' +
-          '• trang으로 다시 변환: java -jar trang.jar old.rng new.rng\n' +
-          `• ${ROMA_HINT}`,
-      );
+      return new SchemaLoadError(kind, t('schema.rngOld', file));
     case 'rnc':
-      return new SchemaLoadError(
-        kind,
-        `⚠️ ${file}: RELAX NG Compact(.rnc) 형식은 지원하지 않습니다.\n\n` +
-          '💡 해결 방법:\n' +
-          '• trang으로 XML 문법으로 변환: java -jar trang.jar schema.rnc schema.rng\n' +
-          `• ${ROMA_HINT}`,
-      );
+      return new SchemaLoadError(kind, t('schema.rnc', file));
     case 'dtd':
-      return new SchemaLoadError(
-        kind,
-        `⚠️ ${file}: DTD는 지원하지 않습니다.\n\n` +
-          '💡 해결 방법:\n' +
-          '• trang으로 변환: java -jar trang.jar schema.dtd schema.rng\n' +
-          `• ${ROMA_HINT}`,
-      );
+      return new SchemaLoadError(kind, t('schema.dtd', file));
     case 'xsd':
-      return new SchemaLoadError(
-        kind,
-        `⚠️ ${file}: W3C XML Schema(.xsd)는 지원하지 않습니다.\n\n` +
-          '💡 해결 방법:\n' +
-          `• ${ROMA_HINT}`,
-      );
+      return new SchemaLoadError(kind, t('schema.xsd', file));
     case 'odd':
-      return new SchemaLoadError(
-        kind,
-        `⚠️ ${file}: TEI ODD(스키마 명세) 문서입니다. ODD 자체는 스키마로 쓸 수 없습니다.\n\n` +
-          '💡 해결 방법:\n' +
-          '• TEI Roma(https://roma.tei-c.org/)에 이 ODD를 올린 뒤 "RELAX NG schema (XML syntax)"로 내려받아 그 .rng 파일을 올리세요.',
-      );
+      return new SchemaLoadError(kind, t('schema.odd', file));
     case 'tei-document':
-      return new SchemaLoadError(
-        kind,
-        `⚠️ ${file}: 스키마가 아니라 TEI 문서입니다.\n\n` +
-          '스키마(.rng) 파일을 골라 주세요. 이 파일을 편집하려면 File › Open으로 여세요.',
-      );
+      return new SchemaLoadError(kind, t('schema.teiDocument', file));
     case 'other-xml':
-      return new SchemaLoadError(
-        kind,
-        `⚠️ ${file}: RELAX NG 스키마가 아닙니다.\n\n` +
-          '최상위 요소가 RELAX NG의 <grammar>(xmlns="http://relaxng.org/ns/structure/1.0")여야 합니다.\n\n' +
-          `💡 ${ROMA_HINT}`,
-      );
+      return new SchemaLoadError(kind, t('schema.otherXml', file));
     case 'not-xml':
-      return new SchemaLoadError(
-        kind,
-        `⚠️ ${file}: XML 파일이 아닙니다.\n\n` +
-          'RELAX NG 스키마(XML 문법, .rng) 파일을 골라 주세요.\n\n' +
-          `💡 ${ROMA_HINT}`,
-      );
+      return new SchemaLoadError(kind, t('schema.notXml', file));
   }
 }
 
 /** Error for a well-formed RNG grammar from which no element could be read. */
 export function explainEmptyRng(fileName: string): SchemaLoadError {
-  const file = fileName || '선택한 파일';
-  return new SchemaLoadError(
-    'no-elements',
-    `⚠️ ${file}: 스키마에서 요소 정의(<element>)를 하나도 찾지 못했습니다.\n\n` +
-      '파일이 비어 있거나 RELAX NG 문법이 아닌 것 같습니다.\n\n' +
-      `💡 ${ROMA_HINT}`,
-  );
+  return new SchemaLoadError('no-elements', t('schema.noElements', fileName || t('schema.selectedFile')));
 }
 
 /** Display form of a referenced path: the name, plus the path when it differs. */
@@ -271,52 +222,27 @@ function describeReferencedFile(path: string): string {
  * EVERY missing file and says how to supply them.
  */
 export function explainMissingIncludes(fileName: string, missing: string[]): SchemaLoadError {
-  const file = fileName || '선택한 파일';
+  const file = fileName || t('schema.selectedFile');
   const shown = missing
     .slice(0, 12)
     .map((p) => `• ${describeReferencedFile(p)}`)
     .join('\n');
-  const more = missing.length > 12 ? `\n• … 외 ${missing.length - 12}개` : '';
-  return new SchemaLoadError(
-    'needs-includes',
-    `⚠️ ${file}: 여러 파일로 나뉜 스키마인데, 불러오는 파일 ${missing.length}개가 없습니다:\n` +
-      `${shown}${more}\n\n` +
-      '스키마를 등록하지 않았습니다(일부만으로는 검사할 수 없습니다).\n\n' +
-      '💡 해결 방법:\n' +
-      `• 스키마를 다시 올릴 때 ${file}와(과) 위 파일들을 파일 선택 창에서 함께 고르세요(Ctrl/⌘+클릭). 끌어다 놓을 때도 함께 놓으면 됩니다.\n` +
-      '• 또는 스키마 파일들이 든 폴더를 프로젝트로 연 뒤(Open Project) 그 안의 스키마를 사용하세요.\n' +
-      '• 하나로 합친 스키마를 올려도 됩니다: java -jar jing.jar -s schema.rng > flat.rng',
-  );
+  const more = missing.length > 12 ? `\n• ${t('schema.moreFiles', missing.length - 12)}` : '';
+  return new SchemaLoadError('needs-includes', t('schema.needsIncludes', file, missing.length, `${shown}${more}`));
 }
 
 /** Multi-file schema that is broken in itself (cycle, bad override, …). */
 export function explainIncludeProblem(fileName: string, detail: string): SchemaLoadError {
-  const file = fileName || '선택한 파일';
-  return new SchemaLoadError(
-    'include-error',
-    `⚠️ ${file}: 여러 파일로 나뉜 스키마를 하나로 합치지 못했습니다.\n\n${detail}\n\n` +
-      '스키마를 등록하지 않았습니다. RELAX NG 명세(4.6 externalRef, 4.7 include)에 맞지 않는 구성입니다 — 스키마 작성자에게 알리거나 하나로 합친 스키마를 쓰세요.',
-  );
+  return new SchemaLoadError('include-error', t('schema.includeError', fileName || t('schema.selectedFile'), detail));
 }
 
 /** Several schema files picked at once without one clear main schema. */
 export function explainAmbiguousSchemaSet(candidates: string[]): SchemaLoadError {
-  return new SchemaLoadError(
-    'ambiguous-set',
-    '⚠️ 여러 스키마 파일을 함께 골랐는데, 어느 것이 주 스키마인지 정할 수 없습니다:\n' +
-      candidates.map((c) => `• ${c}`).join('\n') +
-      '\n\n주 스키마 하나와 그 스키마가 불러오는(include/externalRef) 파일들만 함께 고르세요.',
-  );
+  return new SchemaLoadError('ambiguous-set', t('schema.ambiguousSet', candidates.map((c) => `• ${c}`).join('\n')));
 }
 
 /** Error for a file that is not well-formed XML. */
 export function explainNotWellFormed(fileName: string, detail: string): SchemaLoadError {
-  const file = fileName || '선택한 파일';
   const short = detail.replace(/\s+/g, ' ').trim().slice(0, 240);
-  return new SchemaLoadError(
-    'not-well-formed',
-    `⚠️ ${file}: XML 형식 오류가 있어 읽을 수 없습니다.\n\n` +
-      (short ? `${short}\n\n` : '') +
-      '파일이 손상되었거나 내려받기가 중간에 끊겼을 수 있습니다. 스키마 파일을 다시 받아 보세요.',
-  );
+  return new SchemaLoadError('not-well-formed', t('schema.notWellFormed', fileName || t('schema.selectedFile'), short));
 }

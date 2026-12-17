@@ -5,6 +5,98 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-12-17 — Encoder features
+
+Help for encoders: warnings for pointers that point nowhere, an interface in
+English or Korean, a verse template, a special-character palette and snippets.
+Validity results do not change: with the new reference checks turned off, every
+document gets exactly the diagnostics v0.7.2 gave (repo fixtures, accuracy
+suite and the xmllint differential fuzz all identical).
+
+### Added
+
+- **Reference warnings** (View › Check References, on by default, remembered).
+  A same-document pointer `#frag` that names no `xml:id`/ID, and a URI with a
+  `%` not followed by two hex digits or with a second `#`, get a *warning*
+  marked as a reference warning (`ValidationError.advisory: 'reference'`).
+  Which attributes are pointers is read from the grammar: an attribute whose
+  every matching declaration is `xsd:anyURI` (any facets; a choice of those;
+  or a `<list>` of them, checked per token) — `RngGrammar.validate(xml,
+  {references: true})`, `Derivatives.attributeUriKind` next to
+  `attributeIdKind`. Targets are the IDs the grammar knows, maybe-IDs, and the
+  value of any attribute named `id` in any namespace (SVG, MathML, `xml:id`
+  in schemas that type it as text). Never checked: anything but `#frag`
+  (paths, schemes, prefixes such as `ed:x`), pointer schemes with `(`
+  (`#xpointer(…)`, `#range(…)`), fragments that cannot be percent-decoded,
+  attributes under an `xml:base`, a single URI containing white space, and
+  documents checked without a grammar (heuristic fallback, entity-limited).
+  The status bar keeps its verdict (**Valid** stays Valid) and shows
+  "N reference warnings" apart; the problems list includes them; the
+  Problems panel counts them apart and still says "All files valid
+  (reference warnings below)"; workspace validation counts
+  `referenceWarningCount` separately from validity warnings. Never part of
+  the xmllint gate: the accuracy harness and the fuzz run without it.
+- **Interface language**: one message table (`src/i18n/messages.ts`,
+  English and Korean, the Korean type-checked against the English keys),
+  `t()` / `useT()` / `translate()`; View › Language: English / 한국어,
+  remembered; the first start follows `navigator.languages`. Every
+  user-facing Korean string moved into the table (schema file errors,
+  schema intake prompts, declared-schema warnings, Rules notices, error
+  boundary, AI demo actions and answers). English is the default. The problem
+  report stays English. `src/settings/preferences.ts` holds the persisted
+  preferences (an external store, `usePreference`).
+- **Verse template** in New Document (`div type="poem"`, `lg type="stanza"`,
+  numbered `l`) — valid against built-in TEI Lite and TEI All.
+- **Insert › Special Character…** (Cmd/Ctrl+Shift+X): a searchable palette
+  of transliteration letters (Indic, Semitic), combining marks, punctuation,
+  editorial signs, spaces and joiners, Indic and East Asian punctuation and
+  Greek; search by Unicode name words, alias or code point (best matches
+  first; one-letter words match whole words); arrows / Page Up / Down /
+  Ctrl+Home / End; Enter or click inserts at the selection (replacing it,
+  like typing) and returns to the editor; optional `&#x…;` form; an Enter
+  that ends an IME composition is ignored; clicks do not take focus from the
+  search field. A modal dialog using `useDialogFocus`.
+- **Insert › Snippet…**: built-in TEI snippets (division, stanza, note,
+  sic/corr, abbr/expan, person name, gap, page break — each valid in TEI Lite
+  and TEI All once filled in) and your own: create, edit, delete (asks first),
+  copy a built-in. `${selection}` is replaced by the selected text and
+  `${cursor}` places the caret. Stored in IndexedDB with one atomic
+  read-modify-write per change (`idb-keyval` `update`, serialised in the
+  page); storage failures, limits (200 snippets, 100,000 characters) and
+  edits of a snippet deleted elsewhere are shown in the dialog. Snippets are
+  text only: shown as text, inserted as text, nothing is evaluated.
+- Menu items can be checkboxes and radio items (`menuitemcheckbox` /
+  `menuitemradio`); new **Insert** menu; command palette entries for both
+  dialogs; the shortcut is in the shortcut table and Help.
+
+### Changed
+
+- The AI demo's canned answers load with the first question (own chunk)
+  instead of with the app.
+
+### Bundle
+
+- Main 394.35 KB → 407.95 KB (gzip 127.20 → 129.75): the message table in
+  two languages, preferences, reference checks, menus. Lazy chunks,
+  precached by the service worker: `CharacterPalette` 12.40 KB (with the
+  character table), `SnippetsDialog` 8.73 KB (with the snippet store),
+  `mockResponses` 12.46 KB.
+
+### Tests
+
+- New: `tests/referenceChecks.test.ts` (21), `tests/referenceChecksUi.test.tsx`
+  (5), `tests/i18n.test.tsx` (14), `tests/encoderFeatures.test.tsx` (26),
+  +1 `tests/problemsPanel.test.tsx`, +1 `tests/helpShortcuts.test.ts` (no
+  CodeMirror binding for any case of Mod/Ctrl/Meta/Cmd(+Shift)+x on either
+  platform). Tests asserting Korean messages now select Korean
+  (`setLocale('ko')`, e2e `koreanUi` / `switchUiLanguage`).
+- New e2e `e2e/encoderFeatures.spec.ts` (12): reference chip and toggle
+  persistence, language switch and Korean-browser first start, verse
+  template Valid, palette by shortcut and menu (incl. Ctrl+Shift+x / X with
+  the platform reported as Linux), snippets across a reload, HTML-looking
+  snippet stays text, lazy chunks precached and absent from the main chunk.
+- Bug injection: 30 reverted guards, 30 caught.
+
 ## [0.7.2] - 2026-12-17 — Ctrl+Shift+M with Caps Lock
 
 ### Fixed

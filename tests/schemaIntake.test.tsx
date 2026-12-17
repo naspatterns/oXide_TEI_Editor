@@ -5,7 +5,7 @@
  * SchemaIntake) through the same calls the toolbar button, drag & drop,
  * File › Open and the file tree make.
  */
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest';
 import { render, screen, cleanup, act, waitFor, fireEvent } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { SchemaProvider } from '../src/store/SchemaContext';
@@ -23,6 +23,11 @@ import { useActiveSchema } from '../src/hooks/useActiveSchema';
 import { StatusBar } from '../src/components/Layout/StatusBar';
 import { CursorProvider } from '../src/store/CursorContext';
 import type { SchemaInfo } from '../src/types/schema';
+import { setLocale } from '../src/i18n/i18n';
+
+// These tests assert the KOREAN messages: select that locale explicitly
+// (v0.8.0 — English is the default UI language).
+beforeEach(() => setLocale('ko'));
 
 // No IndexedDB in jsdom — persistence is covered by the pure list tests.
 vi.mock('idb-keyval', () => ({

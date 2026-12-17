@@ -7,7 +7,7 @@ import { Prec, type Extension } from '@codemirror/state';
 import type { SchemaInfo } from '../../types/schema';
 import type { ValidationError } from '../../types/schema';
 import { createSchemaCompletionSource } from './completionSource';
-import { createValidationLinter } from './validationLinter';
+import { createValidationLinter, type LintOptions } from './validationLinter';
 import type { SchematronSchema } from '../../schema/schematron';
 import { IS_MAC_PLATFORM, OPEN_PROBLEMS_EVENT } from '../../utils/appShortcuts';
 import { openDialogCount } from '../../hooks/useDialogFocus';
@@ -152,6 +152,7 @@ export function createEditorExtensions(
   onValidationErrors?: (errors: ValidationError[], view: EditorView) => void,
   isDarkMode?: boolean,
   schematron?: SchematronSchema | null,
+  lintOptions: LintOptions = {},
 ): Extension[] {
   // Determine theme: check parameter first, then DOM attribute
   const dark = isDarkMode ?? document.documentElement.getAttribute('data-theme') === 'dark';
@@ -173,7 +174,7 @@ export function createEditorExtensions(
       override: [createSchemaCompletionSource(schema)],
     }),
     // Real-time validation linter (schema + optional Schematron layer)
-    createValidationLinter(schema, onValidationErrors, schematron),
+    createValidationLinter(schema, onValidationErrors, schematron, lintOptions),
     // Lint gutter for error markers
     lintGutter(),
     // Tab indentation; F8 = next problem (CodeMirror's lint keymap is not

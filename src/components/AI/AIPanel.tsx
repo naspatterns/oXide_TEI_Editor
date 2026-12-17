@@ -18,8 +18,10 @@ import { ChatMessage } from './ChatMessage';
 import { ChatInput } from './ChatInput';
 import { AIActions } from './AIActions';
 import './AIPanel.css';
+import { useT } from '../../i18n/i18n';
 
 export function AIPanel() {
+  const t = useT();
   const { state: aiState, sendMessage, clearMessages } = useAI();
   const { state: editorState, getSelection } = useEditor();
   const schema = useActiveSchema();
@@ -102,13 +104,13 @@ export function AIPanel() {
       if (action.requiresSelection) {
         const selection = getSelection();
         if (selection) {
-          prompt += `\n\n선택된 텍스트:\n\`\`\`xml\n${selection}\n\`\`\``;
+          prompt += `\n\n${t('ai.selectedText')}\n\`\`\`xml\n${selection}\n\`\`\``;
         }
       }
 
       handleSendMessage(prompt);
     },
-    [getSelection, handleSendMessage],
+    [getSelection, handleSendMessage, t],
   );
 
   return (
@@ -180,7 +182,7 @@ export function AIPanel() {
       <ChatInput
         onSend={handleSendMessage}
         disabled={aiState.isLoading}
-        placeholder={aiState.isLoading ? '응답 대기 중...' : '메시지 입력... (Enter로 전송)'}
+        placeholder={aiState.isLoading ? t('ai.waiting') : t('ai.placeholder')}
       />
 
       {/* Error display */}

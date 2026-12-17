@@ -9,6 +9,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup, fireEvent, screen } from '@testing-library/react';
 import { ErrorBoundary } from '../src/components/ErrorBoundary/ErrorBoundary';
+import { setLocale } from '../src/i18n/i18n';
+
+// These tests assert the KOREAN messages: select that locale explicitly
+// (v0.8.0 — English is the default UI language).
+beforeEach(() => setLocale('ko'));
 
 let shouldThrow = true;
 function Bomb() {

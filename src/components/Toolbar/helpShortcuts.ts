@@ -75,6 +75,10 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
     ],
   },
   {
+    title: 'Insert',
+    shortcuts: appShortcuts('insert'),
+  },
+  {
     title: 'Autocomplete',
     shortcuts: [
       { keys: 'Ctrl+Space', description: 'Show suggestions', cm: 'Ctrl-Space' },

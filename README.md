@@ -19,11 +19,14 @@ The editor was developed to provide digital humanities researchers with a free, 
 - **Validation against the real grammar** — documents are checked with a RELAX NG engine against the official TEI Lite / TEI All grammars or your own schema, with results that agree with `xmllint --relaxng`; errors are underlined, listed, and grouped by kind. The status bar says how thoroughly a document was checked: *Valid* only after a full grammar check; *limited* or *basic checking* otherwise; *well-formed only* when the schema is missing.
 - **The schema follows the document** — read from its `<?xml-model?>` declaration, also while you edit it. Choose another schema in the toolbar for one document, and **Write to document** to declare it in the file. When nothing is declared, TEI Lite is assumed and shown as an assumption.
 - **Schematron** — rules embedded in the schema (ODD constraints) and a separate project rule file (**Rules…**), with XPath 2.0 support; see [Schematron](#schematron).
+- **Reference warnings** — a `#id` pointer (in any attribute the schema types as a URI, e.g. `@target`, `@corresp`, `@wit`) that names no `xml:id` in the document, and URIs with a broken `%` escape or a second `#`, are shown as *reference warnings*: listed and counted apart, never errors, so a document with only these is still *Valid*. Turn them off in **View › Check References**.
 - **Project folders** (Chrome/Edge) — file tree, schemas found next to the documents, and **Validate workspace** for the whole corpus (Problems panel).
 - Schema-aware autocompletion, opening/closing tag sync, quick wrap-in-tag menu
 - Multi-tab editing with crash recovery (autosave in the browser), save-conflict detection; each open tab keeps its own undo history, cursor, folds and scroll position
 - Outline tree (keyboard navigable, fast on very large documents), breadcrumb, XPath search, TEI → HTML preview
 - Command palette, keyboard shortcuts (Help → Keyboard Shortcuts; app shortcuts use Cmd on macOS and Ctrl elsewhere — Cmd/Ctrl+Shift+M lists every problem grouped by kind, F8 jumps to the next one), light/dark themes
+- **Encoder helpers** — a *Verse* template (`lg` / `l`) in New Document; **Insert › Special Character…** (Cmd/Ctrl+Shift+X: transliteration letters, combining marks, editorial signs, invisible spaces and joiners — search by Unicode name or code point, insert as the character or as `&#x…;`); **Insert › Snippet…** with built-in TEI snippets and your own (stored in the browser; `${cursor}` and `${selection}` markers)
+- **English or Korean interface messages** — View › Language (the first start follows the browser's language)
 - Works offline and installs as an app (PWA); nothing is uploaded — files stay on your computer
 - An **AI panel demo**: it shows canned sample answers, not an AI model, and never changes your document
 
@@ -80,7 +83,7 @@ npm run dev
 | TEI All | 588 | Official TEI All grammar (TEI P5) |
 | Your own RELAX NG | any | **Load…** button, drag & drop, or found automatically in an open project folder |
 
-Any RELAX NG schema in XML syntax works, TEI-based or not. A document that declares `<?xml-model href="…/project.rng"?>` uses the loaded file of that name; uploaded schemas are remembered in the browser (up to 8 — the app tells you when one is dropped, and lists any it could not restore under **Uploaded…**). When the project folder holds a newer version of a remembered schema, the folder's file is used. A schema split over several files (`<include>` / `<externalRef>`) works when you select or drop all its files together, or when it sits in the opened folder; a missing file is named, never skipped. Files are never downloaded from the web. RNC, XSD and DTD are not supported. Datatype details the engine cannot decide with certainty (for example `anyURI` syntax) are accepted rather than guessed.
+Any RELAX NG schema in XML syntax works, TEI-based or not. A document that declares `<?xml-model href="…/project.rng"?>` uses the loaded file of that name; uploaded schemas are remembered in the browser (up to 8 — the app tells you when one is dropped, and lists any it could not restore under **Uploaded…**). When the project folder holds a newer version of a remembered schema, the folder's file is used. A schema split over several files (`<include>` / `<externalRef>`) works when you select or drop all its files together, or when it sits in the opened folder; a missing file is named, never skipped. Files are never downloaded from the web. RNC, XSD and DTD are not supported. Datatype details the engine cannot decide with certainty are accepted rather than guessed; for `anyURI` only the two certain mistakes above are reported, as reference warnings.
 
 ## Schematron
 

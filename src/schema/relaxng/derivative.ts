@@ -17,6 +17,7 @@ import {
   nameClassNames,
   type IdKind,
   type Pattern,
+  type UriKind,
   type PatternBuilder,
 } from './pattern';
 
@@ -531,6 +532,89 @@ export class Derivatives {
       default:
         break;
     }
+  }
+
+  /**
+   * URI-type of an attribute of this name here (see UriKind): from every
+   * attribute declaration that can match it. Memoized. v0.8.0.
+   */
+  attributeUriKind(p: Pattern, ns: string, local: string): UriKind {
+    const key = `{${ns}}${local}`;
+    const hit = p.urk?.get(key);
+    if (hit) return hit;
+    const kinds = new Set<UriKind>();
+    this.collectUriKinds(p, ns, local, kinds, new Set());
+    const kind: UriKind = kinds.size === 1 ? [...kinds][0] : 'none';
+    (p.urk ??= new Map()).set(key, kind);
+    return kind;
+  }
+
+  private collectUriKinds(
+    p: Pattern,
+    ns: string,
+    local: string,
+    out: Set<UriKind>,
+    seen: Set<number>,
+  ): void {
+    if (seen.has(p.id)) return;
+    seen.add(p.id);
+    switch (p.t) {
+      case 'after':
+        this.collectUriKinds(p.a, ns, local, out, seen);
+        break;
+      case 'choice':
+        for (const q of p.alts) this.collectUriKinds(q, ns, local, out, seen);
+        break;
+      case 'group':
+      case 'interleave':
+        this.collectUriKinds(p.a, ns, local, out, seen);
+        this.collectUriKinds(p.b, ns, local, out, seen);
+        break;
+      case 'oneOrMore':
+        this.collectUriKinds(p.p, ns, local, out, seen);
+        break;
+      case 'attribute':
+        if (nameClassContains(p.nc, ns, local)) out.add(this.uriValueKind(p.p));
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** 'uri' / 'uris' / 'none' for an attribute VALUE pattern. */
+  private uriValueKind(v: Pattern): UriKind {
+    const isUri = (q: Pattern) => q.t === 'data' && q.lib === XSD_LIBRARY && q.type === 'anyURI';
+    if (isUri(v)) return 'uri';
+    if (v.t === 'choice') {
+      const kinds = new Set(v.alts.map((q) => this.uriValueKind(q)));
+      return kinds.size === 1 ? [...kinds][0] : 'none';
+    }
+    if (v.t === 'list') {
+      // Every token pattern in the list must be anyURI (and there is one).
+      let leaves = 0;
+      const allUri = (q: Pattern, seen: Set<number>): boolean => {
+        if (seen.has(q.id)) return true;
+        seen.add(q.id);
+        switch (q.t) {
+          case 'data':
+            leaves++;
+            return isUri(q);
+          case 'empty':
+            return true;
+          case 'choice':
+            return q.alts.every((r) => allUri(r, seen));
+          case 'group':
+          case 'interleave':
+            return allUri(q.a, seen) && allUri(q.b, seen);
+          case 'oneOrMore':
+            return allUri(q.p, seen);
+          default:
+            return false;
+        }
+      };
+      return allUri(v.p, new Set()) && leaves > 0 ? 'uris' : 'none';
+    }
+    return 'none';
   }
 
   /** Does an ID-typed <data> occur in this value pattern (not under except)? */

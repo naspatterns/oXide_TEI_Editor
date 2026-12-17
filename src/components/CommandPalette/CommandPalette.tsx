@@ -8,7 +8,7 @@ import './CommandPalette.css';
 export interface Command {
   id: string;
   label: string;
-  category?: 'File' | 'Edit' | 'View' | 'Search' | 'Schema' | 'Help';
+  category?: 'File' | 'Edit' | 'View' | 'Search' | 'Schema' | 'Insert' | 'Help';
   shortcut?: string;
   icon?: string;
   action: () => void;

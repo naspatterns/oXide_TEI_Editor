@@ -4,8 +4,9 @@
  * Pre-defined action buttons for common TEI tasks.
  */
 
-import { memo } from 'react';
-import { QUICK_ACTIONS } from '../../ai/prompts/templates';
+import { memo, useMemo } from 'react';
+import { getQuickActions } from '../../ai/prompts/templates';
+import { useLocale, translate } from '../../i18n/i18n';
 import type { QuickAction } from '../../ai/types';
 import './AIPanel.css';
 
@@ -20,11 +21,14 @@ export const AIActions = memo(function AIActions({
   hasSelection = false,
   disabled = false,
 }: AIActionsProps) {
+  const locale = useLocale();
+  // Rebuilt in the UI language (v0.8.0).
+  const quickActions = useMemo(() => getQuickActions(locale), [locale]);
   return (
     <div className="ai-quick-actions">
       <div className="quick-actions-label">Quick Actions:</div>
       <div className="quick-actions-buttons">
-        {QUICK_ACTIONS.map(action => {
+        {quickActions.map(action => {
           const isDisabled = disabled || (action.requiresSelection && !hasSelection);
 
           return (
@@ -35,7 +39,7 @@ export const AIActions = memo(function AIActions({
               disabled={isDisabled}
               title={
                 isDisabled && action.requiresSelection
-                  ? '텍스트를 먼저 선택하세요'
+                  ? translate(locale, 'ai.selectFirst')
                   : action.description
               }
             >

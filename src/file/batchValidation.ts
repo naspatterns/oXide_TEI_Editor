@@ -25,7 +25,14 @@ export interface BatchFileResult {
   schemaId: string;
   errors: ValidationError[];
   errorCount: number;
+  /** Warnings about validity — reference warnings are counted apart. */
   warningCount: number;
+  /**
+   * Reference warnings (v0.8.0, `advisory: 'reference'`): "#id" pointers
+   * that name no ID, malformed URIs. Advisory: a file with only these is
+   * still valid.
+   */
+  referenceWarningCount?: number;
   /**
    * Schematron checks that could not be evaluated on this file (v0.7.0,
    * `notice: 'skipped'` entries) — not counted as errors or warnings.
@@ -83,7 +90,7 @@ export async function runBatchValidation(
   resolveSchema: SchemaResolver,
   schematron: SchematronSchema | null,
   onProgress?: (progress: BatchProgress) => void,
-  options: { signal?: AbortSignal; stats?: { skipped: number } } = {},
+  options: { signal?: AbortSignal; stats?: { skipped: number }; references?: boolean } = {},
 ): Promise<BatchFileResult[]> {
   const files = flattenFileNodes(tree);
   const results: BatchFileResult[] = [];
@@ -112,7 +119,7 @@ export async function runBatchValidation(
 
       schemaId = detectSchemaIdFromContent(content) ?? 'tei_lite';
       const schema = await resolveSchema(schemaId, { path: node.path, content });
-      errors = validateXml(content, schema);
+      errors = validateXml(content, schema, { references: options.references === true });
       level = checkingLevelForDiagnostics(schema, errors);
       if (!schema) {
         // Never a silent pass: say that only well-formedness was checked —
@@ -152,7 +159,8 @@ export async function runBatchValidation(
       schemaId,
       errors,
       errorCount: errors.filter(e => e.severity === 'error' && e.notice !== 'skipped').length,
-      warningCount: errors.filter(e => e.severity === 'warning' && e.notice !== 'skipped').length,
+      warningCount: errors.filter(e => e.severity === 'warning' && e.notice !== 'skipped' && !e.advisory).length,
+      referenceWarningCount: errors.filter((e) => e.advisory === 'reference').length,
       skippedChecks: errors
         .filter((e) => e.notice === 'skipped')
         .reduce((n, e) => n + (e.checks ?? 1), 0),

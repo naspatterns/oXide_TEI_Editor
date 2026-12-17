@@ -15,6 +15,7 @@ import type {
 } from './types';
 import { getProvider } from './providers';
 import { parseAIResponse } from './utils/responseParser';
+import { t } from '../i18n/i18n';
 import { AIContext } from './useAI';
 
 // ─── Initial State ───
@@ -147,7 +148,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
           type: 'UPDATE_MESSAGE',
           id: assistantMessageId,
           updates: {
-            content: `오류가 발생했습니다: ${errorMessage}`,
+            content: t('ai.error', errorMessage),
             isStreaming: false,
           },
         });

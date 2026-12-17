@@ -10,6 +10,7 @@ import { useCursor } from '../../store/useCursor';
 import { useFileDrop } from '../../hooks/useFileDrop';
 import { useWrapSelection } from '../../hooks/useWrapSelection';
 import { createEditorExtensions, FILE_DROP_EVENT, QUICK_TAG_MENU_EVENT } from './extensions';
+import { usePreference } from '../../settings/preferences';
 import { validationErrorsCompartment, validationErrorsFacet } from './scrollbarMarkers';
 import { captureEditorState, EditorStateCache, restorableState, selectionAt } from './editorStateCache';
 import type { ValidationError } from '../../types/schema';
@@ -48,6 +49,8 @@ export function XmlEditor() {
   } = useEditor();
   const schema = useActiveSchema();
   const { schematron } = useSchema();
+  // Reference checks (v0.8.0): a persisted preference; a change re-lints.
+  const referenceChecks = usePreference('referenceChecks');
   // The XPath 2.0 engine failed / came back after a retry (v0.7.0): a new
   // linter re-validates with or without it.
   const xpath2Failed = useXPath2Engine().status === 'failed';
@@ -324,9 +327,11 @@ export function XmlEditor() {
   const extensions = useMemo(
     () => {
       void xpath2Failed;
-      return createEditorExtensions(schema, handleLintResult, isDarkMode, schematron);
+      return createEditorExtensions(schema, handleLintResult, isDarkMode, schematron, {
+        references: referenceChecks,
+      });
     },
-    [schema, handleLintResult, isDarkMode, schematron, xpath2Failed],
+    [schema, handleLintResult, isDarkMode, schematron, xpath2Failed, referenceChecks],
   );
 
   // ═══════════════════════════════════════════════════════════════════════════

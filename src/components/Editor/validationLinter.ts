@@ -19,6 +19,14 @@ import { getActiveEmbeddedRules } from '../../schema/schemaQuery';
  * - Gutter error indicators (via lintGutter() in extensions.ts)
  * - Tooltip on hover over errors
  */
+export interface LintOptions {
+  /**
+   * Reference checks (v0.8.0): advisory warnings for "#id" pointers that
+   * name no ID and certainly-malformed URIs (settings: referenceChecks).
+   */
+  references?: boolean;
+}
+
 /**
  * One lint pass over `doc` (v0.7.1): the schema check, then the rules the
  * schema embeds, then the project's Schematron — the same composition as
@@ -30,9 +38,10 @@ export function lintDocument(
   doc: string,
   schema: SchemaInfo | null,
   schematron?: SchematronSchema | null,
+  options: LintOptions = {},
 ): ValidationError[] {
   const parsed = new DOMParser().parseFromString(doc, 'application/xml');
-  const errors = validateXml(doc, schema, { parsed });
+  const errors = validateXml(doc, schema, { parsed, references: options.references === true });
   // Rules the schema itself embeds (ODD constraints), then the project's.
   const embedded = getActiveEmbeddedRules(schema);
   if (embedded) {
@@ -48,9 +57,10 @@ export function createValidationLinter(
   schema: SchemaInfo | null,
   onErrors?: (errors: ValidationError[], view: EditorView) => void,
   schematron?: SchematronSchema | null,
+  options: LintOptions = {},
 ): Extension {
   const run = (view: EditorView): Diagnostic[] => {
-    const errors = lintDocument(view.state.doc.toString(), schema, schematron);
+    const errors = lintDocument(view.state.doc.toString(), schema, schematron, options);
 
     // Report errors to parent (for StatusBar) — with the view, so they reach
     // the document this view shows (v0.7.1).

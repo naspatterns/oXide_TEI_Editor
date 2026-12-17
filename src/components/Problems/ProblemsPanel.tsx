@@ -53,6 +53,10 @@ export function ProblemsPanel() {
   // 'skipped' notices (Schematron checks that could not run, v0.7.0) are not
   // problems: a file with only those is clean, and they are counted apart.
   const dirtyResults = results?.filter(r => r.errors.some((e) => e.notice !== 'skipped')) ?? [];
+  // Reference warnings (v0.8.0) are advisory: files with only those are
+  // listed, but the corpus can still be "all valid".
+  const invalidResults = dirtyResults.filter((r) => r.errors.some((e) => e.notice !== 'skipped' && !e.advisory));
+  const totalReferenceWarnings = results?.reduce((n, r) => n + (r.referenceWarningCount ?? 0), 0) ?? 0;
   const skippedFiles = results?.filter((r) => (r.skippedChecks ?? 0) > 0) ?? [];
   const totalSkippedChecks = skippedFiles.reduce((n, r) => n + (r.skippedChecks ?? 0), 0);
   const totalErrors = results?.reduce((n, r) => n + r.errorCount, 0) ?? 0;
@@ -113,6 +117,14 @@ export function ProblemsPanel() {
             {batch.skipped > 0 && ` (${batch.skipped} schema file${batch.skipped === 1 ? '' : 's'} skipped)`} ·{' '}
             <span className="problems-count-error">{totalErrors} error{totalErrors === 1 ? '' : 's'}</span> ·{' '}
             <span className="problems-count-warning">{totalWarnings} warning{totalWarnings === 1 ? '' : 's'}</span>
+            {totalReferenceWarnings > 0 && (
+              <>
+                {' · '}
+                <span className="problems-count-warning" data-testid="problems-reference-count">
+                  {totalReferenceWarnings} reference warning{totalReferenceWarnings === 1 ? '' : 's'}
+                </span>
+              </>
+            )}
           </div>
           <div className="problems-levels" data-testid="problems-schematron">
             <SchematronCountsButton testId="problems-schematron-counts" />
@@ -125,15 +137,17 @@ export function ProblemsPanel() {
             </div>
           )}
 
-          {dirtyResults.length === 0 ? (
+          {invalidResults.length === 0 && (
             <div className="problems-clean">
               {batch.cancelled
                 ? 'No problems in the files checked so far'
                 : partiallyChecked === 0
                   ? '✓ All files valid'
                   : `No problems found — but only ${levels!.full} of ${results.length} file${results.length === 1 ? ' was' : 's were'} fully checked`}
+              {totalReferenceWarnings > 0 && ' (reference warnings below)'}
             </div>
-          ) : (
+          )}
+          {dirtyResults.length > 0 && (
             <div className="problems-list">
               {dirtyResults.map(result => (
                 <div key={result.path} className="problems-file">
@@ -148,6 +162,11 @@ export function ProblemsPanel() {
                     <span className="problems-file-counts">
                       {result.errorCount > 0 && <span className="problems-count-error">{result.errorCount}✕</span>}
                       {result.warningCount > 0 && <span className="problems-count-warning">{result.warningCount}⚠</span>}
+                      {(result.referenceWarningCount ?? 0) > 0 && (
+                        <span className="problems-count-warning" title="Reference warnings (pointers to no xml:id, malformed URIs)">
+                          {result.referenceWarningCount} ref
+                        </span>
+                      )}
                       {(result.skippedChecks ?? 0) > 0 && (
                         <span className="problems-file-level" title="Schematron checks that could not be evaluated on this file">
                           {result.skippedChecks} not evaluated

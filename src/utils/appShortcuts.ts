@@ -27,7 +27,8 @@ export type AppCommand =
   | 'goToTab'
   | 'commandPalette'
   | 'toggleExplorer'
-  | 'problems';
+  | 'problems'
+  | 'specialCharacters';
 
 export interface AppShortcut {
   command: AppCommand;
@@ -35,7 +36,7 @@ export interface AppShortcut {
   keys: string;
   description: string;
   /** Help section. */
-  section: 'file' | 'view' | 'problems';
+  section: 'file' | 'view' | 'problems' | 'insert';
   /** The `KeyboardEvent.key` values (lower case) it answers to. */
   eventKeys: string[];
   shift: boolean;
@@ -65,6 +66,16 @@ export const APP_SHORTCUTS: readonly AppShortcut[] = [
     description: 'List all problems, grouped by kind',
     section: 'problems',
     eventKeys: ['m'],
+    shift: true,
+  },
+  // v0.8.0. Not bound by CodeMirror's default keymaps (with a lower-case
+  // "x" CodeMirror also tries Ctrl-x, which is unbound too).
+  {
+    command: 'specialCharacters',
+    keys: 'Mod+Shift+X',
+    description: 'Insert a special character',
+    section: 'insert',
+    eventKeys: ['x'],
     shift: true,
   },
 ];

@@ -7,12 +7,17 @@
  * buttons that edited the document, under a title that presented the panel
  * as a working "TEI Assistant".
  */
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, vi, beforeEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { ChatMessage } from '../src/components/AI/ChatMessage';
 import { AIPanel } from '../src/components/AI/AIPanel';
 import { RightPanel } from '../src/components/Layout/RightPanel';
 import type { AIMessage } from '../src/ai/types';
+import { setLocale } from '../src/i18n/i18n';
+
+// These tests assert the KOREAN messages: select that locale explicitly
+// (v0.8.0 — English is the default UI language).
+beforeEach(() => setLocale('ko'));
 
 const answer: AIMessage = {
   id: 'm1',

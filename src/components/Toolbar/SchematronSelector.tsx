@@ -6,6 +6,7 @@ import { classifySchemaFile } from '../../schema/schemaFile';
 import { useSchematronStatus } from '../../hooks/useSchematronStatus';
 import { formatRuleSetCounts } from '../../utils/schematronLabels';
 import { SchematronRulesDialog } from '../Schematron/SchematronRulesDialog';
+import { t, useLocale } from '../../i18n/i18n';
 
 /**
  * Schematron project-rules control (P2; v0.7.0 adds include files and the
@@ -21,6 +22,7 @@ export function SchematronSelector() {
   const { schematron, loadSchematron, clearSchematron } = useSchema();
   const { ruleSets } = useSchematronStatus();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  useLocale(); // re-render on a language change (v0.8.0)
   const [notice, setNotice] = useState<string | null>(null);
   const [details, setDetails] = useState(false);
   const project = ruleSets.find((s) => s.source === 'project');
@@ -39,8 +41,7 @@ export function SchematronSelector() {
         if (rng) {
           // The most common mix-up: a RELAX NG schema offered as rules.
           setNotice(
-            `⚠️ ${rng.name}: RELAX NG 스키마 파일입니다.\n\n` +
-              '스키마는 스키마 목록 옆의 "Load…" 버튼으로 올려 주세요. 스키마 안에 들어 있는 Schematron 규칙은 그때 함께 읽습니다.',
+            t('rules.rngGiven', rng.name),
           );
           return;
         }
@@ -51,7 +52,7 @@ export function SchematronSelector() {
         loadSchematron(main.text, main.name.replace(/\.(sch|xml)$/i, ''), { files });
       } catch (err) {
         setNotice(
-          `⚠️ ${picked[0].name}: Schematron 규칙을 읽지 못했습니다.\n\n${err instanceof Error ? err.message : '알 수 없는 오류'}`,
+          t('rules.unreadable', picked[0].name, err instanceof Error ? err.message : t('intake.unknownError')),
         );
       }
     },
@@ -94,7 +95,7 @@ export function SchematronSelector() {
         onChange={handleFileUpload}
         data-testid="schematron-file-input"
       />
-      <AlertDialog open={notice !== null} title="규칙 알림" message={notice ?? ''} onClose={() => setNotice(null)} />
+      <AlertDialog open={notice !== null} title={t('rules.noticeTitle')} message={notice ?? ''} onClose={() => setNotice(null)} />
       <SchematronRulesDialog open={details} onClose={() => setDetails(false)} />
     </>
   );

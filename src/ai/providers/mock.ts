@@ -7,7 +7,7 @@
 
 import type { AIMessage, XMLContext } from '../types';
 import type { IAIProvider, ChatOptions } from './types';
-import { getMockResponse } from '../prompts/mockResponses';
+import { t } from '../../i18n/i18n';
 
 /** Simulate network delay */
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -30,10 +30,12 @@ export class MockAIProvider implements IAIProvider {
       .find(m => m.role === 'user');
 
     if (!lastUserMessage) {
-      return '어떻게 도와드릴까요? TEI XML 인코딩에 대해 질문해 주세요.';
+      return t('ai.mockEmpty');
     }
 
-    // Get appropriate mock response
+    // The canned answers (both languages) load with the first question,
+    // not with the app (v0.8.0: kept out of the main bundle).
+    const { getMockResponse } = await import('../prompts/mockResponses');
     return getMockResponse(lastUserMessage.content, context);
   }
 

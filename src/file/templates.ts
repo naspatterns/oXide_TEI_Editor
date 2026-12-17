@@ -25,6 +25,12 @@ export const TEMPLATES: TemplateInfo[] = [
     description: 'Prose text with chapters and paragraphs',
     path: 'prose',
   },
+  {
+    id: 'verse',
+    name: 'Verse',
+    description: 'Poem with stanzas (lg) and numbered lines (l)',
+    path: 'verse',
+  },
 ];
 
 const TEMPLATE_CONTENT: Record<string, string> = {
@@ -194,6 +200,46 @@ const TEMPLATE_CONTENT: Record<string, string> = {
         <note n="1"><p>[Note content]</p></note>
       </div>
     </back>
+  </text>
+</TEI>`,
+
+  // v0.8.0 (plan R6): valid against built-in TEI Lite AND TEI All, and no
+  // reference warnings (tests/encoderFeatures.test.ts).
+  verse: `<?xml version="1.0" encoding="UTF-8"?>
+<?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_lite.rng" type="application/xml" schematypens="http://relaxng.org/ns/structure/1.0"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader>
+    <fileDesc>
+      <titleStmt>
+        <title>Poem Title</title>
+        <author>Poet Name</author>
+      </titleStmt>
+      <publicationStmt>
+        <p>Unpublished</p>
+      </publicationStmt>
+      <sourceDesc>
+        <bibl>Source of the text</bibl>
+      </sourceDesc>
+    </fileDesc>
+  </teiHeader>
+  <text>
+    <body>
+      <div type="poem">
+        <head>Poem Title</head>
+        <lg type="stanza" n="1">
+          <l n="1">First line of the first stanza</l>
+          <l n="2">Second line</l>
+          <l n="3">Third line</l>
+          <l n="4">Fourth line</l>
+        </lg>
+        <lg type="stanza" n="2">
+          <l n="5">First line of the second stanza</l>
+          <l n="6">Second line</l>
+          <l n="7">Third line</l>
+          <l n="8">Fourth line</l>
+        </lg>
+      </div>
+    </body>
   </text>
 </TEI>`,
 };

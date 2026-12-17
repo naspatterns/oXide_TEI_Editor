@@ -212,6 +212,33 @@ describe('ProblemsPanel grouping (v0.5.2)', () => {
   });
 });
 
+describe('ProblemsPanel v0.8.0 reference warnings', () => {
+  it('files with only reference warnings: still "All files valid", warnings counted apart and listed', () => {
+    ws.state = { rootHandle: {} };
+    const warning = {
+      message: '"#x" in attribute "target" on <ref> points to no xml:id in this document',
+      line: 3,
+      column: 4,
+      severity: 'warning',
+      advisory: 'reference',
+    };
+    ws.batch = {
+      results: [
+        { path: 'a.xml', fileName: 'a.xml', schemaId: 'tei_lite', errors: [warning], errorCount: 0, warningCount: 0, referenceWarningCount: 1, checkingLevel: 'full' },
+        { path: 'b.xml', fileName: 'b.xml', schemaId: 'tei_lite', errors: [], errorCount: 0, warningCount: 0, checkingLevel: 'full' },
+      ],
+      running: false,
+      done: 2,
+      total: 2,
+    };
+    render(<ProblemsPanel />);
+    expect(screen.getByText(/✓ All files valid/)).toHaveTextContent('✓ All files valid (reference warnings below)');
+    expect(screen.getByTestId('problems-reference-count')).toHaveTextContent('1 reference warning');
+    expect(screen.getByText('a.xml')).toBeInTheDocument();
+    expect(screen.getByText(/points to no xml:id/)).toBeInTheDocument();
+  });
+});
+
 describe('ProblemsPanel v0.6.2 (cancel, partial results, dead clicks)', () => {
   const result = {
     path: 'nested/poem.xml',

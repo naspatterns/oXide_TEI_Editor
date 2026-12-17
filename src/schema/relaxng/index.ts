@@ -1,7 +1,7 @@
 import type { ValidationError } from '../../types/schema';
 import { compileGrammar, type CompileOptions, type Grammar } from './compile';
 import { flattenRng, hasExternalReferences } from './includes';
-import { validateWithGrammar } from './validate';
+import { validateWithGrammar, type GrammarValidateOptions } from './validate';
 
 export {
   compileGrammar,
@@ -21,7 +21,7 @@ export {
   type RngFile,
   type RngResolver,
 } from './includes';
-export { validateWithGrammar } from './validate';
+export { validateWithGrammar, referenceProblem, type GrammarValidateOptions } from './validate';
 
 /**
  * Derivatives are memoized on the pattern graph, which therefore grows with
@@ -48,8 +48,12 @@ export class RngGrammar {
     this.compiled = compileGrammar(this.source);
   }
 
-  validate(xml: string): ValidationError[] {
+  /**
+   * @param options.references opt-in reference checks (v0.8.0): advisory
+   *   warnings only, never part of the xmllint gate. Default off.
+   */
+  validate(xml: string, options: GrammarValidateOptions = {}): ValidationError[] {
     if (this.compiled.builder.size > MAX_PATTERNS) this.compiled = compileGrammar(this.source);
-    return validateWithGrammar(xml, this.compiled);
+    return validateWithGrammar(xml, this.compiled, options);
   }
 }

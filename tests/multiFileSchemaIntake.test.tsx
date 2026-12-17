@@ -25,6 +25,11 @@ import {
   MAX_STORED_SCHEMAS,
   storedSchemaSize,
 } from '../src/schema/customSchemaStore';
+import { setLocale } from '../src/i18n/i18n';
+
+// These tests assert the KOREAN messages: select that locale explicitly
+// (v0.8.0 — English is the default UI language).
+beforeEach(() => setLocale('ko'));
 
 const idb = vi.hoisted(() => ({ data: new Map<string, unknown>() }));
 vi.mock('idb-keyval', () => ({

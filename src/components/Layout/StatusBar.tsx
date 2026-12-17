@@ -65,7 +65,10 @@ export function StatusBar() {
   // Notes about the check itself (v0.6.1) are not problems in the document:
   // 'truncated' — only the first 1,000 problems are listed ("1000+");
   // 'limited' — the document was not checked against the schema.
-  const problems = useMemo(() => state.errors.filter((e) => !e.notice), [state.errors]);
+  // Reference warnings (v0.8.0, `advisory`) are listed with the problems but
+  // never change the verdict: a document with only those is still "Valid".
+  const problems = useMemo(() => state.errors.filter((e) => !e.notice && !e.advisory), [state.errors]);
+  const referenceWarnings = useMemo(() => state.errors.filter((e) => e.advisory === 'reference'), [state.errors]);
   const truncated = problems.length < state.errors.length && state.errors.some((e) => e.notice === 'truncated');
   const limitedNotice = state.errors.find((e) => e.notice === 'limited');
   // Schematron checks that could not be evaluated on this document (v0.7.0).
@@ -232,6 +235,18 @@ export function StatusBar() {
               Limited checking — entities not expanded
             </span>
           )}
+          {referenceWarnings.length > 0 && (
+            <button
+              type="button"
+              className="statusbar-schema statusbar-schema-references"
+              data-testid="statusbar-references"
+              onClick={() => setShowErrorDialog(true)}
+              aria-haspopup="dialog"
+              title="Pointers (#id) that name no xml:id in this document, or malformed URIs. These are warnings, not validity errors. Turn the check off in View › Check References."
+            >
+              {referenceWarnings.length} reference warning{referenceWarnings.length === 1 ? '' : 's'}
+            </button>
+          )}
           <SchematronCountsButton documentNotices={skippedNotices} className="statusbar-schema" testId="statusbar-schematron" />
           {schema && (
             <span
@@ -274,6 +289,8 @@ export function StatusBar() {
               <h3 id={dialogTitleId}>
                 Problems ({countLabel}
                 {kindCount < errorCount ? ` in ${kindCount} kind${kindCount !== 1 ? 's' : ''}` : ''})
+                {referenceWarnings.length > 0 &&
+                  ` · ${referenceWarnings.length} reference warning${referenceWarnings.length === 1 ? '' : 's'}`}
               </h3>
               <button className="error-dialog-close" onClick={closeDialog} aria-label="Close problems list">
                 ×

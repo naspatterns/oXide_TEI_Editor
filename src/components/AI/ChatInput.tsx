@@ -7,6 +7,7 @@
 
 import { useState, useCallback, useRef, useEffect, memo } from 'react';
 import './AIPanel.css';
+import { useT } from '../../i18n/i18n';
 
 interface ChatInputProps {
   onSend: (message: string) => void;
@@ -17,8 +18,9 @@ interface ChatInputProps {
 export const ChatInput = memo(function ChatInput({
   onSend,
   disabled = false,
-  placeholder = '메시지 입력...',
+  placeholder,
 }: ChatInputProps) {
+  const t = useT();
   const [value, setValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -58,7 +60,7 @@ export const ChatInput = memo(function ChatInput({
         value={value}
         onChange={e => setValue(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t('ai.placeholderShort')}
         disabled={disabled}
         rows={1}
       />

@@ -13,6 +13,8 @@ import logoUrl from '../../../imgs/logo-oxygen-style.svg';
 import './Toolbar.css';
 
 import { shortcutLabel } from '../../utils/appShortcuts';
+import { setPreference, usePreference } from '../../settings/preferences';
+import { LOCALES, LOCALE_NAMES, setLocale, useLocale, useT } from '../../i18n/i18n';
 
 const IS_MAC = typeof navigator !== 'undefined' && navigator.platform.toUpperCase().includes('MAC');
 
@@ -33,6 +35,8 @@ interface Props {
   onKeyboardShortcuts: () => void;
   onReportProblem: () => void;
   onAbout: () => void;
+  onSpecialCharacters: () => void;
+  onSnippets: () => void;
 }
 
 export function Toolbar({
@@ -52,7 +56,13 @@ export function Toolbar({
   onKeyboardShortcuts,
   onReportProblem,
   onAbout,
+  onSpecialCharacters,
+  onSnippets,
 }: Props) {
+  // Settings shown in the View menu (v0.8.0).
+  const referenceChecks = usePreference('referenceChecks');
+  const locale = useLocale();
+  const t = useT();
   const { state, setViewMode, getSelection } = useEditor();
   const wrapSelection = useWrapSelection();
   const [wrapDialogOpen, setWrapDialogOpen] = useState(false);
@@ -111,8 +121,27 @@ export function Toolbar({
         { label: 'Preview', action: () => setViewMode('preview') },
         { divider: true, label: '' },
         { label: 'Toggle Dark/Light Theme', action: onToggleTheme },
+        {
+          label: 'Check References (#id pointers, URIs)',
+          checked: referenceChecks,
+          action: () => setPreference('referenceChecks', !referenceChecks),
+        },
+        { divider: true, label: '' },
+        ...LOCALES.map((l) => ({
+          label: `${t('settings.language')}: ${LOCALE_NAMES[l]}`,
+          checked: locale === l,
+          radio: true,
+          action: () => setLocale(l),
+        })),
         { divider: true, label: '' },
         { label: 'Command Palette', shortcut: shortcutLabel('commandPalette'), action: onCommandPalette },
+      ],
+    },
+    {
+      label: 'Insert',
+      items: [
+        { label: 'Special Character…', shortcut: shortcutLabel('specialCharacters'), action: onSpecialCharacters },
+        { label: 'Snippet…', action: onSnippets },
       ],
     },
     {
@@ -129,6 +158,7 @@ export function Toolbar({
     onUndo, onRedo, onFind, onReplace,
     onToggleExplorer, onToggleTheme, onCommandPalette,
     onKeyboardShortcuts, onReportProblem, onAbout, setViewMode,
+    onSpecialCharacters, onSnippets, referenceChecks, locale, t,
   ]);
 
   return (

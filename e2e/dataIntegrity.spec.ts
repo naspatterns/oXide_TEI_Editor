@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { gotoApp, statusBar, teiDoc } from './helpers';
+import { gotoApp, statusBar, switchUiLanguage, teiDoc } from './helpers';
 
 /**
  * v0.6.2 data integrity in a real browser. The origin-private file system
@@ -123,6 +123,7 @@ test.describe('drops and prompts', () => {
   });
 
   test('stacked prompts come one at a time; one Escape answers one prompt', async ({ page }) => {
+    await switchUiLanguage(page, '한국어'); // the dialog titles below are Korean
     const rng = `<grammar xmlns="http://relaxng.org/ns/structure/1.0"><start><element name="poem"><text/></element></start></grammar>`;
     const xsdDoc = `<?xml-model href="doc.xsd" type="application/xml" schematypens="http://www.w3.org/2001/XMLSchema"?>\n<doc/>`;
     await page.evaluate(

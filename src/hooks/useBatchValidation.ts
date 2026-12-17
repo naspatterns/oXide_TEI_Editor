@@ -6,6 +6,7 @@ import { flattenFileNodes, runBatchValidation } from '../file/batchValidation';
 import { readFileContent } from '../file/fileSystemAccess';
 import { collectWorkspaceSchemaFiles, findSchemaNode } from '../file/workspaceSchema';
 import { schemaEngine } from '../schema/SchemaEngine';
+import { getPreference } from '../settings/preferences';
 import { schemaSourceFingerprint } from '../utils/contentFingerprint';
 import {
   detectSchemaDeclarations,
@@ -108,7 +109,8 @@ export function useBatchValidation(): () => Promise<void> {
         lastReport = now;
         reportBatchProgress(run.token, done);
       },
-      { signal: run.signal, stats },
+      // Reference checks follow the same preference as the editor (v0.8.0).
+      { signal: run.signal, stats, references: getPreference('referenceChecks') },
     );
 
     // Ignored by the provider when this run is no longer the current one.

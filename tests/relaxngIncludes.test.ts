@@ -9,7 +9,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeEach } from 'vitest';
 import {
   compileGrammar,
   fileSetResolver,
@@ -28,6 +28,11 @@ import { SchemaLoadError } from '../src/schema/schemaFile';
 import { splitSchemaFileSet } from '../src/schema/schemaFileSet';
 import { collectWorkspaceSchemaFiles } from '../src/file/workspaceSchema';
 import type { FileTreeNode } from '../src/types/workspace';
+import { setLocale } from '../src/i18n/i18n';
+
+// These tests assert the KOREAN messages: select that locale explicitly
+// (v0.8.0 — English is the default UI language).
+beforeEach(() => setLocale('ko'));
 
 const DIR = path.resolve(__dirname, 'fixtures/rng-multi');
 const read = (rel: string) => fs.readFileSync(path.join(DIR, rel), 'utf8');

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { gotoApp, openDocument, statusBar } from './helpers';
+import { gotoApp, koreanUi, openDocument, statusBar } from './helpers';
 
 // v0.6.0: a RELAX NG schema split over several files (<include>/<externalRef>).
 const DIR = 'tests/fixtures/rng-multi';
@@ -54,6 +54,7 @@ test('uploading a multi-file schema: files picked together, validated, kept afte
 });
 
 test('a multi-file schema with files missing: names them, registers nothing', async ({ page }) => {
+  await koreanUi(page); // the dialog text below is the Korean message
   await gotoApp(page);
   await page
     .getByTestId('schema-file-input')

@@ -3,6 +3,7 @@ import { schemaSourceFingerprint } from '../utils/contentFingerprint';
 import { getTeiLiteElements, getTeiAllElements, getElementCounts } from './teiStaticSchema';
 import { parseRng } from './rngParser';
 import { extractEmbeddedSchematron } from './schematron';
+import { t } from '../i18n/i18n';
 import {
   exactPathResolver,
   fileSetResolver,
@@ -178,7 +179,7 @@ export class SchemaEngine {
     if (kind === 'schematron') {
       throw new SchemaLoadError(
         kind,
-        `⚠️ ${fileName}: Schematron 규칙 파일입니다.\n\n스키마가 아니라 규칙이므로 도구 모음의 "Rules..." 버튼으로 올려 주세요.`,
+        t('schema.schematronNotSchema', fileName),
       );
     }
 

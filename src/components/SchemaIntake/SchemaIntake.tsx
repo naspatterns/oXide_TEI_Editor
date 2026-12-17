@@ -21,6 +21,7 @@ import { schemaSourceFingerprint } from '../../utils/contentFingerprint';
 import { findDocumentForHandle } from '../../file/fileIdentity';
 import { collectWorkspaceSchemaFiles, findSchemaNode } from '../../file/workspaceSchema';
 import { splitSchemaFileSet } from '../../schema/schemaFileSet';
+import { t, useLocale } from '../../i18n/i18n';
 import type { RngFile } from '../../schema/relaxng';
 import {
   analyzeSchemaDeclarations,
@@ -73,6 +74,8 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
   const { state: workspace } = useWorkspace();
   const toast = useToast();
 
+  // Messages come from the message table (v0.8.0); re-render on a language change.
+  useLocale();
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingSchemaFiles, setPendingSchemaFiles] = useState<PendingSchemaFile[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -114,7 +117,7 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
           toast.success(`Rules loaded: ${rules.name} — ${formatRuleSetCounts(summarizeSchematron(rules))}`);
         } catch (err) {
           setNotice(
-            `⚠️ ${fileName}: Schematron 규칙을 읽지 못했습니다.\n\n${err instanceof Error ? err.message : ''}`,
+            t('intake.rulesUnreadable', fileName, err instanceof Error ? err.message : ''),
           );
         }
         return null;
@@ -146,7 +149,7 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
         setNotice(
           err instanceof SchemaLoadError
             ? err.message
-            : `⚠️ ${fileName}: 스키마를 읽지 못했습니다.\n\n${err instanceof Error ? err.message : '알 수 없는 오류'}`,
+            : t('intake.schemaUnreadable', fileName, err instanceof Error ? err.message : t('intake.unknownError')),
         );
         return null;
       }
@@ -284,10 +287,9 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
         if (kind === 'rng') continue;
         const why =
           kind === 'schematron'
-            ? `⚠️ ${file.path}: Schematron 규칙 파일입니다. 스키마 파일들과 따로, 도구 모음의 "Rules..." 버튼으로 올려 주세요.`
-            : (explainUnusableSchemaFile(kind, file.path)?.message ??
-              `⚠️ ${file.path}: 스키마가 아닙니다.`);
-        setNotice(`${why}\n\n(함께 고른 다른 파일도 불러오지 않았습니다.)`);
+            ? t('intake.schematronInSet', file.path)
+            : (explainUnusableSchemaFile(kind, file.path)?.message ?? t('intake.notASchema', file.path));
+        setNotice(t('intake.setNotLoaded', why));
         return;
       }
       let set;
@@ -368,7 +370,7 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
           files.push({ path: file.name, text: await file.text() });
         } catch (err) {
           setNotice(
-            `⚠️ ${file.name}: 파일을 읽지 못했습니다.\n\n${err instanceof Error ? err.message : ''}`,
+            t('intake.fileUnreadable', file.name, err instanceof Error ? err.message : ''),
           );
           input.value = '';
           return;
@@ -439,7 +441,7 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
       />
       <AlertDialog
         open={notice !== null}
-        title="스키마 알림"
+        title={t('intake.noticeTitle')}
         message={notice ?? ''}
         onClose={() => setNotice(null)}
       />
@@ -447,21 +449,24 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
           notice above is closed — two stacked dialogs shared one Escape. */}
       <ConfirmDialog
         open={pending !== null && notice === null}
-        title="RELAX NG 스키마"
+        title={t('intake.rngTitle')}
         message={
           pending
             ? pending.companions?.length
-              ? `"${pending.fileName}"은(는) RELAX NG 스키마 파일이고, 함께 놓은 ${pending.companions.length}개 파일(${pending.companions
-                  .slice(0, 3)
-                  .map((f) => f.path)
-                  .join(
-                    ', ',
-                  )}${pending.companions.length > 3 ? ' …' : ''})을 불러옵니다. 이 스키마로 문서를 검사할까요? ("문서로 열기"를 고르면 스키마 파일들 자체를 편집합니다.)`
-              : `"${pending.fileName}"은(는) RELAX NG 스키마 파일입니다. 이 스키마로 문서를 검사할까요? ("문서로 열기"를 고르면 스키마 파일 자체를 편집합니다.)`
+              ? t(
+                  'intake.rngQuestionSet',
+                  pending.fileName,
+                  pending.companions.length,
+                  `${pending.companions
+                    .slice(0, 3)
+                    .map((f) => f.path)
+                    .join(', ')}${pending.companions.length > 3 ? ' …' : ''}`,
+                )
+              : t('intake.rngQuestion', pending.fileName)
             : ''
         }
-        confirmLabel="스키마로 사용"
-        cancelLabel="문서로 열기"
+        confirmLabel={t('intake.useAsSchema')}
+        cancelLabel={t('intake.openAsDocument')}
         onConfirm={useAsSchema}
         onCancel={openAsDocument}
       />

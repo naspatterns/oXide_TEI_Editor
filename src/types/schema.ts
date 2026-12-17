@@ -129,6 +129,13 @@ export interface ValidationError {
    * this document (dynamic errors), one entry per reason; line 1.
    */
   notice?: 'truncated' | 'limited' | 'skipped';
+  /**
+   * An advisory warning that is not about validity (v0.8.0): 'reference' —
+   * a same-document pointer that names no ID, or a URI that is certainly
+   * malformed (opt-in reference checks). Never makes a document invalid and
+   * never changes the checking level; listed with the other problems.
+   */
+  advisory?: 'reference';
   /** For a 'skipped' notice: how many checks it stands for. */
   checks?: number;
 }

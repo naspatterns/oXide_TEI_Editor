@@ -17,7 +17,7 @@ import { hasDeclaredEntityReferences, unresolvedEntitiesMessage } from './xmlEnt
 export function validateXml(
   xmlStr: string,
   schema: SchemaInfo | null,
-  options: { parsed?: Document } = {},
+  options: { parsed?: Document; references?: boolean } = {},
 ): ValidationError[] {
   const errors: ValidationError[] = [];
 
@@ -31,7 +31,7 @@ export function validateXml(
 
   // Phase 2: Schema-aware validation (if schema is loaded)
   if (schema) {
-    errors.push(...validateAgainstSchema(xmlStr, schema));
+    errors.push(...validateAgainstSchema(xmlStr, schema, options.references === true));
   }
 
   return errors;
@@ -44,10 +44,12 @@ export function validateXml(
  * schema the compiler does not support) and as a safety net should the
  * engine ever throw.
  */
-function validateAgainstSchema(xmlStr: string, schema: SchemaInfo): ValidationError[] {
+function validateAgainstSchema(xmlStr: string, schema: SchemaInfo, references: boolean): ValidationError[] {
   if (schema.grammar) {
     try {
-      return schema.grammar.validate(xmlStr);
+      // Reference checks (v0.8.0) need the grammar's datatypes: there are
+      // none on the heuristic path below.
+      return schema.grammar.validate(xmlStr, references ? { references: true } : undefined);
     } catch (err) {
       console.error('Grammar validation failed; using heuristic checks instead:', err);
     }

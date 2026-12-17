@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import './ErrorBoundary.css';
+import { useT } from '../../i18n/i18n';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -25,6 +26,22 @@ function keysChanged(a: readonly unknown[] = [], b: readonly unknown[] = []): bo
     if (!Object.is(a[i], b[i])) return true;
   }
   return false;
+}
+
+/** The fallback, in the UI language (v0.8.0; a class cannot use hooks). */
+function ErrorFallback({ label, message, onRetry }: { label?: string; message: string; onRetry: () => void }) {
+  const t = useT();
+  return (
+    <div className="error-boundary" role="alert">
+      <div className="error-boundary-icon" aria-hidden="true">⚠</div>
+      <p className="error-boundary-title">{label ? t('errorBoundary.title', label) : t('errorBoundary.titleNoLabel')}</p>
+      <p className="error-boundary-detail">{t('errorBoundary.detail')}</p>
+      {message && <pre className="error-boundary-message">{message}</pre>}
+      <button type="button" className="error-boundary-retry" onClick={onRetry}>
+        {t('errorBoundary.retry')}
+      </button>
+    </div>
+  );
 }
 
 /**
@@ -69,24 +86,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   render(): ReactNode {
     const { error } = this.state;
     if (error) {
-      const { label } = this.props;
-      return (
-        <div className="error-boundary" role="alert">
-          <div className="error-boundary-icon" aria-hidden="true">⚠</div>
-          <p className="error-boundary-title">
-            {label ? `${label}을(를) 표시하는 중 문제가 발생했습니다` : '문제가 발생했습니다'}
-          </p>
-          <p className="error-boundary-detail">
-            편집 내용은 그대로 있습니다. 다시 시도하거나 다른 탭으로 전환하세요.
-          </p>
-          {error.message && (
-            <pre className="error-boundary-message">{error.message}</pre>
-          )}
-          <button type="button" className="error-boundary-retry" onClick={this.handleRetry}>
-            다시 시도
-          </button>
-        </div>
-      );
+      return <ErrorFallback label={this.props.label} message={error.message} onRetry={this.handleRetry} />;
     }
     return this.props.children;
   }

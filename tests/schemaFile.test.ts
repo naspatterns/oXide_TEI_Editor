@@ -6,7 +6,7 @@
  * on every tag. Each case below must now end in a SchemaLoadError whose
  * message names the cause — never in a registered schema.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { SchemaEngine } from '../src/schema/SchemaEngine';
 import {
   classifySchemaFile,
@@ -29,6 +29,11 @@ import {
   schemaNameFromFileName,
 } from '../src/utils/schemaDetector';
 import type { FileTreeNode } from '../src/types/workspace';
+import { setLocale } from '../src/i18n/i18n';
+
+// These tests assert the KOREAN messages: select that locale explicitly
+// (v0.8.0 — English is the default UI language).
+beforeEach(() => setLocale('ko'));
 
 const RNG = 'http://relaxng.org/ns/structure/1.0';
 const SCH = 'http://purl.oclc.org/dsdl/schematron';

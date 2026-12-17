@@ -181,3 +181,19 @@
   font-style: italic;
   color: var(--color-text-secondary);
 }
+
+/* Reference warnings (v0.8.0): advisory — never changes the verdict. */
+.statusbar-schema-references {
+  border: none;
+  background: var(--warning-bg, rgba(230, 170, 40, 0.18));
+  color: inherit;
+  font: inherit;
+  padding: 0 8px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.statusbar-schema-references:hover,
+.statusbar-schema-references:focus-visible {
+  text-decoration: underline;
+}

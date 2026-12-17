@@ -40,3 +40,18 @@ export async function openDocument(page: Page, fileName: string, content: string
 }
 
 export const statusBar = (page: Page) => page.getByRole('status', { name: 'Editor status' });
+
+/**
+ * Korean UI from the first load (v0.8.0: English is the default; tests that
+ * assert the Korean messages select Korean explicitly). Call before gotoApp.
+ */
+export async function koreanUi(page: Page): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('oxide-locale', 'ko'));
+}
+
+/** Switch the UI language the way a user does: View › Language: … */
+export async function switchUiLanguage(page: Page, name: 'English' | '한국어'): Promise<void> {
+  await page.getByRole('menubar').getByRole('menuitem', { name: 'View' }).click();
+  // The label is in the CURRENT language ("Language: 한국어" / "언어: English").
+  await page.getByRole('menuitemradio', { name: new RegExp(`^(Language|언어): ${name}$`) }).click();
+}

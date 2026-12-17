@@ -90,7 +90,21 @@ interface Memo {
   dataPossible?: boolean;
   /** attributeIdKind memo, by "{ns}local". */
   idk?: Map<string, IdKind>;
+  /** attributeUriKind memo, by "{ns}local" (v0.8.0). */
+  urk?: Map<string, UriKind>;
 }
+
+/**
+ * Is an attribute a URI reference (v0.8.0)? Read from the grammar, never
+ * from the attribute's name:
+ * - 'uri' — EVERY declaration of the attribute that can apply here has an
+ *   xsd:anyURI value (facets allowed);
+ * - 'uris' — every declaration is a whitespace-separated <list> of anyURI;
+ * - 'none' — anything else (mixed declarations, other datatypes, choices
+ *   with other values, unknown element).
+ * Used only by the opt-in reference checks, never by validity.
+ */
+export type UriKind = 'uri' | 'uris' | 'none';
 
 /**
  * DTD-compatibility ID-type of an attribute (v0.6.0):

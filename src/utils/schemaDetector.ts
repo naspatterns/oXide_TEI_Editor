@@ -5,6 +5,8 @@
  * - <!DOCTYPE ... SYSTEM "..."> declarations
  */
 
+import { t } from '../i18n/i18n';
+
 export interface SchemaDeclaration {
   type: 'xml-model' | 'doctype';
   href: string;
@@ -274,23 +276,16 @@ export function analyzeSchemaDeclarations(declarations: SchemaDeclaration[]): {
 
     if (decl.format === 'dtd') {
       hasUnsupportedFormat = true;
-      warnings.push(`DTD 스키마는 지원되지 않습니다: ${decl.href}`);
-      suggestions.push(
-        'DTD를 RelaxNG(.rng)로 변환하세요:\n' +
-        '• trang 사용: java -jar trang.jar schema.dtd schema.rng\n' +
-        '• 온라인: https://relaxng.org/jclark/trang.html'
-      );
+      warnings.push(t('declared.dtd', decl.href));
+      suggestions.push(t('declared.dtdHint'));
     } else if (decl.format === 'xsd') {
       hasUnsupportedFormat = true;
-      warnings.push(`XSD 스키마는 지원되지 않습니다: ${decl.href}`);
-      suggestions.push('XSD를 RelaxNG(.rng)로 변환하세요.');
+      warnings.push(t('declared.xsd', decl.href));
+      suggestions.push(t('declared.xsdHint'));
     } else if (decl.format === 'rnc') {
       hasUnsupportedFormat = true;
-      warnings.push(`RNC(Compact RelaxNG)는 지원되지 않습니다: ${decl.href}`);
-      suggestions.push(
-        'RNC를 RNG(XML RelaxNG)로 변환하세요:\n' +
-        '• trang 사용: java -jar trang.jar schema.rnc schema.rng'
-      );
+      warnings.push(t('declared.rnc', decl.href));
+      suggestions.push(t('declared.rncHint'));
     }
   }
 
@@ -318,19 +313,19 @@ export function buildSchemaAlertMessage(
   const parts: string[] = [];
 
   if (analysis.warnings.length > 0) {
-    parts.push('⚠️ 스키마 경고:\n');
+    parts.push(t('declared.warnings'));
     parts.push(analysis.warnings.join('\n'));
     parts.push('\n\n');
   }
 
   if (analysis.hasUnsupportedFormat) {
     // Primary recommendation: TEI Roma
-    parts.push('💡 권장 사항:\n');
-    parts.push('https://roma.tei-c.org/ 에서 .rng 스키마를 다운로드 받으세요.\n\n');
+    parts.push(t('declared.recommended'));
+    parts.push(t('declared.roma'));
 
     // Secondary option: conversion tools
     if (analysis.suggestions.length > 0) {
-      parts.push('혹은, ');
+      parts.push(t('declared.or'));
       parts.push(analysis.suggestions[0]);
     }
   }

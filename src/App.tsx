@@ -40,9 +40,14 @@ import { undo, redo } from '@codemirror/commands';
 import { openSearchPanel } from '@codemirror/search';
 import { matchAppShortcut, OPEN_PROBLEMS_EVENT, shortcutLabel } from './utils/appShortcuts';
 import { openDialogCount } from './hooks/useDialogFocus';
+import { useT } from './i18n/i18n';
+import { insertCharacters, insertSnippet } from './utils/insertText';
 
 // Lazy load CommandPalette (only shown when user presses Ctrl+K)
 const CommandPalette = lazy(() => import('./components/CommandPalette/CommandPalette').then(m => ({ default: m.CommandPalette })));
+// v0.8.0: loaded when first opened (the character table is its own chunk).
+const CharacterPalette = lazy(() => import('./components/Insert/CharacterPalette'));
+const SnippetsDialog = lazy(() => import('./components/Insert/SnippetsDialog'));
 
 /** Safely set localStorage item (handles Private Mode) */
 function safeSetItem(key: string, value: string): void {
@@ -63,6 +68,8 @@ function EditorLayout() {
     editorViewRef,
   } = useEditor();
   const toast = useToast();
+  const t = useT();
+  const panelLabel = t('errorBoundary.panel');
   const { openDocument, openFileHandle, pickSchemaFile } = useSchemaIntake();
   const { save, saveAs, conflict: saveConflict, overwrite: overwriteOnDisk, cancelConflict: cancelSaveConflict } = useDocumentSave();
   // Always the ACTIVE document: menu/toolbar/palette callers may pass an event.
@@ -172,6 +179,40 @@ function EditorLayout() {
     setDialogOpen(true);
   }, []);
 
+  // Special characters and snippets (v0.8.0): inserted at the editor's
+  // selection, which the editor keeps while the dialog has focus.
+  const [charPaletteOpen, setCharPaletteOpen] = useState(false);
+  const [snippetsOpen, setSnippetsOpen] = useState(false);
+  const openInsertDialog = useCallback(
+    (which: 'characters' | 'snippets') => {
+      if (!editorViewRef.current) {
+        toast.info('Open a document in the code editor first.');
+        return;
+      }
+      if (which === 'characters') setCharPaletteOpen(true);
+      else setSnippetsOpen(true);
+    },
+    [editorViewRef, toast],
+  );
+  const handleSpecialCharacters = useCallback(() => openInsertDialog('characters'), [openInsertDialog]);
+  const handleSnippets = useCallback(() => openInsertDialog('snippets'), [openInsertDialog]);
+  const handleInsertCharacters = useCallback(
+    (text: string) => {
+      const view = editorViewRef.current;
+      setCharPaletteOpen(false);
+      if (view) insertCharacters(view, text);
+    },
+    [editorViewRef],
+  );
+  const handleInsertSnippet = useCallback(
+    (body: string) => {
+      const view = editorViewRef.current;
+      setSnippetsOpen(false);
+      if (view) insertSnippet(view, body);
+    },
+    [editorViewRef],
+  );
+
   // Keyboard shortcuts — matched against the ONE table Help, the menus and
   // the palette display from (utils/appShortcuts.ts, v0.7.1): platform
   // modifier only, exact modifiers, nothing an editor/dialog/menu already
@@ -218,9 +259,12 @@ function EditorLayout() {
         case 'problems':
           window.dispatchEvent(new CustomEvent(OPEN_PROBLEMS_EVENT));
           break;
+        case 'specialCharacters':
+          handleSpecialCharacters();
+          break;
       }
     },
-    [createNewTab, handleOpenFile, handleSave, handleSaveAs, handleToggleExplorer, handleCloseTab, multiTabState.tabOrder, setActiveTab],
+    [createNewTab, handleOpenFile, handleSave, handleSaveAs, handleToggleExplorer, handleCloseTab, multiTabState.tabOrder, setActiveTab, handleSpecialCharacters],
   );
 
   // Define available commands for Command Palette
@@ -235,11 +279,13 @@ function EditorLayout() {
       { id: 'edit:close-tab', label: 'Close Tab', category: 'Edit', shortcut: shortcutLabel('closeTab'), icon: '✕', action: handleCloseTab },
       { id: 'view:toggle-explorer', label: 'Toggle File Explorer', category: 'View', shortcut: shortcutLabel('toggleExplorer'), icon: '📁', action: handleToggleExplorer },
       { id: 'view:problems', label: 'Show All Problems', category: 'View', shortcut: shortcutLabel('problems'), icon: '⚠', action: () => window.dispatchEvent(new CustomEvent(OPEN_PROBLEMS_EVENT)) },
+      { id: 'insert:character', label: 'Insert Special Character…', category: 'Insert', shortcut: shortcutLabel('specialCharacters'), icon: 'Ω', action: handleSpecialCharacters },
+      { id: 'insert:snippet', label: 'Insert Snippet…', category: 'Insert', icon: '✂', action: handleSnippets },
       { id: 'help:shortcuts', label: 'Keyboard Shortcuts', category: 'Help', icon: '⌨️', action: handleKeyboardShortcuts },
       { id: 'help:report', label: 'Report a Problem…', category: 'Help', icon: '🐞', action: handleReportProblem },
       { id: 'help:about', label: 'About oXide TEI Editor', category: 'Help', icon: 'ℹ️', action: handleAbout },
     ];
-  }, [createNewTab, handleOpenFile, handleSave, handleSaveAs, handleCloseTab, handleToggleExplorer, handleKeyboardShortcuts, handleReportProblem, handleAbout, handleNewDocument, pickSchemaFile]);
+  }, [createNewTab, handleOpenFile, handleSave, handleSaveAs, handleCloseTab, handleToggleExplorer, handleKeyboardShortcuts, handleReportProblem, handleAbout, handleNewDocument, pickSchemaFile, handleSpecialCharacters, handleSnippets]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
@@ -407,6 +453,8 @@ function EditorLayout() {
           onKeyboardShortcuts={handleKeyboardShortcuts}
           onReportProblem={handleReportProblem}
           onAbout={handleAbout}
+          onSpecialCharacters={handleSpecialCharacters}
+          onSnippets={handleSnippets}
         />
       }>
         <MainLayout
@@ -419,7 +467,7 @@ function EditorLayout() {
             </div>
           }
           right={
-            <ErrorBoundary label="패널" resetKeys={[multiTabState.activeDocumentId, state.viewMode]}>
+            <ErrorBoundary label={panelLabel} resetKeys={[multiTabState.activeDocumentId, state.viewMode]}>
               {state.viewMode === 'preview' ? (
                 <Suspense fallback={<div className="panel-loader"><span className="loader-spinner" /><span>Loading...</span></div>}>
                   <PreviewPanel />
@@ -469,6 +517,16 @@ function EditorLayout() {
         onConfirm={confirmTabClose}
         onCancel={cancelTabClose}
       />
+      {charPaletteOpen && (
+        <Suspense fallback={null}>
+          <CharacterPalette open onClose={() => setCharPaletteOpen(false)} onInsert={handleInsertCharacters} />
+        </Suspense>
+      )}
+      {snippetsOpen && (
+        <Suspense fallback={null}>
+          <SnippetsDialog open onClose={() => setSnippetsOpen(false)} onInsert={handleInsertSnippet} />
+        </Suspense>
+      )}
       {commandPaletteOpen && (
         <Suspense fallback={null}>
           <CommandPalette

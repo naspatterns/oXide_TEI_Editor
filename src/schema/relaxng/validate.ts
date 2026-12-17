@@ -68,6 +68,24 @@ interface Frame {
    * explains.
    */
   contentError: boolean;
+  /**
+   * This element or an ancestor has xml:base (v0.8.0): "#frag" then
+   * resolves against that base, possibly another document — not checked.
+   */
+  based: boolean;
+}
+
+/** Options of a validation run (v0.8.0). */
+export interface GrammarValidateOptions {
+  /**
+   * Reference checks — never part of validity, never in the xmllint gate:
+   * - a same-document pointer ("#frag") in an attribute the grammar types
+   *   xsd:anyURI (or a list of them) whose fragment names no ID → warning;
+   * - a "%" not followed by two hex digits, or a second "#", in such a
+   *   value → warning.
+   * Results carry `advisory: 'reference'`. Default off.
+   */
+  references?: boolean;
 }
 
 const isWhitespace = (s: string): boolean => /^[ \t\n\r]*$/.test(s);
@@ -77,7 +95,12 @@ function list(names: string[], limit = 8): string {
   return shown.join(', ') + (names.length > limit ? `, … (${names.length - limit} more)` : '');
 }
 
-export function validateWithGrammar(xml: string, grammar: Grammar): ValidationError[] {
+export function validateWithGrammar(
+  xml: string,
+  grammar: Grammar,
+  options: GrammarValidateOptions = {},
+): ValidationError[] {
+  const checkReferences = options.references === true;
   const errors: ValidationError[] = [];
   /** Offset of each entry of `errors` (same index). */
   const errorOffsets: number[] = [];
@@ -148,6 +171,21 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
   const maybeIds = new Set<string>();
   /** IDREF(S) values, checked against the IDs once the document is read. */
   const idrefs: { token: string; qname: string; offset: number; element: string }[] = [];
+  /** anyURI attribute values, for the opt-in reference checks (v0.8.0). */
+  const uriRefs: {
+    value: string;
+    list: boolean;
+    qname: string;
+    offset: number;
+    element: string;
+    based: boolean;
+  }[] = [];
+  /**
+   * Values of every attribute named "id" (any namespace, any element) —
+   * possible pointer targets in vocabularies the grammar does not type
+   * (SVG, MathML, …). Only used by the reference checks.
+   */
+  const looseIds = new Set<string>();
   const tokens = (v: string) => v.split(/[ \t\n\r]+/).filter((t) => t !== '');
   const strip = (v: string) => v.replace(/^[ \t\n\r]+|[ \t\n\r]+$/g, '');
   /** Text before the root / between documents is never validated. */
@@ -378,6 +416,7 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
       ns: bindings,
       elementNs: '',
       contentError: false,
+      based: (parent?.based ?? false) || attrs.some((a) => a.qname === 'xml:base'),
     };
     frames.push(frame);
 
@@ -438,6 +477,24 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
         c === -1 ? attr.qname : attr.qname.slice(c + 1),
       );
     });
+    if (checkReferences) {
+      attrs.forEach((attr) => {
+        const c = attr.qname.indexOf(':');
+        const attrLocal = c === -1 ? attr.qname : attr.qname.slice(c + 1);
+        if (attrLocal === 'id') looseIds.add(strip(attr.value));
+        if (cur === null) return; // unknown element: its attributes are not typed
+        const kind = d.attributeUriKind(cur, c === -1 ? '' : lookupNs(attr.qname.slice(0, c)), attrLocal);
+        if (kind === 'none') return;
+        uriRefs.push({
+          value: attr.value,
+          list: kind === 'uris',
+          qname: attr.qname,
+          offset: attr.offset,
+          element: qname,
+          based: frame.based,
+        });
+      });
+    }
     attrs.forEach((attr, k) => {
       const kind = idKinds[k];
       if (attr.qname === 'xml:id') {
@@ -534,6 +591,8 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
   // into document order.
   const before = errors.length;
   const ids = new Set<string>();
+  const advisories: ValidationError[] = [];
+  const advisoryOffsets: number[] = [];
   /** Did the parser register this xml:id (the first of its value)? */
   const registered = xmlIds.map((x) => {
     if (ids.has(x.value)) return false;
@@ -572,6 +631,38 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
       `"${ref.token}" in attribute "${ref.qname}" on <${ref.element}> does not refer to any ID in the document`,
     );
   }
+  // Reference warnings (v0.8.0, opt-in): after every ID is known.
+  if (checkReferences) {
+    // looseIds holds every attribute named "id" in any namespace, xml:id too.
+    const isTarget = (id: string) => ids.has(id) || maybeIds.has(id) || looseIds.has(id);
+    for (const ref of uriRefs) {
+      const stripped = strip(ref.value);
+      // A single anyURI with white space in it is not certainly one URI.
+      if (!ref.list && /[ \t\n\r]/.test(stripped)) continue;
+      for (const token of ref.list ? tokens(ref.value) : stripped === '' ? [] : [stripped]) {
+        const problem = referenceProblem(token, ref.based, isTarget);
+        if (problem === null) continue;
+        if (cutoff !== -1 && ref.offset >= cutoff) continue;
+        const { line, column } = position(ref.offset);
+        const where = `in attribute "${ref.qname}" on <${ref.element}>`;
+        advisories.push({
+          message:
+            problem === 'percent'
+              ? `"${token}" ${where} has a "%" that is not followed by two hexadecimal digits`
+              : problem === 'hash'
+                ? `"${token}" ${where} has more than one "#"`
+                : `"${token}" ${where} points to no xml:id in this document`,
+          line,
+          column,
+          endColumn: column + Math.max(1, ref.qname.length),
+          severity: 'warning',
+          advisory: 'reference',
+        });
+        advisoryOffsets.push(ref.offset);
+      }
+    }
+  }
+
   let listed = errors;
   if (errors.length > before) {
     const order = errors
@@ -595,5 +686,39 @@ export function validateWithGrammar(xml: string, grammar: Grammar): ValidationEr
       notice: 'truncated',
     });
   }
-  return listed;
+  if (advisories.length === 0) return listed;
+  // Reference warnings come after the validity problems and never count
+  // towards the cap of those (they are capped on their own).
+  const order = advisories.map((_, k) => k).sort((x, y) => advisoryOffsets[x] - advisoryOffsets[y] || x - y);
+  return listed.concat(order.slice(0, MAX_ERRORS).map((k) => advisories[k]));
+}
+
+/**
+ * What is certainly wrong with one URI reference (v0.8.0), or null:
+ * 'percent' — "%" not followed by two hex digits (RFC 3986 pct-encoded);
+ * 'hash' — a second "#" (a fragment may not contain one);
+ * 'target' — a same-document reference "#frag" whose fragment names no ID.
+ * Pointer schemes ("#xpointer(…)", TEI "#range(…)"), an empty fragment,
+ * anything with a path, scheme or prefix ("ed:x") and references under an
+ * xml:base are left alone.
+ */
+export function referenceProblem(
+  token: string,
+  underBase: boolean,
+  isTarget: (id: string) => boolean,
+): 'percent' | 'hash' | 'target' | null {
+  if (/%(?![0-9A-Fa-f]{2})/.test(token)) return 'percent';
+  const hash = token.indexOf('#');
+  if (hash !== -1 && token.indexOf('#', hash + 1) !== -1) return 'hash';
+  if (hash !== 0 || underBase) return null;
+  const fragment = token.slice(1);
+  if (fragment === '' || fragment.includes('(')) return null;
+  if (isTarget(fragment)) return null;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(fragment);
+  } catch {
+    return null;
+  }
+  return isTarget(decoded) ? null : 'target';
 }

@@ -8,6 +8,7 @@
 import { memo, useState } from 'react';
 import type { AIMessage } from '../../ai/types';
 import './AIPanel.css';
+import { useT } from '../../i18n/i18n';
 
 interface ChatMessageProps {
   message: AIMessage;
@@ -147,6 +148,7 @@ export const ChatMessage = memo(function ChatMessage({
   message,
   onCopyCode,
 }: ChatMessageProps) {
+  const t = useT();
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 
   const handleCopy = async (content: string, index: number) => {
@@ -194,7 +196,7 @@ export const ChatMessage = memo(function ChatMessage({
                     if (xml) handleCopy(xml, 0);
                   }}
                 >
-                  {copiedIndex === 0 ? '✓ 복사됨' : '📋 복사'}
+                  {copiedIndex === 0 ? t('ai.copied') : t('ai.copy')}
                 </button>
               </div>
             )}

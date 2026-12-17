@@ -7,6 +7,7 @@
  */
 
 import type { AIAction, AIActionType } from '../types';
+import { t } from '../../i18n/i18n';
 
 /** Pattern to match xml-action code blocks */
 const XML_ACTION_PATTERN = /```xml-action\n([\s\S]*?)```/g;
@@ -39,7 +40,7 @@ export function parseAIResponse(response: string): {
   // Remove xml-action blocks from display content but keep a placeholder
   const cleanContent = response.replace(
     XML_ACTION_PATTERN,
-    '\n_[액션 블록 - 아래 버튼으로 적용]_\n',
+    `\n${t('ai.actionBlock')}\n`,
   );
 
   return { content: cleanContent, actions };

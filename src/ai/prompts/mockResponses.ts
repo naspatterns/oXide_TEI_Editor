@@ -6,18 +6,53 @@
  */
 
 import type { XMLContext } from '../types';
+import { getLocale, type Locale } from '../../i18n/i18n';
 
 /** Response patterns with keywords and responses */
 interface ResponsePattern {
+  /** Matched in either language. */
   keywords: string[];
-  response: string;
+  en: string;
+  ko: string;
 }
 
 const RESPONSE_PATTERNS: ResponsePattern[] = [
   // TEI Tag Questions
   {
-    keywords: ['persname', 'persName', '인물', '사람', '이름'],
-    response: `## persName 태그
+    keywords: ['persname', 'persName', 'person', '인물', '사람', '이름'],
+    en: `## The persName tag
+
+The \`<persName>\` element marks up the name of a person.
+
+### Basic use
+\`\`\`xml
+<persName>Jane Doe</persName>
+\`\`\`
+
+### With attributes
+\`\`\`xml
+<persName ref="#person001" type="historical">
+  King Sejong
+</persName>
+\`\`\`
+
+### Main attributes
+- \`@ref\`: points to the person's ID (e.g. #person001)
+- \`@type\`: kind of person (historical, fictional, mythological)
+- \`@key\`: external identifier (VIAF, ISNI, …)
+- \`@role\`: role in the text (author, recipient, …)
+
+### xml-action example
+
+\`\`\`xml-action
+type: wrap
+tagName: persName
+xml: |
+  <persName ref="#">selected text</persName>
+\`\`\`
+
+💡 **Tip**: describe people once in a \`<listPerson>\` and point to them with @ref to keep the encoding consistent.`,
+    ko: `## persName 태그
 
 \`<persName>\` 엘리먼트는 인물명을 마크업할 때 사용합니다.
 
@@ -51,8 +86,39 @@ xml: |
 💡 **Tip**: 인물 정보를 \`<listPerson>\`에 정의하고 @ref로 참조하면 일관성을 유지할 수 있습니다.`,
   },
   {
-    keywords: ['placename', 'placeName', '장소', '지명', '위치'],
-    response: `## placeName 태그
+    keywords: ['placename', 'placeName', 'place', '장소', '지명', '위치'],
+    en: `## The placeName tag
+
+The \`<placeName>\` element marks up the name of a place.
+
+### Basic use
+\`\`\`xml
+<placeName>Seoul</placeName>
+\`\`\`
+
+### Detailed markup
+\`\`\`xml
+<placeName>
+  <settlement>Seoul</settlement>
+  <country>Republic of Korea</country>
+</placeName>
+\`\`\`
+
+### With coordinates
+\`\`\`xml
+<placeName ref="#place001">
+  <geo>37.5665 126.9780</geo>
+  Gyeongbokgung
+</placeName>
+\`\`\`
+
+### Main attributes
+- \`@ref\`: points to the place's ID
+- \`@type\`: kind of place (city, country, region)
+- \`@key\`: external identifier (GeoNames, …)
+
+💡 **Tip**: when the historical and the modern name differ, use \`<choice>\`.`,
+    ko: `## placeName 태그
 
 \`<placeName>\` 엘리먼트는 지명(장소명)을 마크업할 때 사용합니다.
 
@@ -86,7 +152,36 @@ xml: |
   },
   {
     keywords: ['date', '날짜', '연도', '시간'],
-    response: `## date 태그
+    en: `## The date tag
+
+The \`<date>\` element marks up a date.
+
+### Basic use
+\`\`\`xml
+<date when="1446-10-09">promulgation of Hunminjeongeum</date>
+\`\`\`
+
+### A period
+\`\`\`xml
+<date from="1392" to="1910">Joseon period</date>
+\`\`\`
+
+### An uncertain date
+\`\`\`xml
+<date notBefore="1400" notAfter="1450" cert="medium">
+  early 15th century
+</date>
+\`\`\`
+
+### Main attributes
+- \`@when\`: exact date (ISO 8601)
+- \`@from\`, \`@to\`: a period
+- \`@notBefore\`, \`@notAfter\`: an uncertain range
+- \`@cert\`: certainty (high, medium, low)
+- \`@calendar\`: calendar system (#gregorian, #lunar, …)
+
+💡 **Tip**: for a lunar date use \`@calendar="#lunar"\` and put the Gregorian equivalent in \`@when\`.`,
+    ko: `## date 태그
 
 \`<date>\` 엘리먼트는 날짜를 마크업할 때 사용합니다.
 
@@ -118,7 +213,56 @@ xml: |
   },
   {
     keywords: ['header', 'teiheader', '헤더', '메타데이터'],
-    response: `## teiHeader 구조
+    en: `## teiHeader structure
+
+\`<teiHeader>\` is the required element that holds the document's metadata.
+
+### Basic structure
+\`\`\`xml
+<teiHeader>
+  <fileDesc>
+    <titleStmt>
+      <title>Document title</title>
+      <author>Author</author>
+    </titleStmt>
+    <publicationStmt>
+      <publisher>Publisher / institution</publisher>
+      <date when="2024">2024</date>
+      <availability>
+        <licence>CC BY 4.0</licence>
+      </availability>
+    </publicationStmt>
+    <sourceDesc>
+      <bibl>Source information</bibl>
+    </sourceDesc>
+  </fileDesc>
+</teiHeader>
+\`\`\`
+
+### Further sections
+- \`<encodingDesc>\`: encoding practice
+- \`<profileDesc>\`: text profile (languages, genre, …)
+- \`<revisionDesc>\`: revision history
+
+\`\`\`xml-action
+type: insert
+startLine: 3
+xml: |
+  <teiHeader>
+    <fileDesc>
+      <titleStmt>
+        <title>Enter the document title</title>
+      </titleStmt>
+      <publicationStmt>
+        <p>Publication information</p>
+      </publicationStmt>
+      <sourceDesc>
+        <p>Source</p>
+      </sourceDesc>
+    </fileDesc>
+  </teiHeader>
+\`\`\``,
+    ko: `## teiHeader 구조
 
 \`<teiHeader>\`는 문서 메타데이터를 담는 필수 요소입니다.
 
@@ -170,7 +314,46 @@ xml: |
   },
   {
     keywords: ['오류', '에러', 'error', 'fix', '수정'],
-    response: `## 오류 분석
+    en: `## Error analysis
+
+Let's look at the errors in this document.
+
+### Common TEI errors
+
+**1. Mismatched tags**
+\`\`\`xml
+<!-- wrong -->
+<p>text<p>  <!-- missing end tag -->
+
+<!-- right -->
+<p>text</p>
+\`\`\`
+
+**2. Missing required attribute**
+\`\`\`xml
+<!-- a ref element needs a target -->
+<ref target="#note1">see the note</ref>
+\`\`\`
+
+**3. Wrong nesting**
+\`\`\`xml
+<!-- wrong -->
+<p>paragraph <div>block</div> continued</p>
+
+<!-- right -->
+<p>paragraph</p>
+<div>block</div>
+<p>continued</p>
+\`\`\`
+
+**4. Missing namespace**
+\`\`\`xml
+<!-- the TEI root needs the namespace -->
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+\`\`\`
+
+💡 **Tip**: double-click the error area of the status bar to see every problem.`,
+    ko: `## 오류 분석
 
 현재 문서의 오류를 확인해 보겠습니다.
 
@@ -212,7 +395,39 @@ xml: |
   },
   {
     keywords: ['구조', 'structure', '분석', 'analyze'],
-    response: `## 문서 구조 분석
+    en: `## Document structure analysis
+
+Here is the basic structure of a TEI document.
+
+### Standard TEI structure
+\`\`\`
+TEI
+├── teiHeader (required)
+│   └── fileDesc
+│       ├── titleStmt
+│       ├── publicationStmt
+│       └── sourceDesc
+└── text
+    ├── front (optional)
+    ├── body (required)
+    │   └── div, p, ...
+    └── back (optional)
+\`\`\`
+
+### Recommendations
+
+1. **div hierarchy**: use \`<div>\` for logical sections
+2. **type attribute**: name the kind of section, as in \`<div type="chapter">\`
+3. **xml:id**: give a unique ID to elements that are referred to
+4. **links**: refer inside the document with \`<ref target="#id">\`
+
+### Suggestions
+- split long documents into \`<div>\` sections
+- add \`<pb>\` and \`<lb>\` for page and line references
+- mark up named entities (people, places, dates)
+
+The Outline panel shows the current document structure.`,
+    ko: `## 문서 구조 분석
 
 TEI 문서의 기본 구조를 분석해 드리겠습니다.
 
@@ -248,7 +463,25 @@ Outline 패널에서 현재 문서 구조를 시각적으로 확인할 수 있�
   // Default/Greeting
   {
     keywords: ['안녕', '반가', 'hello', 'hi', '도움'],
-    response: `안녕하세요! 👋 TEI XML 인코딩을 도와드리는 AI 어시스턴트입니다.
+    en: `Hello! 👋 I am an AI assistant for TEI XML encoding.
+
+## What I can help with
+
+- 🏷️ **TEI tags**: persName, placeName, date, …
+- 🔧 **Fixing errors**: analysing validation errors and how to fix them
+- 📋 **Headers**: writing teiHeader metadata
+- 🔍 **Structure**: suggestions for the document structure
+
+## Getting started
+
+Use the **Quick Actions** buttons below, or ask directly:
+
+- "How do I use the persName tag?"
+- "Please fix the errors in this document"
+- "Please generate a teiHeader"
+
+How can I help?`,
+    ko: `안녕하세요! 👋 TEI XML 인코딩을 도와드리는 AI 어시스턴트입니다.
 
 ## 제가 도와드릴 수 있는 것들
 
@@ -270,7 +503,17 @@ Outline 패널에서 현재 문서 구조를 시각적으로 확인할 수 있�
 ];
 
 /** Default response when no pattern matches */
-const DEFAULT_RESPONSE = `죄송합니다, 질문을 정확히 이해하지 못했습니다.
+const DEFAULT_RESPONSE: Record<Locale, string> = {
+  en: `Sorry, I did not quite understand the question.
+
+Try questions like:
+- "How do I use the persName tag?"
+- "How do I mark up dates?"
+- "Please explain the teiHeader structure"
+- "Please analyse the current errors"
+
+Or use the **Quick Actions** buttons below.`,
+  ko: `죄송합니다, 질문을 정확히 이해하지 못했습니다.
 
 다음과 같은 질문을 해보세요:
 - "persName 태그는 어떻게 사용하나요?"
@@ -278,20 +521,21 @@ const DEFAULT_RESPONSE = `죄송합니다, 질문을 정확히 이해하지 못�
 - "teiHeader 구조를 설명해 주세요"
 - "현재 오류를 분석해 주세요"
 
-또는 아래 **Quick Actions** 버튼을 사용해 보세요.`;
+또는 아래 **Quick Actions** 버튼을 사용해 보세요.`,
+};
 
 /**
  * Get a mock response based on user input and context.
  */
-export function getMockResponse(userMessage: string, _context: XMLContext): string {
+export function getMockResponse(userMessage: string, _context: XMLContext, locale: Locale = getLocale()): string {
   const lowerMessage = userMessage.toLowerCase();
 
   // Find matching pattern
   for (const pattern of RESPONSE_PATTERNS) {
     if (pattern.keywords.some(kw => lowerMessage.includes(kw.toLowerCase()))) {
-      return pattern.response;
+      return pattern[locale];
     }
   }
 
-  return DEFAULT_RESPONSE;
+  return DEFAULT_RESPONSE[locale];
 }
