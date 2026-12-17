@@ -11,6 +11,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { LOCALES, type Locale } from '../i18n/translate';
+import { storageAllowed } from '../embed/embedMode';
 
 export { LOCALES, type Locale };
 
@@ -45,6 +46,8 @@ function browserLanguages(): readonly string[] {
 }
 
 function readStored(key: string): string | null {
+  // Embed mode (v0.10.0): nothing stored by a normal session is read.
+  if (!storageAllowed()) return null;
   try {
     return localStorage.getItem(key);
   } catch {
@@ -81,14 +84,25 @@ export function getPreference<K extends keyof Preferences>(key: K): Preferences[
   return current[key];
 }
 
-/** Change a preference, persist it, and re-render its subscribers. */
-export function setPreference<K extends keyof Preferences>(key: K, value: Preferences[K]): void {
+/**
+ * Change a preference, persist it, and re-render its subscribers.
+ * `persist: false` keeps the value for this page only — a launch link's
+ * `lang=` must not change the language the user chose (v0.10.0). Nothing is
+ * persisted in embed mode.
+ */
+export function setPreference<K extends keyof Preferences>(
+  key: K,
+  value: Preferences[K],
+  options: { persist?: boolean } = {},
+): void {
   if (current[key] === value) return;
   current = { ...current, [key]: value };
-  try {
-    localStorage.setItem(PREFERENCE_KEYS[key], String(value));
-  } catch {
-    // private mode: kept for this session only
+  if (options.persist !== false && storageAllowed()) {
+    try {
+      localStorage.setItem(PREFERENCE_KEYS[key], String(value));
+    } catch {
+      // private mode: kept for this session only
+    }
   }
   if (key === 'locale') applyDocumentLanguage();
   notify();
@@ -108,6 +122,7 @@ export function reloadPreferences(): void {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
+    if (!storageAllowed()) return;
     if (e.key === null || (Object.values(PREFERENCE_KEYS) as string[]).includes(e.key))
       reloadPreferences();
   });

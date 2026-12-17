@@ -14,6 +14,12 @@ import { defineConfig, devices } from '@playwright/test';
  * Chromium (`npx playwright install chromium`).
  */
 const PORT = 4173;
+/**
+ * The embedding example (examples/embed/) is served from ANOTHER origin —
+ * another host name and port, so a different site too — to exercise real
+ * cross-origin postMessage (v0.10.0).
+ */
+export const HOST_PAGE_PORT = 4174;
 
 export default defineConfig({
   testDir: './e2e',
@@ -31,10 +37,18 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], channel: process.env.PW_CHANNEL || undefined },
     },
   ],
-  webServer: {
-    command: `npm run preview -- --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}/`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: `npm run preview -- --port ${PORT} --strictPort`,
+      url: `http://localhost:${PORT}/`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      command: `node scripts/serveEmbedExample.mjs --port ${HOST_PAGE_PORT}`,
+      url: `http://127.0.0.1:${HOST_PAGE_PORT}/`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+    },
+  ],
 });

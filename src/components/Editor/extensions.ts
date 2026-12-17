@@ -3,7 +3,7 @@ import { autocompletion } from '@codemirror/autocomplete';
 import { lintGutter, nextDiagnostic } from '@codemirror/lint';
 import { keymap, EditorView } from '@codemirror/view';
 import { indentWithTab } from '@codemirror/commands';
-import { Prec, type Extension } from '@codemirror/state';
+import { EditorState, Prec, type Extension } from '@codemirror/state';
 import type { SchemaInfo } from '../../types/schema';
 import type { ValidationError } from '../../types/schema';
 import { createSchemaCompletionSource } from './completionSource';
@@ -149,6 +149,19 @@ export function createFileDropExtension(): Extension {
 }
 
 /**
+ * Read-only editor (embed mode, set by the host — v0.10.0): no typing, and no
+ * change of the text by ANY command (insert dialogs, wrap, snippets, tag
+ * sync) — they all go through transactions, which this filter drops.
+ */
+export function readOnlyExtensions(): Extension[] {
+  return [
+    EditorState.readOnly.of(true),
+    EditorState.transactionFilter.of((tr) => (tr.docChanged ? [] : tr)),
+    EditorView.contentAttributes.of({ 'aria-readonly': 'true' }),
+  ];
+}
+
+/**
  * Assemble all CodeMirror 6 extensions for the TEI XML editor.
  */
 export function createEditorExtensions(
@@ -157,6 +170,7 @@ export function createEditorExtensions(
   isDarkMode?: boolean,
   schematron?: SchematronSchema | null,
   lintOptions: LintOptions = {},
+  editorOptions: { readOnly?: boolean } = {},
 ): Extension[] {
   // Determine theme: check parameter first, then DOM attribute
   const dark = isDarkMode ?? document.documentElement.getAttribute('data-theme') === 'dark';
@@ -214,5 +228,6 @@ export function createEditorExtensions(
     createScrollbarMarkersExtension(),
     // Mouseup handling (trigger QuickTagMenu only when mouseup is inside editor)
     createMouseUpExtension(),
+    ...(editorOptions.readOnly ? readOnlyExtensions() : []),
   ];
 }

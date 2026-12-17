@@ -23,6 +23,7 @@
  * instead of relying on console warnings nobody will see.
  */
 import { get, set, del, keys } from 'idb-keyval';
+import { storageAllowed } from '../embed/embedMode';
 
 const AUTOSAVE_PREFIX = 'tei-editor-autosave'; // also the pre-P2 single key
 const LIVENESS_CHANNEL = 'oxide-autosave-liveness';
@@ -104,6 +105,8 @@ export function startAutoSave(
   onError?: AutosaveErrorHandler,
 ) {
   stopAutoSave();
+  // Embed mode (v0.10.0): the host owns the text — nothing is autosaved.
+  if (!storageAllowed()) return;
   timer = setInterval(() => {
     void saveSnapshotToIDB(getSnapshot(), onError);
   }, AUTOSAVE_INTERVAL);
@@ -126,6 +129,7 @@ export async function saveSnapshotToIDB(
   documents: AutosavedDocument[],
   onError?: AutosaveErrorHandler,
 ): Promise<boolean> {
+  if (!storageAllowed()) return false;
   try {
     if (documents.length === 0) {
       await del(SELF_KEY);
@@ -169,6 +173,8 @@ let selfLockHeld = false;
  * for recovery — and its record deleted — in a newly-opened tab.
  */
 export function initAutosaveLiveness(): void {
+  // Embed mode: no lock, no channel — an embedded instance has no record.
+  if (!storageAllowed()) return;
   // Hold a lifetime lock so peers can detect us via the Web Locks API. The
   // callback returns a promise that never settles, so the lock stays held until
   // this page is destroyed (which releases it automatically).
@@ -306,6 +312,8 @@ function migrateLegacy(
 export async function collectSnapshots(
   onError?: AutosaveErrorHandler,
 ): Promise<RecoverableSnapshot[]> {
+  // Embed mode: another session's documents are never read (v0.10.0).
+  if (!storageAllowed()) return [];
   try {
     const allKeys = await keys();
     const out: RecoverableSnapshot[] = [];
@@ -382,6 +390,7 @@ export async function keepSnapshotDocuments(
   snapshot: RecoverableSnapshot,
   documents: AutosavedDocument[],
 ): Promise<void> {
+  if (!storageAllowed()) return;
   try {
     if (documents.length === 0) {
       await del(snapshot.sourceKey);
@@ -399,6 +408,7 @@ export async function keepSnapshotDocuments(
 
 /** Delete a specific snapshot record (used when recovering or discarding). */
 export async function clearSnapshotByKey(key: string): Promise<void> {
+  if (!storageAllowed()) return;
   try {
     await del(key);
   } catch {

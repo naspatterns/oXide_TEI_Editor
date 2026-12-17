@@ -31,7 +31,8 @@ setLocaleSource(() => getPreference('locale'));
 export const LOCALE_NAMES: Record<Locale, string> = { en: 'English', ko: '한국어' };
 
 export const getLocale = (): Locale => getPreference('locale');
-export const setLocale = (locale: Locale): void => setPreference('locale', locale);
+export const setLocale = (locale: Locale, options?: { persist?: boolean }): void =>
+  setPreference('locale', locale, options);
 export const useLocale = (): Locale => usePreference('locale');
 
 /** `t` bound to the current locale; components re-render on a change. */

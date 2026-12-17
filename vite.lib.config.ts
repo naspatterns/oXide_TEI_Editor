@@ -49,6 +49,9 @@ export default defineConfig({
       input: {
         index: resolve(__dirname, 'src/lib/index.ts'),
         cli: resolve(__dirname, 'src/lib/cli.ts'),
+        // v0.10.0: the host-page helper of the embedding protocol — a
+        // dependency-free browser module (no Node import in it).
+        'embed-host': resolve(__dirname, 'src/embed/host.ts'),
       },
       external: (id) => external.some((e) => id === e || id.startsWith(`${e}/`)),
       output: {

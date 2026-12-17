@@ -165,6 +165,28 @@ export const en = {
 
   // ─── settings ───
   'settings.language': 'Language',
+
+  // ─── embedding, links, OS launch (v0.10.0) ───
+  'embed.waiting': 'Embedded editor — waiting for the page that embeds it to connect',
+  'embed.notFramed':
+    'Embed mode: this page is not inside another page, so nothing can control it. Nothing is stored in this mode.',
+  'embed.controlledBy': (origin: string) => `Embedded editor — controlled by ${origin}`,
+  'embed.storageNote': 'Nothing is stored in this browser; saving hands the text to that page.',
+  'embed.readOnly': 'Read-only',
+  'embed.noHost': 'No page is connected to receive the text — nothing was saved.',
+  'embed.savedToHost': 'Sent to the page for saving.',
+  'link.opened': (name: string) => `Opened ${name} from the link — it is not saved anywhere yet.`,
+  'link.tooLarge': (limit: string) =>
+    `The document in this link is larger than ${limit} and was not opened.`,
+  'link.unreadable': 'The document in this link could not be read (damaged or incomplete link).',
+  'link.unsupported': 'This browser cannot open documents carried in links.',
+  'link.copy': 'Copy Link to This Document',
+  'link.copied': (name: string) =>
+    `Link to ${name} copied. Anyone who opens it gets the full text of the document — it is inside the link.`,
+  'link.copyTooLarge': (limit: string) =>
+    `This document is too large for a link (the limit is ${limit} of link text). Save it as a file instead.`,
+  'link.copyFailed': 'The link could not be copied to the clipboard.',
+  'launch.notOpened': (name: string, reason: string) => `${name} could not be opened: ${reason}`,
 };
 
 export type MessageKey = keyof typeof en;
@@ -313,4 +335,25 @@ export const ko: Messages = {
     '이 TEI 문서의 구조를 분석해 주세요. 어떤 엘리먼트들이 사용되었고, 구조적으로 개선할 점이 있나요?',
 
   'settings.language': '언어',
+
+  'embed.waiting': '삽입된 편집기 — 이 편집기를 삽입한 페이지의 연결을 기다리는 중',
+  'embed.notFramed':
+    '삽입 모드: 이 페이지는 다른 페이지 안에 있지 않아 아무도 제어할 수 없습니다. 이 모드에서는 아무것도 저장하지 않습니다.',
+  'embed.controlledBy': (origin) => `삽입된 편집기 — ${origin} 이(가) 제어 중`,
+  'embed.storageNote':
+    '이 브라우저에는 아무것도 저장하지 않습니다. 저장하면 텍스트를 그 페이지에 넘깁니다.',
+  'embed.readOnly': '읽기 전용',
+  'embed.noHost': '텍스트를 받을 페이지가 연결되어 있지 않아 저장하지 못했습니다.',
+  'embed.savedToHost': '저장하도록 페이지에 보냈습니다.',
+  'link.opened': (name) => `링크에서 ${name} 을(를) 열었습니다. 아직 어디에도 저장되지 않았습니다.`,
+  'link.tooLarge': (limit) => `이 링크의 문서가 ${limit}보다 커서 열지 않았습니다.`,
+  'link.unreadable': '이 링크의 문서를 읽을 수 없습니다(손상되었거나 잘린 링크).',
+  'link.unsupported': '이 브라우저는 링크에 담긴 문서를 열 수 없습니다.',
+  'link.copy': '이 문서의 링크 복사',
+  'link.copied': (name) =>
+    `${name} 의 링크를 복사했습니다. 링크를 여는 사람은 누구나 문서 전체 텍스트를 볼 수 있습니다 — 텍스트가 링크 안에 들어 있습니다.`,
+  'link.copyTooLarge': (limit) =>
+    `이 문서는 링크로 만들기에 너무 큽니다(링크 텍스트 한도 ${limit}). 파일로 저장하세요.`,
+  'link.copyFailed': '링크를 클립보드에 복사하지 못했습니다.',
+  'launch.notOpened': (name, reason) => `${name} 을(를) 열지 못했습니다: ${reason}`,
 };

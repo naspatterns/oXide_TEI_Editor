@@ -9,6 +9,7 @@ import { useXPath2Engine } from '../../hooks/useSchematronStatus';
 import { useCursor } from '../../store/useCursor';
 import { useFileDrop } from '../../hooks/useFileDrop';
 import { useWrapSelection } from '../../hooks/useWrapSelection';
+import { notifyLintResult, useEmbedReadOnly } from '../../embed/embedMode';
 import { createEditorExtensions, FILE_DROP_EVENT, QUICK_TAG_MENU_EVENT } from './extensions';
 import { usePreference } from '../../settings/preferences';
 import { validationErrorsCompartment, validationErrorsFacet } from './scrollbarMarkers';
@@ -344,16 +345,27 @@ export function XmlEditor() {
   const handleLintResult = useCallback(
     (errors: ValidationError[], view: EditorView) => {
       const docId = viewDocIds.get(view);
-      if (docId) setTabErrors(docId, errors);
+      if (docId) {
+        setTabErrors(docId, errors);
+        // Embed mode reports each pass with the text it checked (v0.10.0).
+        notifyLintResult(docId, errors, () => view.state.doc.toString());
+      }
     },
     [setTabErrors, viewDocIds],
   );
+  // Embed mode: the host can make the editor read-only (v0.10.0).
+  const readOnly = useEmbedReadOnly();
   const extensions = useMemo(() => {
     void xpath2Failed;
-    return createEditorExtensions(schema, handleLintResult, isDarkMode, schematron, {
-      references: referenceChecks,
-    });
-  }, [schema, handleLintResult, isDarkMode, schematron, xpath2Failed, referenceChecks]);
+    return createEditorExtensions(
+      schema,
+      handleLintResult,
+      isDarkMode,
+      schematron,
+      { references: referenceChecks },
+      { readOnly },
+    );
+  }, [schema, handleLintResult, isDarkMode, schematron, xpath2Failed, referenceChecks, readOnly]);
 
   // ═══════════════════════════════════════════════════════════════════════════
   // Scrollbar 에러 마커 동적 업데이트

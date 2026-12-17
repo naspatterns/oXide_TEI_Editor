@@ -13,6 +13,11 @@ import {
   xmlModelDeclarationEdit,
 } from '../../utils/schemaDetector';
 
+import { isEmbedMode } from '../../embed/embedMode';
+
+/** Embed mode (v0.10.0): the host supplies schemas — no picker, no stored list. */
+const EMBED = isEmbedMode();
+
 /** What the removal confirmation needs — a loaded or an unrestored schema. */
 interface RemovableSchema {
   id: string;
@@ -152,14 +157,16 @@ export function SchemaSelector() {
           </option>
         )}
       </select>
-      <Tooltip content="Load a RELAX NG schema file (.rng) for this document — you can also drop the file onto the editor">
-        <button
-          className={isMissing && !isRestoring ? 'toolbar-btn-attention' : undefined}
-          onClick={pickSchemaFile}
-        >
-          Load…
-        </button>
-      </Tooltip>
+      {!EMBED && (
+        <Tooltip content="Load a RELAX NG schema file (.rng) for this document — you can also drop the file onto the editor">
+          <button
+            className={isMissing && !isRestoring ? 'toolbar-btn-attention' : undefined}
+            onClick={pickSchemaFile}
+          >
+            Load…
+          </button>
+        </Tooltip>
+      )}
       {writeHref && (
         <Tooltip
           content={`Declare this schema in the document: writes <?xml-model href="${writeHref}"?> into its prolog (replacing an existing RELAX NG declaration)`}
@@ -169,7 +176,7 @@ export function SchemaSelector() {
           </button>
         </Tooltip>
       )}
-      {managedCount > 0 && (
+      {!EMBED && managedCount > 0 && (
         <Tooltip content="Uploaded schemas remembered in this browser — remove ones you no longer need">
           <button
             type="button"

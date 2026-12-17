@@ -92,6 +92,7 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
         }).then((result) => {
           // v0.6.3: neither outcome is silent any more.
           if (!result.stored) {
+            if (result.reason === 'disabled') return; // embed mode: by design
             toastWarning?.(
               result.reason === 'too-large'
                 ? `${info.name} is too large to be remembered in this browser — it is loaded now, but after a reload you will have to load the file again.`

@@ -3,6 +3,7 @@
   "short_name": "oXide",
   "description": "Free browser-based TEI XML editor with schema-aware autocompletion, validation, and preview",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#0a0a0a",
   "theme_color": "#00d4ff",
@@ -17,5 +18,31 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "application/xml": [".xml", ".tei", ".rng", ".sch"],
+        "text/xml": [".xml"],
+        "application/tei+xml": [".tei"]
+      },
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        },
+        {
+          "src": "./icon-512.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ],
+      "launch_type": "single-client"
+    }
+  ],
+  "launch_handler": {
+    "client_mode": ["focus-existing", "auto"]
+  }
 }

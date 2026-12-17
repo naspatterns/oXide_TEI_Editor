@@ -23,6 +23,7 @@ import { collectWorkspaceSchemaFiles, findSchemaNode } from '../../file/workspac
 import { splitSchemaFileSet } from '../../schema/schemaFileSet';
 import { t, useLocale } from '../../i18n/i18n';
 import type { RngFile } from '../../schema/relaxng';
+import { isEmbedMode } from '../../embed/embedMode';
 import {
   analyzeSchemaDeclarations,
   buildSchemaAlertMessage,
@@ -69,9 +70,22 @@ function describeLoadedSchema(info: SchemaInfo, appliedTo: number): string {
  * the-providers pattern), so it must be mounted inside all four.
  */
 export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
-  const { schemasById, registerCustomSchema, loadSchematron, customSchemasRestored } = useSchema();
-  const { multiTabState, openFileAsTab, setDocumentSchemaId, setActiveTab, requestReveal } =
-    useEditor();
+  const {
+    schemasById,
+    registerCustomSchema,
+    loadSchematron,
+    clearSchematron,
+    customSchemasRestored,
+    ensureSchema,
+  } = useSchema();
+  const {
+    multiTabState,
+    openFileAsTab,
+    setDocumentSchemaId,
+    setActiveTab,
+    requestReveal,
+    updateTabContent,
+  } = useEditor();
   const { state: workspace } = useWorkspace();
   const toast = useToast();
 
@@ -291,6 +305,42 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
     [openDocumentTab, setActiveTab, requestReveal],
   );
 
+  const openLinkedDocument = useCallback<SchemaIntakeContextValue['openLinkedDocument']>(
+    (content, fileName, options = {}) => {
+      const id = openDocumentTab(content, fileName, null, null);
+      if (id === null) return 'schema';
+      // Unsaved from the start: same text, marked dirty.
+      updateTabContent(id, content);
+      if (options.schemaId) setDocumentSchemaId(id, options.schemaId);
+      if (options.reveal) requestReveal({ docId: id }, options.reveal.line, options.reveal.column);
+      return 'opened';
+    },
+    [openDocumentTab, updateTabContent, setDocumentSchemaId, requestReveal],
+  );
+
+  // Embed mode only — its code is a lazy chunk (src/embed/hostDocument.ts).
+  const loadHostDocument = useCallback<SchemaIntakeContextValue['loadHostDocument']>(
+    async (input) => {
+      const { loadHostDocumentWith } = await import('../../embed/hostDocument');
+      return loadHostDocumentWith(input, {
+        loadSchematron,
+        clearSchematron,
+        registerCustomSchema,
+        ensureSchema,
+        openFileAsTab,
+        setDocumentSchemaId,
+      });
+    },
+    [
+      loadSchematron,
+      clearSchematron,
+      registerCustomSchema,
+      ensureSchema,
+      openFileAsTab,
+      setDocumentSchemaId,
+    ],
+  );
+
   const loadSchemaFiles = useCallback<SchemaIntakeContextValue['loadSchemaFiles']>(
     async (files, options = {}) => {
       if (files.length === 0) return;
@@ -374,6 +424,8 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
   );
 
   const pickSchemaFile = useCallback(() => {
+    // Embed mode (v0.10.0): no file pickers; the host supplies schemas.
+    if (isEmbedMode()) return;
     fileInputRef.current?.click();
   }, []);
 
@@ -426,6 +478,8 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
       openDroppedFiles,
       openDocument,
       openFileHandle,
+      openLinkedDocument,
+      loadHostDocument,
     }),
     [
       pickSchemaFile,
@@ -435,6 +489,8 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
       openDroppedFiles,
       openDocument,
       openFileHandle,
+      openLinkedDocument,
+      loadHostDocument,
     ],
   );
 

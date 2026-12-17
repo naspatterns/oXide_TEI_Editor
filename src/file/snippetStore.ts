@@ -12,6 +12,7 @@
  * (the selected text). Nothing is evaluated, nothing is rendered as HTML.
  */
 import { get, update } from 'idb-keyval';
+import { storageAllowed } from '../embed/embedMode';
 
 const STORE_KEY = 'oxide-user-snippets';
 export const MAX_SNIPPETS = 200;
@@ -94,12 +95,22 @@ function asList(raw: unknown): Snippet[] {
     : [];
 }
 
+// Embed mode (v0.10.0): the snippets a normal session stored are never read;
+// snippets made in an embedded editor live in this page only.
+let sessionList: unknown = undefined;
+const readList = (): Promise<unknown> =>
+  storageAllowed() ? get<unknown>(STORE_KEY) : Promise.resolve(sessionList);
+async function updateList(updater: (raw: unknown) => unknown): Promise<void> {
+  if (storageAllowed()) return update<unknown>(STORE_KEY, updater);
+  sessionList = updater(sessionList);
+}
+
 export type LoadSnippetsResult = { snippets: Snippet[]; failed: boolean };
 
 /** The user's snippets, newest first. `failed` = storage could not be read. */
 export async function loadSnippets(): Promise<LoadSnippetsResult> {
   try {
-    return { snippets: asList(await get<unknown>(STORE_KEY)), failed: false };
+    return { snippets: asList(await readList()), failed: false };
   } catch {
     return { snippets: [], failed: true };
   }
@@ -138,7 +149,7 @@ export async function saveSnippet(input: {
   return enqueueWrite(async () => {
     let outcome: SnippetWriteResult & { id?: string } = { ok: true };
     try {
-      await update<unknown>(STORE_KEY, (raw) => {
+      await updateList((raw) => {
         const list = asList(raw);
         const record: Snippet = {
           id: input.id ?? newId(),
@@ -172,7 +183,7 @@ export async function deleteSnippet(id: string): Promise<SnippetWriteResult> {
   return enqueueWrite(async (): Promise<SnippetWriteResult> => {
     try {
       let found = false;
-      await update<unknown>(STORE_KEY, (raw) => {
+      await updateList((raw) => {
         const list = asList(raw);
         found = list.some((s) => s.id === id);
         return list.filter((s) => s.id !== id);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { useActiveSchema } from '../../hooks/useActiveSchema';
+import { storageAllowed } from '../../embed/embedMode';
 import './QuickTagMenu.css';
 
 interface Props {
@@ -64,6 +65,7 @@ type UsageData = Record<string, TagUsage>;
  * Load tag usage data from localStorage
  */
 function loadUsageData(): UsageData {
+  if (!storageAllowed()) return {}; // embed mode (v0.10.0)
   try {
     const stored = localStorage.getItem(USAGE_STORAGE_KEY);
     if (stored) {
@@ -79,6 +81,7 @@ function loadUsageData(): UsageData {
  * Save tag usage data to localStorage
  */
 function saveUsageData(data: UsageData): void {
+  if (!storageAllowed()) return;
   try {
     localStorage.setItem(USAGE_STORAGE_KEY, JSON.stringify(data));
   } catch {

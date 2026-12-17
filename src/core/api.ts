@@ -15,7 +15,7 @@
  * full grammar is never reported as a plain pass.
  */
 
-import type { SchemaInfo, ValidationError } from '../types/schema';
+import type { SchemaInfo } from '../types/schema';
 import { SchemaEngine } from '../schema/SchemaEngine';
 import {
   parseSchematron,
@@ -33,15 +33,15 @@ import {
   findCustomSchemaDeclaration,
   schemaNameFromFileName,
 } from '../utils/schemaDetector';
+import { toResult, type Diagnostic, type DocumentResult } from './result';
 import {
   checkDocumentText,
-  summarizeErrors,
   validateCorpus,
   type BatchFileResult,
   type DiagnosticSource,
 } from './corpus';
 
-export type { CheckingLevel, DiagnosticSource };
+export type { CheckingLevel, DiagnosticSource, Diagnostic, DocumentResult };
 export { SchemaLoadError };
 
 // ─── Schemas ────────────────────────────────────────────────────────────────
@@ -300,46 +300,6 @@ function schemaOf(rules: SchematronRules): SchematronSchema {
 
 // ─── Results ────────────────────────────────────────────────────────────────
 
-export interface Diagnostic {
-  severity: 'error' | 'warning';
-  source: DiagnosticSource;
-  message: string;
-  /** 1-based. */
-  line: number;
-  /** 1-based, in UTF-16 code units of the line (as the editor counts). */
-  column: number;
-  endLine?: number;
-  endColumn?: number;
-  /**
-   * Not a problem in the document but a note about the check: 'skipped' —
-   * Schematron checks that could not be evaluated (`checks` says how many);
-   * 'limited' — the document was not checked against the schema (entities);
-   * 'truncated' — the validator stopped after 1,000 problems;
-   * 'not-checked' — the document's schema could not be loaded, only
-   * well-formedness was checked (the file's `checkingLevel` is 'none').
-   */
-  notice?: 'skipped' | 'limited' | 'truncated' | 'not-checked';
-  /** For a 'skipped' notice: how many checks it stands for. */
-  checks?: number;
-}
-
-export interface DocumentResult {
-  /** No problem, and checked at the `full` level. */
-  valid: boolean;
-  wellFormed: boolean;
-  checkingLevel: CheckingLevel;
-  /** Errors (notices excluded). */
-  errorCount: number;
-  /** Validity warnings (reference warnings and notices excluded). */
-  warningCount: number;
-  /** Advisory reference warnings (dangling "#id" pointers, malformed URIs). */
-  referenceWarningCount: number;
-  /** Schematron checks that could not be evaluated on this document. */
-  skippedChecks: number;
-  /** Every diagnostic, in the editor's order. */
-  diagnostics: Diagnostic[];
-}
-
 export interface ValidateOptions {
   /** The schema; null or absent: well-formedness only (level 'none'). */
   schema?: Schema | null;
@@ -349,53 +309,6 @@ export interface ValidateOptions {
   embeddedRules?: boolean;
   /** Advisory reference warnings (default true, as in the editor). */
   references?: boolean;
-}
-
-function toDiagnostics(errors: readonly ValidationError[], sources: readonly DiagnosticSource[]) {
-  return errors.map((e, i): Diagnostic => {
-    const d: Diagnostic = {
-      severity: e.severity,
-      source: sources[i] ?? 'checker',
-      message: e.message,
-      line: e.line,
-      column: e.column,
-    };
-    if (e.endLine !== undefined) d.endLine = e.endLine;
-    if (e.endColumn !== undefined) d.endColumn = e.endColumn;
-    if (e.notice) d.notice = e.notice;
-    // The corpus core's "schema not loaded" warning (the editor lists it
-    // among the problems) is a note about the check here: the level 'none'
-    // already says it, and it must not count as a problem in the document.
-    else if (d.source === 'checker' && d.severity === 'warning') d.notice = 'not-checked';
-    if (e.checks !== undefined) d.checks = e.checks;
-    return d;
-  });
-}
-
-function toResult(
-  errors: ValidationError[],
-  sources: DiagnosticSource[],
-  checkingLevel: CheckingLevel,
-  wellFormed: boolean,
-): DocumentResult {
-  const counts = summarizeErrors(errors);
-  const notChecked = errors.filter(
-    (e, i) => sources[i] === 'checker' && e.severity === 'warning' && !e.notice,
-  ).length;
-  return {
-    valid:
-      counts.errorCount === 0 &&
-      counts.warningCount - notChecked === 0 &&
-      checkingLevel === 'full' &&
-      wellFormed,
-    wellFormed,
-    checkingLevel,
-    errorCount: counts.errorCount,
-    warningCount: counts.warningCount - notChecked,
-    referenceWarningCount: counts.referenceWarningCount ?? 0,
-    skippedChecks: counts.skippedChecks ?? 0,
-    diagnostics: toDiagnostics(errors, sources),
-  };
 }
 
 const ruleSetList = (option: ValidateOptions['schematron']): SchematronSchema[] =>

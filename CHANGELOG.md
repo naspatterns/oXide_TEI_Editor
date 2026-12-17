@@ -5,6 +5,96 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] - 2026-12-18 — Embedding, links and opening files from the system
+
+Three new ways in: other web pages can embed the editor, a link can carry a
+document, and the installed app can open files from the operating system.
+Each treats what arrives as hostile; the threat model and the test for each
+claim are in [docs/embedding-protocol.md](docs/embedding-protocol.md). The
+normal app behaves as before (the existing 98 browser tests pass unchanged and
+the diagnostics of the 155-case snapshot are identical). Main chunk 407.99 →
+416.85 KB (gzip 130.05 → 133.27); the embed and launch code that is not needed
+at start-up is in lazy chunks (EmbedController 10.95 KB, launchRuntime
+3.74 KB, hostDocument 1.01 KB), all precached by the service worker.
+
+### Added
+
+- **Embedding protocol, version 1** (`?embed=1`, `window.postMessage`):
+  handshake (`hello` → `ready` with the app version, methods, events and
+  limits; an unsupported version gets an `error` naming the supported ones),
+  methods `load` (text, name, built-in schema or RELAX NG text with its
+  included files, Schematron with its included files, read-only), `getText`,
+  `getValidation`, `reveal`, `setReadOnly`, `setLanguage`, `markSaved`;
+  events `change` and `validation` (debounced 300 ms), `dirty`, `save`.
+  Validation data has the shape of a document in the v0.9.0 JSON report,
+  checking level included, plus the revision it is for. Documented limits
+  (5,000,000-character document, 12,000,000 for a schema with its files,
+  256 files, …) and a compatibility rule (additions within a version; any
+  breaking change bumps it).
+- **Embed mode**: answers only its parent window, only after the handshake;
+  pins the parent's origin and addresses every message to it (never `'*'`);
+  opaque (`null`) origins are not supported. No persistent storage is read
+  or written — autosave/recovery, stored schemas, snippets, preferences,
+  tag statistics are off, and `localStorage` / `sessionStorage` /
+  `indexedDB` are locked before any other module runs. File pickers, the
+  project explorer, tabs, new/close document commands, the update notice,
+  the service worker registration and the leave-page prompt are off; Save
+  hands the text to the host. A strip names the controlling origin.
+- **Host helper** `src/embed/host.ts` → `dist-lib/embed-host.js` (+
+  `dist-lib/types/embed/host.d.ts`, export `./embed-host`): typed,
+  dependency-free; `OxideEmbed.connect` (repeats `hello` until the frame
+  answers, checks source and origin of every message), promise-returning
+  methods with timeouts, `on(event)`; `oxideEmbedUrl`.
+- **Example host page** `examples/embed/` (served from a second origin by
+  `scripts/serveEmbedExample.mjs` in the end-to-end tests).
+- **Launch by URL**: `schema`, `lang` (this visit only), `view`, `line` /
+  `col`, `embed`; unknown parameters ignored; applied parameters removed
+  from the address afterwards. A document in the fragment
+  (`#doc=1.<raw DEFLATE, base64url>&name=…`, at most 64 KiB of fragment and
+  2 MiB of text — decompression stops at the limit) opens as a **new
+  unsaved tab** through the normal open path; it never replaces or closes
+  an open document, and a link that carries a document cannot open the
+  preview (which would load the document's images). Links pasted into the
+  running app's address bar work too. **File › Copy Link to This Document**
+  (also in the command palette) when the document fits, with a notice that
+  the link contains the text.
+- **Opening files from the system** (installed app, Chromium):
+  `file_handlers` for `.xml`, `.tei`, `.rng`, `.sch` and
+  `launch_handler: focus-existing` in the manifest; `launchQueue` files go
+  through the normal open path (an open file is switched to, a `.rng` gets
+  the "use as schema?" question, Save writes back), several per launch (at
+  most 50), directories skipped; browsers without `launchQueue` do nothing.
+- Read-only editor mode (used by the host's `setReadOnly`): edits are
+  dropped and the editor is marked `aria-readonly`.
+
+### Changed
+
+- `src/core/result.ts`: the diagnostic / result shaping of the v0.9.0 API
+  moved out of `api.ts` so the editor can use it without the Node code.
+- Names that come from outside (links, the host) are shown without path
+  parts, control, bidirectional or zero-width characters (`safeName.ts`).
+- Schematron includes are looked up by own entries only.
+- `setPreference(key, value, { persist: false })` and
+  `setLocale(locale, { persist: false })` for values that apply to one visit.
+
+### Tests
+
+New unit tests: embedProtocol (fuzz of 3,000 random messages and parameter
+sets, prototype pollution, every limit), embedChannel, embedHost,
+embedController, embedStorage, embedRuntime, launch, launchHandling,
+readOnlyEditor. New end-to-end tests: `embedding.spec.ts` (7: the example host
+on a second origin — handshake, load, validation and change events, Save
+through the host, reveal, read-only, language, oversized and malformed
+requests, a message from a non-parent frame, storage isolation on the same
+origin and across sites), `launch.spec.ts` (7: fragment documents, hostile
+content and names with every request recorded, dirty documents never
+replaced, damaged and oversized links, parameters, Copy link round trip, a
+fake `launchQueue` with real file handles), and an offline test for URLs
+with parameters and `embed=1`.
+
+Not testable without installing the app: the operating system's "Open with"
+and the real `launchQueue` delivery with `focus-existing`.
+
 ## [0.9.0] - 2026-12-18 — The validator outside the editor
 
 The editor's checks — RELAX NG grammar, embedded and extra Schematron,

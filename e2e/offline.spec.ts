@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
+import { deflateRawSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 import { gotoApp, openDocument, statusBar, teiDoc } from './helpers';
 
@@ -55,6 +56,36 @@ test('XPath 2.0 Schematron rules work offline (the lazy chunk is precached)', as
   const problems = page.getByRole('dialog', { name: /Problems/ });
   await expect(problems).toContainText('[Schematron] Every @ana pointer must start with #.');
   await expect(problems).toContainText('[Schematron] Duplicate chapter number 1.');
+});
+
+test('offline, a URL with launch parameters or a linked document still opens the app', async ({
+  page,
+  context,
+}) => {
+  await gotoApp(page);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await expect
+    .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
+    .toBe(true);
+
+  await context.setOffline(true);
+  // Every navigation gets the precached index.html, whatever the query.
+  const text = teiDoc('<p>offline link</p>', 'tei_lite');
+  const data = deflateRawSync(Buffer.from(text, 'utf8')).toString('base64url');
+  await page.goto(`./?lang=ko&view=code&unknown=1#doc=1.${data}&name=offline-link.xml`);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
+  await expect(page.getByRole('tab', { name: /offline-link\.xml/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(statusBar(page)).toContainText('TEI Lite (140)');
+  // Embed mode is not registered as a service-worker client of its own, but
+  // a framed copy on this origin still gets the cached page.
+  await page.goto('./?embed=1');
+  await expect(page.getByTestId('embed-banner')).toBeVisible();
 });
 
 test('a first install does not announce an "update"', async ({ page }) => {

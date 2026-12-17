@@ -359,7 +359,12 @@ function resolveIncludes(
     const href = inc.getAttribute('href') ?? '';
     const [path, fragment] = href.split('#');
     const base = path.split('/').pop() ?? path;
-    const text = files[path] ?? files[base];
+    // Own entries only: an href like "constructor" must not find Object's.
+    const pick = (key: string): string | undefined =>
+      Object.prototype.hasOwnProperty.call(files, key) && typeof files[key] === 'string'
+        ? files[key]
+        : undefined;
+    const text = pick(path) ?? pick(base);
     const fail = (reason: string) => {
       skips.push({ where: `include '${href}'`, reason, count: 0 });
       inc.remove();

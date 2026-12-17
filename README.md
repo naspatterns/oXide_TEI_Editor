@@ -28,6 +28,7 @@ The editor was developed to provide digital humanities researchers with a free, 
 - **Encoder helpers** — a _Verse_ template (`lg` / `l`) in New Document; **Insert › Special Character…** (Cmd/Ctrl+Shift+X: transliteration letters, combining marks, editorial signs, invisible spaces and joiners — search by Unicode name or code point, insert as the character or as `&#x…;`); **Insert › Snippet…** with built-in TEI snippets and your own (stored in the browser; `${cursor}` and `${selection}` markers)
 - **English or Korean interface messages** — View › Language (the first start follows the browser's language)
 - Works offline and installs as an app (PWA); nothing is uploaded — files stay on your computer
+- **Embeds in other web pages** (iframe + `postMessage`), **opens from links** that carry the document itself, and — once installed — **opens `.xml`/`.tei`/`.rng`/`.sch` files from your system**; see [Embedding, links and opening files](#embedding-links-and-opening-files)
 - An **AI panel demo**: it shows canned sample answers, not an AI model, and never changes your document
 
 ## Quick Start
@@ -167,6 +168,36 @@ const { files } = await validatePaths(['a.xml', 'b.xml'], { schematron: rules })
 ```
 
 `source` says what produced a diagnostic: `well-formedness`, `relaxng`, `schematron`, `reference` (advisory pointer warnings) or `checker` (a note about the check itself). Entries with a `notice` are notes, not problems in the document. `validateFiles()` takes any `{ path, read() }` inputs and a `resolveSchemaFile` callback, for files that are not on disk. The types are in `dist-lib/types/`.
+
+## Embedding, links and opening files
+
+### Embedding in another page
+
+Open the editor with `?embed=1` in an `<iframe>` and drive it from the page around it (the _host_) with the typed host helper `dist-lib/embed-host.js` (`npm run build:lib`; dependency-free, also `import … from 'oxide-tei-editor/embed-host'`):
+
+```js
+import { OxideEmbed, oxideEmbedUrl } from './oxide-embed-host.js';
+
+iframe.src = oxideEmbedUrl('https://editor.example/', { lang: 'en' });
+const editor = await OxideEmbed.connect(iframe, { appOrigin: 'https://editor.example' });
+await editor.load({ text, name: 'letter.xml', schema: { builtin: 'tei_all' } });
+editor.on('validation', (v) => showProblems(v.diagnostics)); // same shape as the CLI's JSON report
+editor.on('save', async ({ revision, text }) => {
+  await store(text);
+  await editor.markSaved(revision);
+});
+```
+
+The host supplies the document (and, if it wants, a RELAX NG schema with its included files and Schematron rules); it receives change, unsaved-state and validation events and the user's saves, and can reveal a line, switch read-only and the UI language. An embedded editor answers only its parent page, pins that page's origin at the handshake and addresses every message to it; it **reads and writes no browser storage** (no autosave, stored schemas, snippets or settings), and its file pickers, project explorer, tabs and new-document commands are off. A strip at the top names the page that controls it. Protocol reference, limits, compatibility rule and threat model: [docs/embedding-protocol.md](docs/embedding-protocol.md); a working host page: [examples/embed/](examples/embed/).
+
+### Links
+
+- `?schema=tei_all|tei_lite`, `lang=en|ko` (this visit only), `view=code|split|preview`, `line=N&col=M` — unknown parameters are ignored.
+- **File › Copy Link to This Document** puts the document itself, compressed, in the link's `#` fragment (up to 64 KB of link, 2 MB of text). Opening the link adds the document as a **new unsaved tab** — it never replaces or closes anything, and nothing is uploaded: browsers do not send the fragment to the server. Anyone with the link can read the text.
+
+### Opening files from your system
+
+Installed as an app (Chrome, Edge), the editor can be chosen to open `.xml`, `.tei`, `.rng` and `.sch` files ("Open with"). Files open as tabs in the running window (unsaved work stays), a `.rng` file gets the usual "use as schema?" question, and **Save** writes back to the file. Other browsers simply do not offer this.
 
 ## Changelog
 

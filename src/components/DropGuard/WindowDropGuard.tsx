@@ -23,11 +23,13 @@ function carriesFiles(dt: DataTransfer | null): boolean {
  *
  * Also receives CodeMirror's re-dispatched drops (FILE_DROP_EVENT).
  */
-export function WindowDropGuard() {
+export function WindowDropGuard({ openFiles = true }: { openFiles?: boolean } = {}) {
   const openDropped = useDroppedFiles();
   const openRef = useRef(openDropped);
+  const openFilesRef = useRef(openFiles);
   useEffect(() => {
     openRef.current = openDropped;
+    openFilesRef.current = openFiles;
   });
 
   useEffect(() => {
@@ -39,6 +41,9 @@ export function WindowDropGuard() {
     const onDrop = (e: DragEvent) => {
       if (e.defaultPrevented || !carriesFiles(e.dataTransfer)) return;
       e.preventDefault();
+      // Embed mode (v0.10.0): a drop never navigates away, and opens nothing
+      // (the host supplies the document).
+      if (!openFilesRef.current) return;
       const dt = e.dataTransfer!;
       const internalDragId = Array.from(dt.types).includes(INTERNAL_DRAG_TYPE)
         ? dt.getData(INTERNAL_DRAG_TYPE)
@@ -48,6 +53,7 @@ export function WindowDropGuard() {
       );
     };
     const onEditorDrop = (e: Event) => {
+      if (!openFilesRef.current) return;
       const { files, internalDragId } =
         (e as CustomEvent<{ files?: File[]; internalDragId?: string }>).detail ?? {};
       void openRef.current({ files, internalDragId });

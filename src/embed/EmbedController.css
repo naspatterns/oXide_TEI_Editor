@@ -1,0 +1,28 @@
+/* Embed mode strip (v0.10.0): who controls this editor. */
+.embed-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  padding: 3px 12px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--color-border);
+  background: rgba(var(--color-primary-rgb), 0.08);
+  color: var(--color-text);
+}
+
+.embed-banner-connected .embed-banner-text {
+  font-weight: 600;
+}
+
+.embed-banner-note {
+  opacity: 0.75;
+}
+
+.embed-banner-badge {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 3px;
+  border: 1px solid var(--color-warning);
+}

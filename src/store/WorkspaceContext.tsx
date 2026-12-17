@@ -19,6 +19,7 @@ import {
 } from '../file/fileSystemAccess';
 import { ToastContext } from '../components/Toast/useToast';
 import { errorMessage } from '../utils/errorMessage';
+import { isEmbedMode } from '../embed/embedMode';
 import { WorkspaceContext, type BatchRun, type BatchValidationState } from './useWorkspace';
 
 const IDLE_BATCH: BatchValidationState = {
@@ -168,6 +169,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   );
 
   const openWorkspace = useCallback(async () => {
+    // Embed mode (v0.10.0): the workspace is off.
+    if (isEmbedMode()) return;
     let handle: FileSystemDirectoryHandle;
     let name: string;
     try {

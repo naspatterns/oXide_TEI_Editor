@@ -15,6 +15,10 @@ import './Toolbar.css';
 import { shortcutLabel } from '../../utils/appShortcuts';
 import { setPreference, usePreference } from '../../settings/preferences';
 import { LOCALES, LOCALE_NAMES, setLocale, useLocale, useT } from '../../i18n/i18n';
+import { isEmbedMode } from '../../embed/embedMode';
+
+/** Embed mode (v0.10.0): no file pickers, no new/closed documents, no workspace. */
+const EMBED = isEmbedMode();
 
 const IS_MAC = typeof navigator !== 'undefined' && navigator.platform.toUpperCase().includes('MAC');
 
@@ -37,6 +41,8 @@ interface Props {
   onAbout: () => void;
   onSpecialCharacters: () => void;
   onSnippets: () => void;
+  /** Copy a link that carries the document (v0.10.0). */
+  onCopyLink?: () => void;
 }
 
 export function Toolbar({
@@ -58,6 +64,7 @@ export function Toolbar({
   onAbout,
   onSpecialCharacters,
   onSnippets,
+  onCopyLink,
 }: Props) {
   // Settings shown in the View menu (v0.8.0).
   const referenceChecks = usePreference('referenceChecks');
@@ -91,17 +98,28 @@ export function Toolbar({
     () => [
       {
         label: 'File',
-        items: [
-          { label: 'New Document', shortcut: shortcutLabel('newDocument'), action: onNewDocument },
-          { label: 'New Empty Tab', shortcut: shortcutLabel('newEmptyTab'), action: onNewEmptyTab },
-          { divider: true, label: '' },
-          { label: 'Open File', shortcut: shortcutLabel('openFile'), action: onOpenFile },
-          { divider: true, label: '' },
-          { label: 'Save', shortcut: shortcutLabel('save'), action: onSave },
-          { label: 'Save As...', shortcut: shortcutLabel('saveAs'), action: onSaveAs },
-          { divider: true, label: '' },
-          { label: 'Close Tab', shortcut: shortcutLabel('closeTab'), action: onCloseTab },
-        ],
+        items: EMBED
+          ? [{ label: 'Save', shortcut: shortcutLabel('save'), action: onSave }]
+          : [
+              {
+                label: 'New Document',
+                shortcut: shortcutLabel('newDocument'),
+                action: onNewDocument,
+              },
+              {
+                label: 'New Empty Tab',
+                shortcut: shortcutLabel('newEmptyTab'),
+                action: onNewEmptyTab,
+              },
+              { divider: true, label: '' },
+              { label: 'Open File', shortcut: shortcutLabel('openFile'), action: onOpenFile },
+              { divider: true, label: '' },
+              { label: 'Save', shortcut: shortcutLabel('save'), action: onSave },
+              { label: 'Save As...', shortcut: shortcutLabel('saveAs'), action: onSaveAs },
+              ...(onCopyLink ? [{ label: t('link.copy'), action: onCopyLink }] : []),
+              { divider: true, label: '' },
+              { label: 'Close Tab', shortcut: shortcutLabel('closeTab'), action: onCloseTab },
+            ],
       },
       {
         label: 'Edit',
@@ -118,12 +136,16 @@ export function Toolbar({
       {
         label: 'View',
         items: [
-          {
-            label: 'Toggle File Explorer',
-            shortcut: shortcutLabel('toggleExplorer'),
-            action: onToggleExplorer,
-          },
-          { divider: true, label: '' },
+          ...(EMBED
+            ? []
+            : [
+                {
+                  label: 'Toggle File Explorer',
+                  shortcut: shortcutLabel('toggleExplorer'),
+                  action: onToggleExplorer,
+                },
+                { divider: true, label: '' },
+              ]),
           { label: 'Code View', action: () => setViewMode('editor') },
           { label: 'Split View', action: () => setViewMode('split') },
           { label: 'Preview', action: () => setViewMode('preview') },
@@ -190,6 +212,7 @@ export function Toolbar({
       setViewMode,
       onSpecialCharacters,
       onSnippets,
+      onCopyLink,
       referenceChecks,
       locale,
       t,
@@ -209,7 +232,8 @@ export function Toolbar({
         <div className="toolbar-group schema-group">
           <span className="schema-label">Schema</span>
           <SchemaSelector />
-          <SchematronSelector />
+          {/* Rule files come from a file picker; the host supplies them in embed mode. */}
+          {!EMBED && <SchematronSelector />}
         </div>
         <div className="toolbar-separator" />
         <div className="toolbar-group">

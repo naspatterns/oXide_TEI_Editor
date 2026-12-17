@@ -52,6 +52,8 @@ import { matchAppShortcut, OPEN_PROBLEMS_EVENT, shortcutLabel } from './utils/ap
 import { openDialogCount } from './hooks/useDialogFocus';
 import { useT } from './i18n/i18n';
 import { insertCharacters, insertSnippet } from './utils/insertText';
+import { isEmbedMode, requestHostSave, storageAllowed } from './embed/embedMode';
+import { useLaunchHandling } from './launch/useLaunchHandling';
 
 // Lazy load CommandPalette (only shown when user presses Ctrl+K)
 const CommandPalette = lazy(() =>
@@ -60,9 +62,19 @@ const CommandPalette = lazy(() =>
 // v0.8.0: loaded when first opened (the character table is its own chunk).
 const CharacterPalette = lazy(() => import('./components/Insert/CharacterPalette'));
 const SnippetsDialog = lazy(() => import('./components/Insert/SnippetsDialog'));
+// v0.10.0: only `?embed=1` pages load the embedding bridge.
+const EmbedController = lazy(() => import('./embed/EmbedController'));
+
+/**
+ * Embed mode (v0.10.0): decided once from the URL. The host page supplies the
+ * document and receives saves; file pickers, the workspace, new documents,
+ * autosave/recovery, the update notice and the leave-page prompt are off.
+ */
+const EMBED = isEmbedMode();
 
 /** Safely set localStorage item (handles Private Mode) */
 function safeSetItem(key: string, value: string): void {
+  if (!storageAllowed()) return; // embed mode: nothing is stored (v0.10.0)
   try {
     localStorage.setItem(key, value);
   } catch {
@@ -76,6 +88,8 @@ function EditorLayout() {
   const t = useT();
   const panelLabel = t('errorBoundary.panel');
   const { openDocument, openFileHandle, pickSchemaFile } = useSchemaIntake();
+  // URL parameters, a document in the link, files from the OS (v0.10.0).
+  const { copyLink: handleCopyLink } = useLaunchHandling();
   const {
     save,
     saveAs,
@@ -85,16 +99,25 @@ function EditorLayout() {
   } = useDocumentSave();
   // Always the ACTIVE document: menu/toolbar/palette callers may pass an event.
   const handleSave = useCallback(() => {
+    // Embed mode: the text goes to the host page, never to a file picker.
+    if (EMBED) {
+      if (!requestHostSave()) toast.warning(t('embed.noHost'), 5000);
+      return;
+    }
     void save();
-  }, [save]);
+  }, [save, toast, t]);
   const handleSaveAs = useCallback(() => {
+    if (EMBED) {
+      handleSave();
+      return;
+    }
     void saveAs();
-  }, [saveAs]);
+  }, [saveAs, handleSave]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
-  const [showExplorer, setShowExplorer] = useState(true);
+  const [showExplorer, setShowExplorer] = useState(!EMBED);
   const [recoveryData, setRecoveryData] = useState<RecoverableSnapshot[]>([]);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   // Dirty-guarded tab closing shared by menu / Ctrl+W / command palette
@@ -110,6 +133,7 @@ function EditorLayout() {
   // ═══════════════════════════════════════════════════════════
 
   const handleOpenFile = useCallback(async () => {
+    if (EMBED) return;
     try {
       const result = await openFile();
       // openDocument resolves the declared schema and asks before turning a
@@ -134,12 +158,14 @@ function EditorLayout() {
   }, [openDocument, openFileHandle, toast]);
 
   const handleCloseTab = useCallback(() => {
+    if (EMBED) return;
     if (multiTabState.activeDocumentId) {
       requestClose(multiTabState.activeDocumentId);
     }
   }, [multiTabState.activeDocumentId, requestClose]);
 
   const handleToggleExplorer = useCallback(() => {
+    if (EMBED) return;
     setShowExplorer((prev) => !prev);
   }, []);
 
@@ -210,8 +236,11 @@ function EditorLayout() {
   }, []);
 
   const handleNewDocument = useCallback(() => {
-    setDialogOpen(true);
+    if (!EMBED) setDialogOpen(true);
   }, []);
+  const handleNewEmptyTab = useCallback(() => {
+    if (!EMBED) createNewTab();
+  }, [createNewTab]);
 
   // Special characters and snippets (v0.8.0): inserted at the editor's
   // selection, which the editor keeps while the dialog has focus.
@@ -263,10 +292,10 @@ function EditorLayout() {
       e.preventDefault();
       switch (hit.shortcut.command) {
         case 'newDocument':
-          setDialogOpen(true);
+          handleNewDocument();
           break;
         case 'newEmptyTab':
-          createNewTab();
+          handleNewEmptyTab();
           break;
         case 'openFile':
           void handleOpenFile();
@@ -281,6 +310,7 @@ function EditorLayout() {
           handleCloseTab();
           break;
         case 'goToTab': {
+          if (EMBED) break;
           const tabIndex = parseInt(hit.key, 10) - 1;
           if (tabIndex < multiTabState.tabOrder.length) {
             setActiveTab(multiTabState.tabOrder[tabIndex]);
@@ -302,7 +332,8 @@ function EditorLayout() {
       }
     },
     [
-      createNewTab,
+      handleNewDocument,
+      handleNewEmptyTab,
       handleOpenFile,
       handleSave,
       handleSaveAs,
@@ -316,31 +347,48 @@ function EditorLayout() {
 
   // Define available commands for Command Palette
   const commands = useMemo<Command[]>(() => {
+    // Spread, not filtered: the React compiler's ref check refuses reading
+    // the finished list during render.
     return [
-      {
-        id: 'file:new',
-        label: 'New Document',
-        category: 'File',
-        shortcut: shortcutLabel('newDocument'),
-        icon: '📄',
-        action: handleNewDocument,
-      },
-      {
-        id: 'file:new-empty',
-        label: 'New Empty Tab',
-        category: 'File',
-        shortcut: shortcutLabel('newEmptyTab'),
-        icon: '➕',
-        action: createNewTab,
-      },
-      {
-        id: 'file:open',
-        label: 'Open File',
-        category: 'File',
-        shortcut: shortcutLabel('openFile'),
-        icon: '📂',
-        action: handleOpenFile,
-      },
+      // Not in embed mode: opens, creates or closes documents or files.
+      ...(EMBED
+        ? []
+        : ([
+            {
+              id: 'file:new',
+              label: 'New Document',
+              category: 'File',
+              shortcut: shortcutLabel('newDocument'),
+              icon: '📄',
+              action: handleNewDocument,
+            },
+          ] satisfies Command[])),
+      // Not in embed mode: opens, creates or closes documents or files.
+      ...(EMBED
+        ? []
+        : ([
+            {
+              id: 'file:new-empty',
+              label: 'New Empty Tab',
+              category: 'File',
+              shortcut: shortcutLabel('newEmptyTab'),
+              icon: '➕',
+              action: handleNewEmptyTab,
+            },
+          ] satisfies Command[])),
+      // Not in embed mode: opens, creates or closes documents or files.
+      ...(EMBED
+        ? []
+        : ([
+            {
+              id: 'file:open',
+              label: 'Open File',
+              category: 'File',
+              shortcut: shortcutLabel('openFile'),
+              icon: '📂',
+              action: handleOpenFile,
+            },
+          ] satisfies Command[])),
       {
         id: 'file:save',
         label: 'Save',
@@ -349,37 +397,69 @@ function EditorLayout() {
         icon: '💾',
         action: handleSave,
       },
-      {
-        id: 'file:save-as',
-        label: 'Save As...',
-        category: 'File',
-        shortcut: shortcutLabel('saveAs'),
-        icon: '💾',
-        action: handleSaveAs,
-      },
-      {
-        id: 'schema:load',
-        label: 'Load Schema (.rng)...',
-        category: 'Schema',
-        icon: '📋',
-        action: pickSchemaFile,
-      },
-      {
-        id: 'edit:close-tab',
-        label: 'Close Tab',
-        category: 'Edit',
-        shortcut: shortcutLabel('closeTab'),
-        icon: '✕',
-        action: handleCloseTab,
-      },
-      {
-        id: 'view:toggle-explorer',
-        label: 'Toggle File Explorer',
-        category: 'View',
-        shortcut: shortcutLabel('toggleExplorer'),
-        icon: '📁',
-        action: handleToggleExplorer,
-      },
+      // Not in embed mode: opens, creates or closes documents or files.
+      ...(EMBED
+        ? []
+        : ([
+            {
+              id: 'file:save-as',
+              label: 'Save As...',
+              category: 'File',
+              shortcut: shortcutLabel('saveAs'),
+              icon: '💾',
+              action: handleSaveAs,
+            },
+          ] satisfies Command[])),
+      // Not in embed mode: opens, creates or closes documents or files.
+      ...(EMBED
+        ? []
+        : ([
+            {
+              id: 'file:copy-link',
+              label: t('link.copy'),
+              category: 'File',
+              icon: '🔗',
+              action: handleCopyLink,
+            },
+          ] satisfies Command[])),
+      // Not in embed mode: opens, creates or closes documents or files.
+      ...(EMBED
+        ? []
+        : ([
+            {
+              id: 'schema:load',
+              label: 'Load Schema (.rng)...',
+              category: 'Schema',
+              icon: '📋',
+              action: pickSchemaFile,
+            },
+          ] satisfies Command[])),
+      // Not in embed mode: opens, creates or closes documents or files.
+      ...(EMBED
+        ? []
+        : ([
+            {
+              id: 'edit:close-tab',
+              label: 'Close Tab',
+              category: 'Edit',
+              shortcut: shortcutLabel('closeTab'),
+              icon: '✕',
+              action: handleCloseTab,
+            },
+          ] satisfies Command[])),
+      // Not in embed mode: opens, creates or closes documents or files.
+      ...(EMBED
+        ? []
+        : ([
+            {
+              id: 'view:toggle-explorer',
+              label: 'Toggle File Explorer',
+              category: 'View',
+              shortcut: shortcutLabel('toggleExplorer'),
+              icon: '📁',
+              action: handleToggleExplorer,
+            },
+          ] satisfies Command[])),
       {
         id: 'view:problems',
         label: 'Show All Problems',
@@ -426,7 +506,9 @@ function EditorLayout() {
       },
     ];
   }, [
-    createNewTab,
+    handleNewEmptyTab,
+    handleCopyLink,
+    t,
     handleOpenFile,
     handleSave,
     handleSaveAs,
@@ -511,6 +593,7 @@ function EditorLayout() {
   // Ask the browser not to evict our origin's storage under pressure —
   // the autosave in IndexedDB is the only crash-recovery copy.
   useEffect(() => {
+    if (!storageAllowed()) return; // embed mode stores nothing
     try {
       void navigator.storage?.persist?.().catch(() => {
         /* denied or unsupported */
@@ -530,6 +613,8 @@ function EditorLayout() {
     // Prevent double execution in React Strict Mode
     if (recoveryAttempted.current) return;
     recoveryAttempted.current = true;
+    // Embed mode: another session's documents are never offered (v0.10.0).
+    if (!storageAllowed()) return;
 
     initAutosaveLiveness();
 
@@ -580,8 +665,11 @@ function EditorLayout() {
 
   const closeRecovery = useCallback(() => setRecoveryData([]), []);
 
-  // Warn before closing with unsaved changes
+  // Warn before closing with unsaved changes. Not in embed mode: the host
+  // page knows the dirty state (events) and decides; a prompt raised by an
+  // iframe would block the host's own navigation (v0.10.0).
   useEffect(() => {
+    if (EMBED) return;
     const handler = (e: BeforeUnloadEvent) => {
       // Check if any document is dirty
       const hasUnsavedChanges = multiTabState.openDocuments.some((doc) => doc.isDirty);
@@ -596,10 +684,17 @@ function EditorLayout() {
   return (
     <>
       <AppShell
+        banner={
+          EMBED ? (
+            <Suspense fallback={null}>
+              <EmbedController />
+            </Suspense>
+          ) : undefined
+        }
         toolbar={
           <Toolbar
             onNewDocument={handleNewDocument}
-            onNewEmptyTab={createNewTab}
+            onNewEmptyTab={handleNewEmptyTab}
             onOpenFile={handleOpenFile}
             onSave={handleSave}
             onSaveAs={handleSaveAs}
@@ -616,14 +711,15 @@ function EditorLayout() {
             onAbout={handleAbout}
             onSpecialCharacters={handleSpecialCharacters}
             onSnippets={handleSnippets}
+            onCopyLink={handleCopyLink}
           />
         }
       >
         <MainLayout
-          left={<FileExplorer />}
+          left={EMBED ? null : <FileExplorer />}
           center={
             <div className="editor-container">
-              <EditorTabBar />
+              {!EMBED && <EditorTabBar />}
               <BreadcrumbBar />
               <XmlEditor />
             </div>
@@ -658,8 +754,10 @@ function EditorLayout() {
       <NewDocumentDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
       <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
       <ProblemReportDialog open={reportOpen} onClose={() => setReportOpen(false)} />
-      <UpdateNotifier />
-      <WindowDropGuard />
+      {/* Embed mode: no service worker registration and no update notice —
+          the host page owns this frame's lifetime (v0.10.0). */}
+      {!EMBED && <UpdateNotifier />}
+      <WindowDropGuard openFiles={!EMBED} />
       <AlertDialog
         open={aboutOpen}
         logo={logoUrl}

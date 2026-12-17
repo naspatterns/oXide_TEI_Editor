@@ -86,9 +86,52 @@ export interface SchemaIntakeContextValue {
       reveal?: { line: number; column?: number };
     },
   ) => Promise<OpenFileOutcome>;
+  /**
+   * Open a document carried by a link (v0.10.0, URL fragment): ALWAYS a new
+   * tab, never replacing or closing one, and dirty from the start — its text
+   * exists nowhere else, so closing it asks and autosave keeps it. A RELAX NG
+   * schema gets the usual "use as schema?" question instead.
+   */
+  openLinkedDocument: (
+    content: string,
+    fileName: string,
+    options?: { schemaId?: string; reveal?: { line: number; column?: number } },
+  ) => 'opened' | 'schema';
+  /**
+   * Load a document from the embedding host (v0.10.0) into a new tab, with
+   * the schema / Schematron it supplied (kept in memory only). Resolves to
+   * the new tab's id and its schema id; rejects with HostLoadError when the
+   * supplied schema or rules are unusable (nothing is opened then). No
+   * dialog, no workspace lookup, no stored schema is consulted.
+   */
+  loadHostDocument: (input: HostDocumentInput) => Promise<{ id: string; schemaId: string | null }>;
 }
 
 export type OpenFileOutcome = 'opened' | 'activated' | 'schema';
+
+/**
+ * A document supplied by the page that embeds the editor (v0.10.0). Every
+ * field has already been checked by the embedding protocol (sizes, types).
+ */
+export interface HostDocumentInput {
+  text: string;
+  name: string;
+  schema?:
+    | { builtin: 'tei_all' | 'tei_lite' }
+    | { relaxng: { text: string; fileName?: string; companions?: RngFile[] } };
+  schematron?: { text: string; name?: string; files?: RngFile[] };
+}
+
+/** Why a host document could not be loaded (the host is told, no dialog). */
+export class HostLoadError extends Error {
+  constructor(
+    readonly kind: 'schema' | 'schematron',
+    message: string,
+  ) {
+    super(message);
+    this.name = 'HostLoadError';
+  }
+}
 
 export const SchemaIntakeContext = createContext<SchemaIntakeContextValue | null>(null);
 

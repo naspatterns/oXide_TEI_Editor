@@ -12,6 +12,7 @@
 
 import { get, update } from 'idb-keyval';
 import type { RngFile } from './relaxng';
+import { storageAllowed } from '../embed/embedMode';
 
 const STORE_KEY = 'tei-editor-custom-schemas';
 /** Keep the most recently used schemas only. */
@@ -71,6 +72,8 @@ export function upsertStoredSchema(list: StoredSchema[], record: StoredSchema): 
 
 /** All stored schemas, newest first. Empty on any storage failure. */
 export async function loadStoredSchemas(): Promise<StoredSchema[]> {
+  // Embed mode (v0.10.0): schemas uploaded in normal sessions stay private.
+  if (!storageAllowed()) return [];
   try {
     const raw = await get<unknown>(STORE_KEY);
     return Array.isArray(raw) ? raw.filter(isStoredSchema) : [];
@@ -92,7 +95,7 @@ export type SaveStoredSchemaResult =
       /** Records dropped to stay within MAX_STORED_SCHEMAS. */
       evicted: StoredSchemaRef[];
     }
-  | { stored: false; reason: 'too-large' | 'storage'; evicted: [] };
+  | { stored: false; reason: 'too-large' | 'storage' | 'disabled'; evicted: [] };
 
 function refOf(record: StoredSchema): StoredSchemaRef {
   return { id: record.id, name: record.name, fileName: record.fileName };
@@ -123,6 +126,8 @@ function enqueueWrite<T>(write: () => Promise<T>): Promise<T> {
 export async function saveStoredSchema(
   record: Omit<StoredSchema, 'savedAt'>,
 ): Promise<SaveStoredSchemaResult> {
+  // Embed mode: kept for this page only, deliberately (not a failure).
+  if (!storageAllowed()) return { stored: false, reason: 'disabled', evicted: [] };
   if (storedSchemaSize(record) > MAX_SOURCE_LENGTH)
     return { stored: false, reason: 'too-large', evicted: [] };
   return enqueueWrite(async (): Promise<SaveStoredSchemaResult> => {
@@ -144,6 +149,7 @@ export async function saveStoredSchema(
 
 /** Forget a stored schema. */
 export async function removeStoredSchema(id: string): Promise<void> {
+  if (!storageAllowed()) return;
   return enqueueWrite(async () => {
     try {
       await update<unknown>(STORE_KEY, (raw) => asList(raw).filter((s) => s.id !== id));
