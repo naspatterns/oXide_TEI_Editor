@@ -26,7 +26,10 @@ vi.mock('../src/store/useSchema', () => ({
 // v0.7.0: the Schematron counts come from useSchematronStatus (needs the
 // editor + schema providers); no rule set applies in these tests.
 vi.mock('../src/hooks/useSchematronStatus', () => ({
-  useSchematronStatus: () => ({ ruleSets: [], engine: { status: 'idle', version: 0, error: null } }),
+  useSchematronStatus: () => ({
+    ruleSets: [],
+    engine: { status: 'idle', version: 0, error: null },
+  }),
   useXPath2Engine: () => ({ status: 'idle', version: 0, error: null }),
 }));
 

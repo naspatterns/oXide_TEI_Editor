@@ -18,7 +18,10 @@ import { EditorProvider } from '../src/store/EditorContext';
 import { ToastProvider } from '../src/components/Toast/Toast';
 import { useToast, type ToastContextValue } from '../src/components/Toast/useToast';
 import { SchemaIntakeProvider } from '../src/components/SchemaIntake/SchemaIntake';
-import { useSchemaIntake, type SchemaIntakeContextValue } from '../src/components/SchemaIntake/useSchemaIntake';
+import {
+  useSchemaIntake,
+  type SchemaIntakeContextValue,
+} from '../src/components/SchemaIntake/useSchemaIntake';
 import { useEditor, type EditorContextValue } from '../src/store/useEditor';
 import { useWorkspace, type WorkspaceContextValue } from '../src/store/useWorkspace';
 import { useDocumentSave, type DocumentSave } from '../src/hooks/useDocumentSave';
@@ -120,12 +123,16 @@ describe('1. Save keeps the workspace path', () => {
     await act(() => api.workspace.openWorkspace());
 
     await openFromTree(api, new FakeFileHandle(fakeEntry('a.xml', '<a/>')), 'a.xml');
-    (w.showSaveFilePicker as ReturnType<typeof vi.fn>).mockResolvedValueOnce(new FakeFileHandle(inside));
+    (w.showSaveFilePicker as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      new FakeFileHandle(inside),
+    );
     await act(() => api.saver.saveAs());
     expect(doc(api).filePath).toBe('sub/copy.xml');
     expect(doc(api).fileName).toBe('copy.xml');
 
-    (w.showSaveFilePicker as ReturnType<typeof vi.fn>).mockResolvedValueOnce(new FakeFileHandle(outside));
+    (w.showSaveFilePicker as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      new FakeFileHandle(outside),
+    );
     await act(() => api.saver.saveAs());
     expect(doc(api).filePath).toBeNull();
     expect(outside.text).toBe('<a/>');
@@ -143,7 +150,9 @@ describe('2. One tab per file; no silent overwrite', () => {
     const before = api.editor.multiTabState.openDocuments.length;
     let outcome = '';
     await act(async () => {
-      outcome = await api.intake.openFileHandle(asHandle(new FakeFileHandle(entry)), { content: '<a/>' });
+      outcome = await api.intake.openFileHandle(asHandle(new FakeFileHandle(entry)), {
+        content: '<a/>',
+      });
     });
     expect(outcome).toBe('activated');
     expect(api.editor.multiTabState.openDocuments).toHaveLength(before);
@@ -192,7 +201,9 @@ describe('2. One tab per file; no silent overwrite', () => {
     const first = doc(api).id;
     // A second tab saved AS the same file (the save picker allows it).
     await act(async () => api.editor.createNewTab('<b/>', 'b.xml'));
-    (w.showSaveFilePicker as ReturnType<typeof vi.fn>).mockResolvedValueOnce(new FakeFileHandle(entry));
+    (w.showSaveFilePicker as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      new FakeFileHandle(entry),
+    );
     await act(() => api.saver.saveAs());
     expect(entry.text).toBe('<b/>');
 

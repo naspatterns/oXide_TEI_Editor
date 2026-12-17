@@ -56,9 +56,11 @@ export function createMouseUpExtension(): Extension {
         if (selection.length >= 1 && selection.length <= 500 && !selection.includes('\n')) {
           const coords = view.coordsAtPos(to);
           if (coords) {
-            document.dispatchEvent(new CustomEvent(QUICK_TAG_MENU_EVENT, {
-              detail: { selection, x: coords.left, y: coords.bottom }
-            }));
+            document.dispatchEvent(
+              new CustomEvent(QUICK_TAG_MENU_EVENT, {
+                detail: { selection, x: coords.left, y: coords.bottom },
+              }),
+            );
           }
         }
       }, 50); // 50ms for CodeMirror to update selection state
@@ -69,11 +71,13 @@ export function createMouseUpExtension(): Extension {
     mousedown: () => {
       // Cancel any pending menu display when starting a new selection
       // This is signaled via a separate event
-      document.dispatchEvent(new CustomEvent(QUICK_TAG_MENU_EVENT, {
-        detail: { cancel: true }
-      }));
+      document.dispatchEvent(
+        new CustomEvent(QUICK_TAG_MENU_EVENT, {
+          detail: { cancel: true },
+        }),
+      );
       return false;
-    }
+    },
   });
 }
 
@@ -102,7 +106,7 @@ export function createFileDropExtension(): Extension {
         // Dispatch custom event with the dataTransfer for React to handle
         const customEvent = new CustomEvent(FILE_DROP_EVENT, {
           bubbles: true,
-          detail: { files: Array.from(dt.files) }
+          detail: { files: Array.from(dt.files) },
         });
         view.dom.dispatchEvent(customEvent);
 
@@ -118,7 +122,7 @@ export function createFileDropExtension(): Extension {
         const dragId = dt.getData(INTERNAL_DRAG_TYPE);
         const customEvent = new CustomEvent(FILE_DROP_EVENT, {
           bubbles: true,
-          detail: { internalDragId: dragId }
+          detail: { internalDragId: dragId },
         });
         view.dom.dispatchEvent(customEvent);
 
@@ -140,7 +144,7 @@ export function createFileDropExtension(): Extension {
       }
 
       return false;
-    }
+    },
   });
 }
 

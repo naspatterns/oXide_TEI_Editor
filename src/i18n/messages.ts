@@ -52,7 +52,9 @@ export const en = {
     'The root element must be RELAX NG\'s <grammar> (xmlns="http://relaxng.org/ns/structure/1.0").\n\n' +
     `💡 ${ROMA_EN}`,
   'schema.notXml': (file: string) =>
-    `⚠️ ${file}: not an XML file.\n\n` + 'Choose a RELAX NG schema file (XML syntax, .rng).\n\n' + `💡 ${ROMA_EN}`,
+    `⚠️ ${file}: not an XML file.\n\n` +
+    'Choose a RELAX NG schema file (XML syntax, .rng).\n\n' +
+    `💡 ${ROMA_EN}`,
   'schema.noElements': (file: string) =>
     `⚠️ ${file}: no element definition (<element>) was found in the schema.\n\n` +
     'The file seems to be empty or not RELAX NG.\n\n' +
@@ -68,7 +70,7 @@ export const en = {
     '• Or load a single flattened schema: java -jar jing.jar -s schema.rng > flat.rng',
   'schema.includeError': (file: string, detail: string) =>
     `⚠️ ${file}: the files of this multi-file schema could not be combined.\n\n${detail}\n\n` +
-    'The schema was not registered. Its files do not fit together as the RELAX NG specification requires (4.6 externalRef, 4.7 include) — tell the schema\'s author, or use a flattened schema.',
+    "The schema was not registered. Its files do not fit together as the RELAX NG specification requires (4.6 externalRef, 4.7 include) — tell the schema's author, or use a flattened schema.",
   'schema.ambiguousSet': (list: string) =>
     '⚠️ Several schema files were chosen together, and it is not clear which one is the main schema:\n' +
     list +
@@ -90,8 +92,10 @@ export const en = {
   'intake.schematronInSet': (path: string) =>
     `⚠️ ${path}: this is a Schematron rules file. Load it separately from the schema files, with the "Rules…" button in the toolbar.`,
   'intake.notASchema': (path: string) => `⚠️ ${path}: not a schema.`,
-  'intake.setNotLoaded': (why: string) => `${why}\n\n(The other files chosen with it were not loaded either.)`,
-  'intake.fileUnreadable': (file: string, detail: string) => `⚠️ ${file}: the file could not be read.\n\n${detail}`,
+  'intake.setNotLoaded': (why: string) =>
+    `${why}\n\n(The other files chosen with it were not loaded either.)`,
+  'intake.fileUnreadable': (file: string, detail: string) =>
+    `⚠️ ${file}: the file could not be read.\n\n${detail}`,
   'intake.rngTitle': 'RELAX NG schema',
   'intake.rngQuestion': (file: string) =>
     `"${file}" is a RELAX NG schema file. Check documents against this schema? ("Open as document" edits the schema file itself.)`,
@@ -109,7 +113,8 @@ export const en = {
   'declared.xsd': (href: string) => `XSD schemas are not supported: ${href}`,
   'declared.xsdHint': 'Convert the XSD to RELAX NG (.rng).',
   'declared.rnc': (href: string) => `RNC (RELAX NG Compact) is not supported: ${href}`,
-  'declared.rncHint': 'Convert the RNC to RNG (RELAX NG XML syntax):\n• with trang: java -jar trang.jar schema.rnc schema.rng',
+  'declared.rncHint':
+    'Convert the RNC to RNG (RELAX NG XML syntax):\n• with trang: java -jar trang.jar schema.rnc schema.rng',
   'declared.warnings': '⚠️ Schema warnings:\n',
   'declared.recommended': '💡 Recommended:\n',
   'declared.roma': 'Download a .rng schema from https://roma.tei-c.org/.\n\n',
@@ -143,16 +148,20 @@ export const en = {
   'ai.mockEmpty': 'How can I help? Ask about TEI XML encoding.',
   'ai.action.explain.label': 'Explain selection',
   'ai.action.explain.description': 'Explains the selected text or tags',
-  'ai.action.explain.prompt': 'Please explain the selected part. Which TEI tags are used, and what does each do?',
+  'ai.action.explain.prompt':
+    'Please explain the selected part. Which TEI tags are used, and what does each do?',
   'ai.action.fix.label': 'Fix errors',
   'ai.action.fix.description': 'Analyses the validation errors of this document and suggests fixes',
-  'ai.action.fix.prompt': 'This document has validation errors. Please analyse the cause of each and suggest how to fix it.',
+  'ai.action.fix.prompt':
+    'This document has validation errors. Please analyse the cause of each and suggest how to fix it.',
   'ai.action.header.label': 'Generate header',
   'ai.action.header.description': 'Generates a teiHeader metadata template',
-  'ai.action.header.prompt': 'Please generate a suitable teiHeader for this document, with titleStmt, publicationStmt and sourceDesc.',
+  'ai.action.header.prompt':
+    'Please generate a suitable teiHeader for this document, with titleStmt, publicationStmt and sourceDesc.',
   'ai.action.structure.label': 'Analyse structure',
   'ai.action.structure.description': 'Analyses the document structure and suggests improvements',
-  'ai.action.structure.prompt': 'Please analyse the structure of this TEI document. Which elements are used, and what could be improved?',
+  'ai.action.structure.prompt':
+    'Please analyse the structure of this TEI document. Which elements are used, and what could be improved?',
 
   // ─── settings ───
   'settings.language': 'Language',
@@ -160,7 +169,9 @@ export const en = {
 
 export type MessageKey = keyof typeof en;
 export type Messages = {
-  [K in MessageKey]: (typeof en)[K] extends (...args: infer A) => string ? (...args: A) => string : string;
+  [K in MessageKey]: (typeof en)[K] extends (...args: infer A) => string
+    ? (...args: A) => string
+    : string;
 };
 
 export const ko: Messages = {
@@ -182,7 +193,10 @@ export const ko: Messages = {
     '💡 해결 방법:\n' +
     '• trang으로 변환: java -jar trang.jar schema.dtd schema.rng\n' +
     `• ${ROMA_KO}`,
-  'schema.xsd': (file) => `⚠️ ${file}: W3C XML Schema(.xsd)는 지원하지 않습니다.\n\n` + '💡 해결 방법:\n' + `• ${ROMA_KO}`,
+  'schema.xsd': (file) =>
+    `⚠️ ${file}: W3C XML Schema(.xsd)는 지원하지 않습니다.\n\n` +
+    '💡 해결 방법:\n' +
+    `• ${ROMA_KO}`,
   'schema.odd': (file) =>
     `⚠️ ${file}: TEI ODD(스키마 명세) 문서입니다. ODD 자체는 스키마로 쓸 수 없습니다.\n\n` +
     '💡 해결 방법:\n' +
@@ -195,7 +209,9 @@ export const ko: Messages = {
     '최상위 요소가 RELAX NG의 <grammar>(xmlns="http://relaxng.org/ns/structure/1.0")여야 합니다.\n\n' +
     `💡 ${ROMA_KO}`,
   'schema.notXml': (file) =>
-    `⚠️ ${file}: XML 파일이 아닙니다.\n\n` + 'RELAX NG 스키마(XML 문법, .rng) 파일을 골라 주세요.\n\n' + `💡 ${ROMA_KO}`,
+    `⚠️ ${file}: XML 파일이 아닙니다.\n\n` +
+    'RELAX NG 스키마(XML 문법, .rng) 파일을 골라 주세요.\n\n' +
+    `💡 ${ROMA_KO}`,
   'schema.noElements': (file) =>
     `⚠️ ${file}: 스키마에서 요소 정의(<element>)를 하나도 찾지 못했습니다.\n\n` +
     '파일이 비어 있거나 RELAX NG 문법이 아닌 것 같습니다.\n\n' +
@@ -224,7 +240,8 @@ export const ko: Messages = {
     `⚠️ ${file}: Schematron 규칙 파일입니다.\n\n스키마가 아니라 규칙이므로 도구 모음의 "Rules..." 버튼으로 올려 주세요.`,
 
   'intake.noticeTitle': '스키마 알림',
-  'intake.rulesUnreadable': (file, detail) => `⚠️ ${file}: Schematron 규칙을 읽지 못했습니다.\n\n${detail}`,
+  'intake.rulesUnreadable': (file, detail) =>
+    `⚠️ ${file}: Schematron 규칙을 읽지 못했습니다.\n\n${detail}`,
   'intake.schemaUnreadable': (file, detail) => `⚠️ ${file}: 스키마를 읽지 못했습니다.\n\n${detail}`,
   'intake.unknownError': '알 수 없는 오류',
   'intake.schematronInSet': (path) =>
@@ -248,7 +265,8 @@ export const ko: Messages = {
   'declared.xsd': (href) => `XSD 스키마는 지원되지 않습니다: ${href}`,
   'declared.xsdHint': 'XSD를 RelaxNG(.rng)로 변환하세요.',
   'declared.rnc': (href) => `RNC(Compact RelaxNG)는 지원되지 않습니다: ${href}`,
-  'declared.rncHint': 'RNC를 RNG(XML RelaxNG)로 변환하세요:\n• trang 사용: java -jar trang.jar schema.rnc schema.rng',
+  'declared.rncHint':
+    'RNC를 RNG(XML RelaxNG)로 변환하세요:\n• trang 사용: java -jar trang.jar schema.rnc schema.rng',
   'declared.warnings': '⚠️ 스키마 경고:\n',
   'declared.recommended': '💡 권장 사항:\n',
   'declared.roma': 'https://roma.tei-c.org/ 에서 .rng 스키마를 다운로드 받으세요.\n\n',
@@ -258,7 +276,8 @@ export const ko: Messages = {
   'rules.rngGiven': (file) =>
     `⚠️ ${file}: RELAX NG 스키마 파일입니다.\n\n` +
     '스키마는 스키마 목록 옆의 "Load…" 버튼으로 올려 주세요. 스키마 안에 들어 있는 Schematron 규칙은 그때 함께 읽습니다.',
-  'rules.unreadable': (file, detail) => `⚠️ ${file}: Schematron 규칙을 읽지 못했습니다.\n\n${detail}`,
+  'rules.unreadable': (file, detail) =>
+    `⚠️ ${file}: Schematron 규칙을 읽지 못했습니다.\n\n${detail}`,
 
   'errorBoundary.title': (label) => `${label}을(를) 표시하는 중 문제가 발생했습니다`,
   'errorBoundary.titleNoLabel': '문제가 발생했습니다',
@@ -278,16 +297,20 @@ export const ko: Messages = {
   'ai.mockEmpty': '어떻게 도와드릴까요? TEI XML 인코딩에 대해 질문해 주세요.',
   'ai.action.explain.label': '선택 설명',
   'ai.action.explain.description': '선택한 텍스트나 태그에 대해 설명합니다',
-  'ai.action.explain.prompt': '선택한 부분에 대해 설명해 주세요. 어떤 TEI 태그가 사용되었고, 각 태그의 역할은 무엇인가요?',
+  'ai.action.explain.prompt':
+    '선택한 부분에 대해 설명해 주세요. 어떤 TEI 태그가 사용되었고, 각 태그의 역할은 무엇인가요?',
   'ai.action.fix.label': '오류 수정',
   'ai.action.fix.description': '현재 문서의 검증 오류를 분석하고 수정 방법을 제안합니다',
-  'ai.action.fix.prompt': '현재 문서에 검증 오류가 있습니다. 각 오류의 원인을 분석하고 수정 방법을 제안해 주세요.',
+  'ai.action.fix.prompt':
+    '현재 문서에 검증 오류가 있습니다. 각 오류의 원인을 분석하고 수정 방법을 제안해 주세요.',
   'ai.action.header.label': '헤더 생성',
   'ai.action.header.description': 'teiHeader 메타데이터 템플릿을 생성합니다',
-  'ai.action.header.prompt': '이 문서에 적합한 teiHeader를 생성해 주세요. titleStmt, publicationStmt, sourceDesc를 포함해 주세요.',
+  'ai.action.header.prompt':
+    '이 문서에 적합한 teiHeader를 생성해 주세요. titleStmt, publicationStmt, sourceDesc를 포함해 주세요.',
   'ai.action.structure.label': '구조 분석',
   'ai.action.structure.description': '문서 구조를 분석하고 개선점을 제안합니다',
-  'ai.action.structure.prompt': '이 TEI 문서의 구조를 분석해 주세요. 어떤 엘리먼트들이 사용되었고, 구조적으로 개선할 점이 있나요?',
+  'ai.action.structure.prompt':
+    '이 TEI 문서의 구조를 분석해 주세요. 어떤 엘리먼트들이 사용되었고, 구조적으로 개선할 점이 있나요?',
 
   'settings.language': '언어',
 };

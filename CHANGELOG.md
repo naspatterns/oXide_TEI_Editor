@@ -5,6 +5,79 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1] - 2026-12-17 — Maintenance
+
+No change in behaviour: validator diagnostics, the interface and the shipped
+JavaScript/CSS are the same (see "Formatting" for three JSX spaces).
+First part of plan R7; the major upgrades (React 19, Vite 8, TypeScript 7,
+Vitest 5) are still to come, one per release.
+
+### Security
+
+- `sharp` 0.34.5 → 0.35.6 (dev only, used by `npm run generate-icons`):
+  clears the high-severity libvips/libheif/librsvg advisories. The PWA icons
+  it generates are byte-identical to the committed ones (checked with both
+  versions). `semver` 7.7.4 → 7.8.6 / 6.3.1 → 6.3.2 in the lock file (ReDoS
+  advisory). `npm audit`: 2 (1 high, 1 moderate) → 0.
+
+### Removed (dead code — no importer anywhere in src/, tests/, e2e/, scripts/
+or the configs; found with a TypeScript find-all-references scan over every
+export)
+
+- Files: `src/ai/prompts/system.ts`, `src/utils/debounce.ts`,
+  `src/components/Layout/SplitPane.tsx` + `.css`,
+  `src/components/Toolbar/ThemeToggle.tsx`,
+  `src/components/Toolbar/FontSizeControl.tsx` + `.css`.
+- Exports: `getQuickAction`, `buildQuickActionPrompt` (ai/prompts/templates),
+  `getAvailableProviders`, `isProviderAvailable` and the `IAIProvider` /
+  `ChatOptions` re-export (ai/providers/index), `AIProviderInterface`
+  (ai/types), `getSurroundingContext` (ai/utils/contextBuilder), `hasActions`,
+  `stripActions` (ai/utils/responseParser), `TooltipPortal`,
+  `saveToHandle`, `createFileInDirectory` (file/fileSystemAccess),
+  `hasIndexedDB`, `hasServiceWorker` (utils/browserCompat), the `EditorState`
+  interface (types/editor) and `AllowedChild` (types/schema).
+- The unreachable AI reducer cases `SET_AUTH_STATUS`, `SET_PROVIDER`,
+  `SET_USER` (nothing dispatched them since v0.6.3).
+
+### Tests
+
+- Fixed the flaky e2e test "a stored schema that cannot be restored is
+  listed and can be removed" (failed 11 of 20 runs locally): the test
+  reloaded the page while the removal's IndexedDB transaction was still in
+  flight, and a navigation aborts an unfinished transaction. It now waits
+  until the stored copy is gone (`storedSchemaIds` in e2e/helpers.ts), as do
+  the two other tests that reload right after storing or removing a schema.
+  0 failures in 50 runs afterwards. The app was right: the removal commits
+  within milliseconds when the page stays open.
+- The two engine stress tests that hit vitest's 5 s default on a loaded
+  machine ("listRngReferences stops on a runaway include graph", "does not
+  overflow the stack on a deep linear ref chain"; ~0.6 s each alone) get an
+  explicit 30 s timeout. Their inputs stay as they were: the include walk is
+  bounded by the cap it tests, and the chain must stay deep enough to
+  overflow the stack without the depth guard (checked: removing the guard
+  fails the test with a RangeError).
+- New unit tests: `fileSystemAccess` (FSA and file-input paths, directory
+  picker), the AI response parser and context builder, `schematronLabels`.
+
+### Build / CI
+
+- Coverage now counts every file in `src/` (Vitest 4 otherwise counts only
+  the files a test loads, which hid 36 files) and has thresholds just below
+  the measured numbers: statements 75, branches 69, functions 70, lines 77
+  (measured 75.9 / 69.5 / 71.3 / 77.4). CI runs `npm run test:coverage`
+  instead of `npm run test:run`.
+- **Formatting**: the repo is formatted with the existing Prettier config and
+  CI runs `npm run format:check`. `.prettierignore` now also keeps generated
+  tables (`xsdCategories.ts`), the vendored TEI grammars, `tests/fixtures/`,
+  `CHANGELOG.md` and `imgs/` byte-exact. The pass touched 190 files; a
+  token-level comparison shows only commas, semicolons, parentheses, quote
+  style, a leading `|` in unions and unquoted object keys changed, plus four
+  JSX texts where a space next to an element became `{' '}`. Built with the
+  build time pinned, every emitted chunk is identical before and after the
+  pass apart from the hashed names of the chunks it imports, except the
+  CharacterPalette and ProblemsPanel chunks: three of those spaces are now a
+  separate text node (`" ","·"` instead of `" ·"`) — the same rendered text.
+
 ## [0.8.0] - 2026-12-17 — Encoder features
 
 Help for encoders: warnings for pointers that point nowhere, an interface in

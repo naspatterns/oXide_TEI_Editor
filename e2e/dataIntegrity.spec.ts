@@ -46,12 +46,18 @@ const writeBehindTheAppsBack = (page: Page, text: string) =>
 /** Replace the active document's text (as typing would). */
 const setText = (page: Page, text: string) =>
   page.evaluate((t) => {
-    const view = (document.querySelector('.cm-content') as unknown as { cmTile: { view: { state: { doc: { length: number } }; dispatch: (tr: unknown) => void } } }).cmTile.view;
+    const view = (
+      document.querySelector('.cm-content') as unknown as {
+        cmTile: { view: { state: { doc: { length: number } }; dispatch: (tr: unknown) => void } };
+      }
+    ).cmTile.view;
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: t } });
   }, text);
 
 const tabsNamed = (page: Page, name: string) =>
-  page.getByRole('tab', { name: new RegExp(`^${name.replace('.', '\\.')}( \\(unsaved changes\\))?$`) });
+  page.getByRole('tab', {
+    name: new RegExp(`^${name.replace('.', '\\.')}( \\(unsaved changes\\))?$`),
+  });
 
 test.beforeEach(async ({ page }) => {
   await gotoApp(page);
@@ -61,7 +67,9 @@ test.beforeEach(async ({ page }) => {
   await expect(tabsNamed(page, 'a.xml')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('after Save the same file is still one tab, from the tree and from the picker', async ({ page }) => {
+test('after Save the same file is still one tab, from the tree and from the picker', async ({
+  page,
+}) => {
   const edited = teiDoc('<p>edited</p>', 'tei_lite');
   await setText(page, edited);
   await page.keyboard.press('ControlOrMeta+s');
@@ -105,12 +113,19 @@ test('a file changed by another program is not overwritten without asking', asyn
 
 test.describe('drops and prompts', () => {
   test('a file dropped on the preview pane opens it (no navigation away)', async ({ page }) => {
-    await page.getByRole('toolbar', { name: 'Main toolbar' }).getByRole('button', { name: 'Preview' }).click();
+    await page
+      .getByRole('toolbar', { name: 'Main toolbar' })
+      .getByRole('button', { name: 'Preview' })
+      .click();
     await expect(page.locator('.preview-panel')).toBeVisible();
     const prevented = await page.evaluate(() => {
       const target = document.querySelector('.preview-panel')!;
       const dt = new DataTransfer();
-      dt.items.add(new File(['<TEI xmlns="http://www.tei-c.org/ns/1.0"/>'], 'dropped.xml', { type: 'application/xml' }));
+      dt.items.add(
+        new File(['<TEI xmlns="http://www.tei-c.org/ns/1.0"/>'], 'dropped.xml', {
+          type: 'application/xml',
+        }),
+      );
       const over = new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true });
       target.dispatchEvent(over);
       const drop = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true });
@@ -129,7 +144,9 @@ test.describe('drops and prompts', () => {
     await page.evaluate(
       ([a, b]) => {
         const files = [new File([a], 'poem.rng'), new File([b], 'xsd-doc.xml')];
-        document.dispatchEvent(new CustomEvent('oxide-file-drop', { detail: { files }, bubbles: true }));
+        document.dispatchEvent(
+          new CustomEvent('oxide-file-drop', { detail: { files }, bubbles: true }),
+        );
       },
       [rng, xsdDoc],
     );
@@ -145,7 +162,10 @@ test.describe('drops and prompts', () => {
   });
 });
 
-test('recovery: a crashed session is offered again, and recovered text survives a second crash', async ({ page, context }) => {
+test('recovery: a crashed session is offered again, and recovered text survives a second crash', async ({
+  page,
+  context,
+}) => {
   // Simulate a crashed instance: an autosave record whose owner is gone.
   await page.evaluate(async () => {
     const open = indexedDB.open('keyval-store');
@@ -159,7 +179,12 @@ test('recovery: a crashed session is offered again, and recovered text survives 
       tx.objectStore('keyval').put(
         {
           instanceId: 'crashed-friday',
-          documents: [{ fileName: 'friday.xml', content: '<TEI xmlns="http://www.tei-c.org/ns/1.0">friday</TEI>' }],
+          documents: [
+            {
+              fileName: 'friday.xml',
+              content: '<TEI xmlns="http://www.tei-c.org/ns/1.0">friday</TEI>',
+            },
+          ],
           timestamp: Date.now() - 3 * 24 * 3600 * 1000, // three days old
         },
         'tei-editor-autosave:crashed-friday',
@@ -187,20 +212,24 @@ test('recovery: a crashed session is offered again, and recovered text survives 
           open.onsuccess = () => resolve(open.result);
           open.onerror = () => reject(open.error);
         });
-        const all: { key: IDBValidKey; value: { documents?: { fileName: string }[] } }[] = await new Promise((resolve) => {
-          const out: { key: IDBValidKey; value: { documents?: { fileName: string }[] } }[] = [];
-          const cursor = db.transaction('keyval').objectStore('keyval').openCursor();
-          cursor.onsuccess = () => {
-            const c = cursor.result;
-            if (!c) return resolve(out);
-            out.push({ key: c.key, value: c.value });
-            c.continue();
-          };
-        });
+        const all: { key: IDBValidKey; value: { documents?: { fileName: string }[] } }[] =
+          await new Promise((resolve) => {
+            const out: { key: IDBValidKey; value: { documents?: { fileName: string }[] } }[] = [];
+            const cursor = db.transaction('keyval').objectStore('keyval').openCursor();
+            cursor.onsuccess = () => {
+              const c = cursor.result;
+              if (!c) return resolve(out);
+              out.push({ key: c.key, value: c.value });
+              c.continue();
+            };
+          });
         db.close();
         return all
           .filter((r) => String(r.key).startsWith('tei-editor-autosave'))
-          .map((r) => `${String(r.key).includes('crashed-friday') ? 'old' : 'own'}:${(r.value.documents ?? []).map((d) => d.fileName).join(',')}`)
+          .map(
+            (r) =>
+              `${String(r.key).includes('crashed-friday') ? 'old' : 'own'}:${(r.value.documents ?? []).map((d) => d.fileName).join(',')}`,
+          )
           .sort();
       }),
     )

@@ -38,10 +38,7 @@ export function parseAIResponse(response: string): {
   }
 
   // Remove xml-action blocks from display content but keep a placeholder
-  const cleanContent = response.replace(
-    XML_ACTION_PATTERN,
-    `\n${t('ai.actionBlock')}\n`,
-  );
+  const cleanContent = response.replace(XML_ACTION_PATTERN, `\n${t('ai.actionBlock')}\n`);
 
   return { content: cleanContent, actions };
 }
@@ -117,19 +114,4 @@ function parseActionBlock(content: string): AIAction | null {
       explanation: fields.explanation,
     },
   };
-}
-
-/**
- * Check if response contains any actions.
- */
-export function hasActions(response: string): boolean {
-  XML_ACTION_PATTERN.lastIndex = 0;
-  return XML_ACTION_PATTERN.test(response);
-}
-
-/**
- * Remove action blocks from response for plain display.
- */
-export function stripActions(response: string): string {
-  return response.replace(XML_ACTION_PATTERN, '').trim();
 }

@@ -96,7 +96,7 @@ export function XPathSearch() {
           className={`xpath-input ${error ? 'error' : ''} ${matches.length > 0 ? 'has-matches' : ''}`}
           placeholder="//p, //div[@type], ..."
           value={expression}
-          onChange={e => setExpression(e.target.value)}
+          onChange={(e) => setExpression(e.target.value)}
           onKeyDown={handleKeyDown}
           onFocus={() => expression.trim() && setShowResults(true)}
           spellCheck={false}
@@ -104,7 +104,9 @@ export function XPathSearch() {
 
         {/* Status indicator */}
         {expression.trim() && (
-          <span className={`xpath-status ${error ? 'error' : matches.length > 0 ? 'success' : 'empty'}`}>
+          <span
+            className={`xpath-status ${error ? 'error' : matches.length > 0 ? 'success' : 'empty'}`}
+          >
             {error ? '!' : matches.length > 0 ? `${currentIndex + 1}/${matches.length}` : '0'}
           </span>
         )}
@@ -175,9 +177,7 @@ export function XPathSearch() {
                   </button>
                 ))}
                 {matches.length > 50 && (
-                  <div className="xpath-results-more">
-                    +{matches.length - 50} more results
-                  </div>
+                  <div className="xpath-results-more">+{matches.length - 50} more results</div>
                 )}
               </div>
             </>

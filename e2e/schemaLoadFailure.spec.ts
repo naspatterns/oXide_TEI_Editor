@@ -67,11 +67,15 @@ test('limited checking is announced when the TEI All grammar cannot be loaded, a
   await openDocument(page, 'all.xml', teiDoc('<p>x</p>stray'));
 
   const bar = statusBar(page);
-  const notice = bar.getByRole('button', { name: 'Limited checking — full grammar could not be loaded (retry)' });
+  const notice = bar.getByRole('button', {
+    name: 'Limited checking — full grammar could not be loaded (retry)',
+  });
   await expect(notice).toBeVisible();
   // The schema itself is loaded (not the "could not be loaded" failure).
   await expect(bar).toContainText('TEI All (588)');
-  await expect(bar.getByRole('button', { name: /could not be loaded — click to retry/ })).toHaveCount(0);
+  await expect(
+    bar.getByRole('button', { name: /could not be loaded — click to retry/ }),
+  ).toHaveCount(0);
   // Heuristic checks cannot see stray text — exactly what the notice warns about.
   await expect(bar).not.toContainText('Text is not allowed in <body>');
   expect(blockedRequests).toBeGreaterThan(0);

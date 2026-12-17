@@ -29,7 +29,9 @@ export function useDroppedFiles(): (payload: DropPayload) => Promise<void> {
         const dragData = getDragData(internalDragId);
         if (!dragData) return;
         try {
-          const outcome = await openFileHandle(dragData.fileHandle, { filePath: dragData.filePath });
+          const outcome = await openFileHandle(dragData.fileHandle, {
+            filePath: dragData.filePath,
+          });
           if (outcome === 'opened') toast.success(`Opened ${dragData.fileName}`);
         } catch {
           toast.error(`Failed to open ${dragData.fileName}`);

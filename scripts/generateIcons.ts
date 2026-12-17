@@ -12,7 +12,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const publicDir = join(__dirname, '..', 'public');
 
 // oXide favicon SVG (matching index.html)
-const createSvg = (size: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size}" height="${size}">
+const createSvg = (
+  size: number,
+) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size}" height="${size}">
   <defs>
     <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#00d4ff"/>
@@ -34,20 +36,13 @@ async function generateIcons() {
 
       // Generate 192x192 icon
       const svg192 = Buffer.from(createSvg(192));
-      await sharp.default(svg192)
-        .resize(192, 192)
-        .png()
-        .toFile(join(publicDir, 'icon-192.png'));
+      await sharp.default(svg192).resize(192, 192).png().toFile(join(publicDir, 'icon-192.png'));
       console.log('✓ Created icon-192.png');
 
       // Generate 512x512 icon
       const svg512 = Buffer.from(createSvg(512));
-      await sharp.default(svg512)
-        .resize(512, 512)
-        .png()
-        .toFile(join(publicDir, 'icon-512.png'));
+      await sharp.default(svg512).resize(512, 512).png().toFile(join(publicDir, 'icon-512.png'));
       console.log('✓ Created icon-512.png');
-
     } else {
       // Fallback: save as SVG (modern browsers support SVG in manifest)
       console.log('sharp not found. Creating SVG icons instead...');
@@ -63,7 +58,6 @@ async function generateIcons() {
     }
 
     console.log('\n✅ Icon generation complete!');
-
   } catch (error) {
     console.error('Error generating icons:', error);
     process.exit(1);

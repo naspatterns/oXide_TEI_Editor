@@ -45,10 +45,7 @@ export function AIPanel() {
     [aiState.messages, windowStart],
   );
   const hiddenOlderCount = windowStart;
-  const loadOlder = useCallback(
-    () => setVisibleCount((prev) => prev + MESSAGE_WINDOW_STEP),
-    [],
-  );
+  const loadOlder = useCallback(() => setVisibleCount((prev) => prev + MESSAGE_WINDOW_STEP), []);
   // Reset the window when the chat is cleared so the next session starts
   // at the default window size. Render-time "adjusting state when a prop
   // changes" pattern (avoids setState-in-effect).
@@ -124,11 +121,7 @@ export function AIPanel() {
         </div>
         <div className="ai-panel-actions">
           {aiState.messages.length > 0 && (
-            <button
-              className="ai-header-button"
-              onClick={clearMessages}
-              title="Clear chat history"
-            >
+            <button className="ai-header-button" onClick={clearMessages} title="Clear chat history">
               🗑️
             </button>
           )}
@@ -137,8 +130,8 @@ export function AIPanel() {
 
       {/* Always visible: this is not an AI model (v0.6.3). */}
       <div className="ai-demo-notice" role="note" data-testid="ai-demo-notice">
-        Demo only — answers are canned samples, not from an AI model. Nothing you type is sent anywhere, and
-        nothing here changes your document.
+        Demo only — answers are canned samples, not from an AI model. Nothing you type is sent
+        anywhere, and nothing here changes your document.
       </div>
 
       {/* Messages */}
@@ -186,11 +179,7 @@ export function AIPanel() {
       />
 
       {/* Error display */}
-      {aiState.error && (
-        <div className="ai-error">
-          ⚠️ {aiState.error}
-        </div>
-      )}
+      {aiState.error && <div className="ai-error">⚠️ {aiState.error}</div>}
     </div>
   );
 }

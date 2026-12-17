@@ -171,7 +171,9 @@ function extractElementSpec(
     contentModel = EMPTY_MODEL;
   } else if (contentModel?.type === 'empty') {
     // Text-only content (<text/>, <data>) is not "empty".
-    contentModel = content.hasText ? { type: 'text', minOccurs: 0, maxOccurs: Infinity } : undefined;
+    contentModel = content.hasText
+      ? { type: 'text', minOccurs: 0, maxOccurs: Infinity }
+      : undefined;
   }
 
   return {
@@ -198,7 +200,8 @@ function contentChildrenOf(node: Element): Element[] {
     const child = node.children[i];
     if (child.namespaceURI !== RNG_NS) continue;
     const localName = child.localName;
-    if (localName === 'attribute' || localName === 'documentation' || localName === 'desc') continue;
+    if (localName === 'attribute' || localName === 'documentation' || localName === 'desc')
+      continue;
     if (isElement && isNameClassNode(child)) continue;
     out.push(child);
   }
@@ -267,7 +270,12 @@ function parseContentNode(
       if (!names) return undefined;
       return {
         type: 'element',
-        items: names.map((n) => ({ kind: 'element' as const, name: n, minOccurs: 1, maxOccurs: 1 })),
+        items: names.map((n) => ({
+          kind: 'element' as const,
+          name: n,
+          minOccurs: 1,
+          maxOccurs: 1,
+        })),
         minOccurs: 1,
         maxOccurs: 1,
       };
@@ -294,7 +302,10 @@ function parseContentNode(
       if (items.length === 0) return undefined;
       return {
         // <mixed> p </mixed> is shorthand for <interleave> <text/> p </interleave>
-        type: (localName === 'mixed' ? 'interleave' : localName) as 'choice' | 'interleave' | 'group',
+        type: (localName === 'mixed' ? 'interleave' : localName) as
+          | 'choice'
+          | 'interleave'
+          | 'group',
         items,
         minOccurs: 1,
         maxOccurs: 1,
@@ -373,7 +384,12 @@ function contentNodeToItem(
         kind: 'group',
         content: {
           type: 'choice',
-          items: names.map((n) => ({ kind: 'element' as const, name: n, minOccurs: 1, maxOccurs: 1 })),
+          items: names.map((n) => ({
+            kind: 'element' as const,
+            name: n,
+            minOccurs: 1,
+            maxOccurs: 1,
+          })),
           minOccurs: 1,
           maxOccurs: 1,
         },
@@ -399,7 +415,12 @@ function contentNodeToItem(
           // Resolved, but nothing content-bearing inside (attribute classes,
           // <empty/>-only defines): contributes nothing — NOT an unresolved ref.
           if (isNeutral(content)) return undefined;
-          return { kind: 'group', content, minOccurs: content!.minOccurs, maxOccurs: content!.maxOccurs };
+          return {
+            kind: 'group',
+            content,
+            minOccurs: content!.minOccurs,
+            maxOccurs: content!.maxOccurs,
+          };
         }
       }
       // Unresolved ref
@@ -458,7 +479,10 @@ interface ValueAnalysis {
  * `choice(value a, value b, data anyURI)` — still useful as completion
  * suggestions, but any other value is valid, so `open` is set.
  */
-function analyzeAttributeValues(attrNode: Element, defines: Map<string, DefineNode>): ValueAnalysis {
+function analyzeAttributeValues(
+  attrNode: Element,
+  defines: Map<string, DefineNode>,
+): ValueAnalysis {
   const result: ValueAnalysis = { values: [], open: false, tokenized: false };
   const seenDefines = new Set<string>();
   let sawPattern = false;
@@ -587,7 +611,14 @@ function extractAttributes(
             visited.delete(refName);
           }
         }
-      } else if (childNs === RNG_NS && (localName === 'group' || localName === 'interleave' || localName === 'choice' || localName === 'zeroOrMore' || localName === 'oneOrMore')) {
+      } else if (
+        childNs === RNG_NS &&
+        (localName === 'group' ||
+          localName === 'interleave' ||
+          localName === 'choice' ||
+          localName === 'zeroOrMore' ||
+          localName === 'oneOrMore')
+      ) {
         const isRequired = required && localName !== 'choice' && localName !== 'zeroOrMore';
         walk(child, isRequired);
       }

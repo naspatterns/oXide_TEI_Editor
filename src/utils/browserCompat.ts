@@ -7,13 +7,3 @@ export function hasFileSystemAccess(): boolean {
 export function hasDirectoryPicker(): boolean {
   return 'showDirectoryPicker' in window;
 }
-
-/** Whether IndexedDB is available */
-export function hasIndexedDB(): boolean {
-  return 'indexedDB' in window;
-}
-
-/** Whether Service Workers are available */
-export function hasServiceWorker(): boolean {
-  return 'serviceWorker' in navigator;
-}

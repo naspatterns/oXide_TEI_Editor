@@ -35,14 +35,14 @@ export function SchematronSelector() {
       if (picked.length === 0) return;
 
       try {
-        const texts = await Promise.all(picked.map(async (f) => ({ name: f.name, text: await f.text() })));
+        const texts = await Promise.all(
+          picked.map(async (f) => ({ name: f.name, text: await f.text() })),
+        );
         const kinds = texts.map((t) => classifySchemaFile(t.text, t.name));
         const rng = texts.find((_, i) => kinds[i] === 'rng' || kinds[i] === 'rng-old');
         if (rng) {
           // The most common mix-up: a RELAX NG schema offered as rules.
-          setNotice(
-            t('rules.rngGiven', rng.name),
-          );
+          setNotice(t('rules.rngGiven', rng.name));
           return;
         }
         const mainIndex = kinds.findIndex((k) => k === 'schematron');
@@ -52,7 +52,11 @@ export function SchematronSelector() {
         loadSchematron(main.text, main.name.replace(/\.(sch|xml)$/i, ''), { files });
       } catch (err) {
         setNotice(
-          t('rules.unreadable', picked[0].name, err instanceof Error ? err.message : t('intake.unknownError')),
+          t(
+            'rules.unreadable',
+            picked[0].name,
+            err instanceof Error ? err.message : t('intake.unknownError'),
+          ),
         );
       }
     },
@@ -66,7 +70,11 @@ export function SchematronSelector() {
           <Tooltip
             content={`Schematron rules: ${project ? formatRuleSetCounts(project.summary) : `${schematron.testCount} checks`}${schematron.title ? ` — ${schematron.title}` : ''}. Click to remove.`}
           >
-            <button className="toolbar-btn-active" onClick={clearSchematron} data-testid="schematron-rules-remove">
+            <button
+              className="toolbar-btn-active"
+              onClick={clearSchematron}
+              data-testid="schematron-rules-remove"
+            >
               Rules: {schematron.name} ✕
             </button>
           </Tooltip>
@@ -95,7 +103,12 @@ export function SchematronSelector() {
         onChange={handleFileUpload}
         data-testid="schematron-file-input"
       />
-      <AlertDialog open={notice !== null} title={t('rules.noticeTitle')} message={notice ?? ''} onClose={() => setNotice(null)} />
+      <AlertDialog
+        open={notice !== null}
+        title={t('rules.noticeTitle')}
+        message={notice ?? ''}
+        onClose={() => setNotice(null)}
+      />
       <SchematronRulesDialog open={details} onClose={() => setDetails(false)} />
     </>
   );

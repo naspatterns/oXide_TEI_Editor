@@ -20,10 +20,7 @@ export function getElement(
 }
 
 /** Whether the schema defines an element with the given name. */
-export function hasElement(
-  schema: SchemaInfo | null | undefined,
-  name: string,
-): boolean {
+export function hasElement(schema: SchemaInfo | null | undefined, name: string): boolean {
   return schema?.elementMap.has(name) ?? false;
 }
 
@@ -67,7 +64,9 @@ export function getChildNames(
  * The Schematron rules embedded in the schema that should run right now
  * (null when the schema has none or the user switched them off).
  */
-export function getActiveEmbeddedRules(schema: SchemaInfo | null | undefined): SchematronSchema | null {
+export function getActiveEmbeddedRules(
+  schema: SchemaInfo | null | undefined,
+): SchematronSchema | null {
   if (!schema || schema.embeddedRulesDisabled) return null;
   return schema.embeddedRules ?? null;
 }
@@ -103,7 +102,9 @@ export function checkingLevelForDiagnostics(
   schema: SchemaInfo | null | undefined,
   diagnostics: readonly { notice?: string }[],
 ): CheckingLevel {
-  return checkingLevel(schema, { entitiesNotExpanded: diagnostics.some((d) => d.notice === 'limited') });
+  return checkingLevel(schema, {
+    entitiesNotExpanded: diagnostics.some((d) => d.notice === 'limited'),
+  });
 }
 
 /** Short user-facing description of a checking level. */

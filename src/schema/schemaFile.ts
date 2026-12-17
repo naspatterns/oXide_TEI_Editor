@@ -203,7 +203,10 @@ export function explainUnusableSchemaFile(
 
 /** Error for a well-formed RNG grammar from which no element could be read. */
 export function explainEmptyRng(fileName: string): SchemaLoadError {
-  return new SchemaLoadError('no-elements', t('schema.noElements', fileName || t('schema.selectedFile')));
+  return new SchemaLoadError(
+    'no-elements',
+    t('schema.noElements', fileName || t('schema.selectedFile')),
+  );
 }
 
 /** Display form of a referenced path: the name, plus the path when it differs. */
@@ -228,21 +231,33 @@ export function explainMissingIncludes(fileName: string, missing: string[]): Sch
     .map((p) => `• ${describeReferencedFile(p)}`)
     .join('\n');
   const more = missing.length > 12 ? `\n• ${t('schema.moreFiles', missing.length - 12)}` : '';
-  return new SchemaLoadError('needs-includes', t('schema.needsIncludes', file, missing.length, `${shown}${more}`));
+  return new SchemaLoadError(
+    'needs-includes',
+    t('schema.needsIncludes', file, missing.length, `${shown}${more}`),
+  );
 }
 
 /** Multi-file schema that is broken in itself (cycle, bad override, …). */
 export function explainIncludeProblem(fileName: string, detail: string): SchemaLoadError {
-  return new SchemaLoadError('include-error', t('schema.includeError', fileName || t('schema.selectedFile'), detail));
+  return new SchemaLoadError(
+    'include-error',
+    t('schema.includeError', fileName || t('schema.selectedFile'), detail),
+  );
 }
 
 /** Several schema files picked at once without one clear main schema. */
 export function explainAmbiguousSchemaSet(candidates: string[]): SchemaLoadError {
-  return new SchemaLoadError('ambiguous-set', t('schema.ambiguousSet', candidates.map((c) => `• ${c}`).join('\n')));
+  return new SchemaLoadError(
+    'ambiguous-set',
+    t('schema.ambiguousSet', candidates.map((c) => `• ${c}`).join('\n')),
+  );
 }
 
 /** Error for a file that is not well-formed XML. */
 export function explainNotWellFormed(fileName: string, detail: string): SchemaLoadError {
   const short = detail.replace(/\s+/g, ' ').trim().slice(0, 240);
-  return new SchemaLoadError('not-well-formed', t('schema.notWellFormed', fileName || t('schema.selectedFile'), short));
+  return new SchemaLoadError(
+    'not-well-formed',
+    t('schema.notWellFormed', fileName || t('schema.selectedFile'), short),
+  );
 }

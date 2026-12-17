@@ -54,7 +54,9 @@ function readStored(key: string): string | null {
 
 function parse<K extends keyof Preferences>(key: K, raw: string | null): Preferences[K] {
   if (key === 'locale') {
-    return ((LOCALES as readonly string[]).includes(raw ?? '') ? raw : defaultLocale(browserLanguages())) as Preferences[K];
+    return (
+      (LOCALES as readonly string[]).includes(raw ?? '') ? raw : defaultLocale(browserLanguages())
+    ) as Preferences[K];
   }
   return (raw === null ? true : raw === 'true') as Preferences[K];
 }
@@ -106,7 +108,8 @@ export function reloadPreferences(): void {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
-    if (e.key === null || (Object.values(PREFERENCE_KEYS) as string[]).includes(e.key)) reloadPreferences();
+    if (e.key === null || (Object.values(PREFERENCE_KEYS) as string[]).includes(e.key))
+      reloadPreferences();
   });
 }
 

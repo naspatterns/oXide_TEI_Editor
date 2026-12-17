@@ -17,7 +17,12 @@ const ws = vi.hoisted(() => ({
 const core = vi.hoisted(() => ({ run: vi.fn() }));
 vi.mock('../src/store/useWorkspace', () => ({ useWorkspace: () => ws }));
 vi.mock('../src/store/useSchema', () => ({
-  useSchema: () => ({ ensureSchema: vi.fn(), resolveSchema: vi.fn(), registerCustomSchema: vi.fn(), schematron: null }),
+  useSchema: () => ({
+    ensureSchema: vi.fn(),
+    resolveSchema: vi.fn(),
+    registerCustomSchema: vi.fn(),
+    schematron: null,
+  }),
 }));
 vi.mock('../src/file/batchValidation', () => ({
   flattenFileNodes: (tree: unknown[]) => tree,
@@ -51,7 +56,10 @@ describe('useBatchValidation', () => {
     expect(ws.startBatch).toHaveBeenCalledWith(500);
     expect(ws.reportBatchProgress.mock.calls.length).toBeLessThanOrEqual(6);
     expect(ws.reportBatchProgress.mock.calls.every(([token]) => token === 7)).toBe(true);
-    expect(ws.finishBatch).toHaveBeenCalledWith(7, [{ path: 'f0.xml' }], { cancelled: false, skipped: 3 });
+    expect(ws.finishBatch).toHaveBeenCalledWith(7, [{ path: 'f0.xml' }], {
+      cancelled: false,
+      skipped: 3,
+    });
   });
 
   it('a cancelled run finishes as cancelled with the partial results', async () => {
@@ -63,6 +71,9 @@ describe('useBatchValidation', () => {
     });
     const { result } = renderHook(() => useBatchValidation());
     await result.current();
-    expect(ws.finishBatch).toHaveBeenCalledWith(8, [{ path: 'f0.xml' }], { cancelled: true, skipped: 0 });
+    expect(ws.finishBatch).toHaveBeenCalledWith(8, [{ path: 'f0.xml' }], {
+      cancelled: true,
+      skipped: 0,
+    });
   });
 });

@@ -19,7 +19,12 @@ afterEach(() => {
   openDropped.mockClear();
 });
 
-function dragEvent(type: 'dragover' | 'drop', types: string[], files: File[] = [], data: Record<string, string> = {}) {
+function dragEvent(
+  type: 'dragover' | 'drop',
+  types: string[],
+  files: File[] = [],
+  data: Record<string, string> = {},
+) {
   const event = new Event(type, { bubbles: true, cancelable: true }) as DragEvent;
   Object.defineProperty(event, 'dataTransfer', {
     value: { types, files, getData: (t: string) => data[t] ?? '', dropEffect: 'none' },
@@ -52,7 +57,9 @@ describe('WindowDropGuard', () => {
   it('a file dragged from the explorer onto another panel opens it', () => {
     render(<WindowDropGuard />);
     const pane = preview();
-    pane.dispatchEvent(dragEvent('drop', [INTERNAL_DRAG_TYPE], [], { [INTERNAL_DRAG_TYPE]: 'drag-7' }));
+    pane.dispatchEvent(
+      dragEvent('drop', [INTERNAL_DRAG_TYPE], [], { [INTERNAL_DRAG_TYPE]: 'drag-7' }),
+    );
     expect(openDropped).toHaveBeenCalledWith({ internalDragId: 'drag-7' });
     pane.remove();
   });
@@ -73,7 +80,9 @@ describe('WindowDropGuard', () => {
   it('opens drops that CodeMirror re-dispatches (one handler for the whole app)', () => {
     render(<WindowDropGuard />);
     const file = new File(['<a/>'], 'a.xml');
-    document.dispatchEvent(new CustomEvent(FILE_DROP_EVENT, { detail: { files: [file] }, bubbles: true }));
+    document.dispatchEvent(
+      new CustomEvent(FILE_DROP_EVENT, { detail: { files: [file] }, bubbles: true }),
+    );
     expect(openDropped).toHaveBeenCalledWith({ files: [file], internalDragId: undefined });
   });
 });

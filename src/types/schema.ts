@@ -36,18 +36,6 @@ export interface ContentItem {
   maxOccurs: number;
 }
 
-/**
- * Result of evaluating allowed children at a specific point.
- */
-export interface AllowedChild {
-  /** Element name */
-  name: string;
-  /** Whether this child is required (must appear) */
-  required: boolean;
-  /** How many more times this element can appear (-1 = unlimited) */
-  remaining: number;
-}
-
 // ============================================================================
 // Element and Attribute Types
 // ============================================================================

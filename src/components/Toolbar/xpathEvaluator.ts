@@ -31,7 +31,10 @@ export function convertToLocalNameXPath(expression: string): string {
   return rewriteUnprefixedNamesToLocalName(expression);
 }
 
-export function evaluateXPath(xmlContent: string, expression: string): { matches: XPathMatch[]; error: string | null } {
+export function evaluateXPath(
+  xmlContent: string,
+  expression: string,
+): { matches: XPathMatch[]; error: string | null } {
   if (!expression.trim()) {
     return { matches: [], error: null };
   }
@@ -83,7 +86,10 @@ export function evaluateXPath(xmlContent: string, expression: string): { matches
       const span = n ? locate(n) : null;
       if (!span) return { line: 1, column: 1 };
       // Elements are placed at their `<` (the span covers the name).
-      return { line: span.line, column: n!.nodeType === 2 ? span.column : Math.max(1, span.column - 1) };
+      return {
+        line: span.line,
+        column: n!.nodeType === 2 ? span.column : Math.max(1, span.column - 1),
+      };
     };
 
     for (let i = 0; i < result.snapshotLength; i++) {

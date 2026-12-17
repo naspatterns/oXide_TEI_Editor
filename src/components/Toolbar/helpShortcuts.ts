@@ -45,7 +45,13 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
     title: 'Edit',
     shortcuts: [
       { keys: 'Mod+Z', description: 'Undo', cm: 'Mod-z' },
-      { keys: 'Mod+Y', macKeys: 'Mod+Shift+Z', description: 'Redo', cm: 'Mod-y', cmMac: 'Mod-Shift-z' },
+      {
+        keys: 'Mod+Y',
+        macKeys: 'Mod+Shift+Z',
+        description: 'Redo',
+        cm: 'Mod-y',
+        cmMac: 'Mod-Shift-z',
+      },
       { keys: 'Mod+F', description: 'Find and replace (search panel)', cm: 'Mod-f' },
       { keys: 'Mod+G', description: 'Find next', cm: 'Mod-g' },
       { keys: 'Mod+Shift+G', description: 'Find previous', cm: 'Mod-g' },
@@ -63,8 +69,20 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
       { keys: 'Mod+[', description: 'Outdent line', cm: 'Mod-[' },
       { keys: 'Alt+↑', description: 'Move line up', cm: 'Alt-ArrowUp' },
       { keys: 'Alt+↓', description: 'Move line down', cm: 'Alt-ArrowDown' },
-      { keys: 'Ctrl+Shift+[', macKeys: 'Mod+Alt+[', description: 'Fold block', cm: 'Ctrl-Shift-[', cmMac: 'Cmd-Alt-[' },
-      { keys: 'Ctrl+Shift+]', macKeys: 'Mod+Alt+]', description: 'Unfold block', cm: 'Ctrl-Shift-]', cmMac: 'Cmd-Alt-]' },
+      {
+        keys: 'Ctrl+Shift+[',
+        macKeys: 'Mod+Alt+[',
+        description: 'Fold block',
+        cm: 'Ctrl-Shift-[',
+        cmMac: 'Cmd-Alt-[',
+      },
+      {
+        keys: 'Ctrl+Shift+]',
+        macKeys: 'Mod+Alt+]',
+        description: 'Unfold block',
+        cm: 'Ctrl-Shift-]',
+        cmMac: 'Cmd-Alt-]',
+      },
     ],
   },
   {

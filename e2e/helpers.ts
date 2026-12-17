@@ -39,6 +39,31 @@ export async function openDocument(page: Page, fileName: string, content: string
   ).toHaveAttribute('aria-selected', 'true');
 }
 
+/**
+ * Ids of the uploaded schemas in the app's IndexedDB store (idb-keyval
+ * 'keyval-store'). Poll it before a reload that must see a stored change: a
+ * reload aborts an IndexedDB transaction that has not committed yet.
+ */
+export const storedSchemaIds = (page: Page): Promise<string[]> =>
+  page.evaluate(
+    () =>
+      new Promise<string[]>((resolve, reject) => {
+        const open = indexedDB.open('keyval-store');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const request = open.result
+            .transaction('keyval')
+            .objectStore('keyval')
+            .get('tei-editor-custom-schemas');
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            open.result.close();
+            resolve(((request.result ?? []) as Array<{ id: string }>).map((s) => s.id));
+          };
+        };
+      }),
+  );
+
 export const statusBar = (page: Page) => page.getByRole('status', { name: 'Editor status' });
 
 /**

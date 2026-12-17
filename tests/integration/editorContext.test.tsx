@@ -142,8 +142,8 @@ describe('setTabCursor — id-targeted cursor persist (#13)', () => {
     act(() => result.current.setTabCursor(idA, 42, 7));
 
     const docs = result.current.multiTabState.openDocuments;
-    const a = docs.find(d => d.id === idA)!;
-    const b = docs.find(d => d.id === docB.id)!;
+    const a = docs.find((d) => d.id === idA)!;
+    const b = docs.find((d) => d.id === docB.id)!;
     expect(a.cursorLine).toBe(42);
     expect(a.cursorColumn).toBe(7);
     // The active tab B must be untouched.

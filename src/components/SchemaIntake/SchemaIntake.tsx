@@ -70,7 +70,8 @@ function describeLoadedSchema(info: SchemaInfo, appliedTo: number): string {
  */
 export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
   const { schemasById, registerCustomSchema, loadSchematron, customSchemasRestored } = useSchema();
-  const { multiTabState, openFileAsTab, setDocumentSchemaId, setActiveTab, requestReveal } = useEditor();
+  const { multiTabState, openFileAsTab, setDocumentSchemaId, setActiveTab, requestReveal } =
+    useEditor();
   const { state: workspace } = useWorkspace();
   const toast = useToast();
 
@@ -114,11 +115,11 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
       if (classifySchemaFile(text, fileName) === 'schematron') {
         try {
           const rules = loadSchematron(text, fileName.replace(/\.(sch|xml)$/i, ''));
-          toast.success(`Rules loaded: ${rules.name} — ${formatRuleSetCounts(summarizeSchematron(rules))}`);
-        } catch (err) {
-          setNotice(
-            t('intake.rulesUnreadable', fileName, err instanceof Error ? err.message : ''),
+          toast.success(
+            `Rules loaded: ${rules.name} — ${formatRuleSetCounts(summarizeSchematron(rules))}`,
           );
+        } catch (err) {
+          setNotice(t('intake.rulesUnreadable', fileName, err instanceof Error ? err.message : ''));
         }
         return null;
       }
@@ -149,7 +150,11 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
         setNotice(
           err instanceof SchemaLoadError
             ? err.message
-            : t('intake.schemaUnreadable', fileName, err instanceof Error ? err.message : t('intake.unknownError')),
+            : t(
+                'intake.schemaUnreadable',
+                fileName,
+                err instanceof Error ? err.message : t('intake.unknownError'),
+              ),
         );
         return null;
       }
@@ -206,8 +211,14 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
           const text = await read(node);
           if (isRelaxNgSchema(text, node.name)) {
             if (registered) {
-              const companions = await collectWorkspaceSchemaFiles(latest.current.fileTree, node.path, text, read);
-              if (registered.sourceFingerprint === schemaSourceFingerprint(text, companions)) return;
+              const companions = await collectWorkspaceSchemaFiles(
+                latest.current.fileTree,
+                node.path,
+                text,
+                read,
+              );
+              if (registered.sourceFingerprint === schemaSourceFingerprint(text, companions))
+                return;
             }
             await loadSchemaText(text, node.name, {
               assign: 'none',
@@ -235,7 +246,12 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
 
   /** Open as a document tab; the new tab's id, or null for a schema file. */
   const openDocumentTab = useCallback(
-    (content: string, fileName: string, fileHandle: FileSystemFileHandle | null, filePath: string | null): string | null => {
+    (
+      content: string,
+      fileName: string,
+      fileHandle: FileSystemFileHandle | null,
+      filePath: string | null,
+    ): string | null => {
       if (isRelaxNgSchema(content, fileName)) {
         setPendingSchemaFiles((queue) => [...queue, { content, fileName, fileHandle, filePath }]);
         return null;
@@ -248,7 +264,8 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
   );
 
   const openDocument = useCallback<SchemaIntakeContextValue['openDocument']>(
-    (content, fileName, fileHandle, filePath) => openDocumentTab(content, fileName, fileHandle, filePath) !== null,
+    (content, fileName, fileHandle, filePath) =>
+      openDocumentTab(content, fileName, fileHandle, filePath) !== null,
     [openDocumentTab],
   );
 
@@ -288,7 +305,8 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
         const why =
           kind === 'schematron'
             ? t('intake.schematronInSet', file.path)
-            : (explainUnusableSchemaFile(kind, file.path)?.message ?? t('intake.notASchema', file.path));
+            : (explainUnusableSchemaFile(kind, file.path)?.message ??
+              t('intake.notASchema', file.path));
         setNotice(t('intake.setNotLoaded', why));
         return;
       }
@@ -369,9 +387,7 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
         try {
           files.push({ path: file.name, text: await file.text() });
         } catch (err) {
-          setNotice(
-            t('intake.fileUnreadable', file.name, err instanceof Error ? err.message : ''),
-          );
+          setNotice(t('intake.fileUnreadable', file.name, err instanceof Error ? err.message : ''));
           input.value = '';
           return;
         }

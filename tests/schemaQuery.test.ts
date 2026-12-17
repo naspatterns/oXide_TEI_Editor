@@ -25,11 +25,7 @@ const SCHEMA = buildSchema([
   {
     name: 'p',
     children: ['hi', 'foreign', 'note'],
-    attributes: [
-      { name: 'xml:id' },
-      { name: 'rend' },
-      { name: 'type', required: true },
-    ],
+    attributes: [{ name: 'xml:id' }, { name: 'rend' }, { name: 'type', required: true }],
   },
   {
     name: 'note',
@@ -55,11 +51,7 @@ describe('schemaQuery', () => {
   });
 
   it('getAttributes returns the element attributes or empty', () => {
-    expect(getAttributes(SCHEMA, 'p').map((a) => a.name)).toEqual([
-      'xml:id',
-      'rend',
-      'type',
-    ]);
+    expect(getAttributes(SCHEMA, 'p').map((a) => a.name)).toEqual(['xml:id', 'rend', 'type']);
     expect(getAttributes(SCHEMA, 'unknown')).toEqual([]);
   });
 
@@ -70,11 +62,7 @@ describe('schemaQuery', () => {
   });
 
   it('getAttribute looks up a single attribute on an element', () => {
-    expect(getAttribute(SCHEMA, 'note', 'place')?.values).toEqual([
-      'foot',
-      'end',
-      'margin',
-    ]);
+    expect(getAttribute(SCHEMA, 'note', 'place')?.values).toEqual(['foot', 'end', 'margin']);
     expect(getAttribute(SCHEMA, 'note', 'missing')).toBeUndefined();
   });
 

@@ -6,13 +6,7 @@
  */
 
 import { useReducer, useCallback, useMemo, type ReactNode } from 'react';
-import type {
-  AIState,
-  AIMessage,
-  AuthStatus,
-  AIProvider,
-  XMLContext,
-} from './types';
+import type { AIState, AIMessage, XMLContext } from './types';
 import { getProvider } from './providers';
 import { parseAIResponse } from './utils/responseParser';
 import { t } from '../i18n/i18n';
@@ -33,9 +27,6 @@ const initialState: AIState = {
 // ─── Actions ───
 
 type Action =
-  | { type: 'SET_AUTH_STATUS'; status: AuthStatus }
-  | { type: 'SET_PROVIDER'; provider: AIProvider }
-  | { type: 'SET_USER'; user: AIState['user'] }
   | { type: 'ADD_MESSAGE'; message: AIMessage }
   | { type: 'UPDATE_MESSAGE'; id: string; updates: Partial<AIMessage> }
   | { type: 'SET_LOADING'; isLoading: boolean }
@@ -45,15 +36,6 @@ type Action =
 
 function reducer(state: AIState, action: Action): AIState {
   switch (action.type) {
-    case 'SET_AUTH_STATUS':
-      return { ...state, authStatus: action.status };
-
-    case 'SET_PROVIDER':
-      return { ...state, provider: action.provider };
-
-    case 'SET_USER':
-      return { ...state, user: action.user };
-
     case 'ADD_MESSAGE':
       return { ...state, messages: [...state.messages, action.message] };
 
@@ -123,10 +105,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
         const provider = getProvider(state.provider);
 
         // Send request
-        const response = await provider.chat(
-          [...state.messages, userMessage],
-          context,
-        );
+        const response = await provider.chat([...state.messages, userMessage], context);
 
         // Parse response for actions
         const { content: parsedContent, actions } = parseAIResponse(response);

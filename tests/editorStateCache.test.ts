@@ -18,14 +18,22 @@ const extensions = [history(), codeFolding()];
 
 function edited(text: string, insert: string, at: number) {
   let state = EditorState.create({ doc: text, extensions });
-  state = state.update({ changes: { from: at, insert }, selection: { anchor: at + insert.length } }).state;
+  state = state.update({
+    changes: { from: at, insert },
+    selection: { anchor: at + insert.length },
+  }).state;
   return state;
 }
 
 /** Run `undo` on a state without a view. */
 function undone(state: EditorState): EditorState {
   let next = state;
-  undo({ state, dispatch: (tr) => { next = tr.state; } });
+  undo({
+    state,
+    dispatch: (tr) => {
+      next = tr.state;
+    },
+  });
   return next;
 }
 

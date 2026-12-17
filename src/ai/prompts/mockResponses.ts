@@ -527,12 +527,16 @@ Or use the **Quick Actions** buttons below.`,
 /**
  * Get a mock response based on user input and context.
  */
-export function getMockResponse(userMessage: string, _context: XMLContext, locale: Locale = getLocale()): string {
+export function getMockResponse(
+  userMessage: string,
+  _context: XMLContext,
+  locale: Locale = getLocale(),
+): string {
   const lowerMessage = userMessage.toLowerCase();
 
   // Find matching pattern
   for (const pattern of RESPONSE_PATTERNS) {
-    if (pattern.keywords.some(kw => lowerMessage.includes(kw.toLowerCase()))) {
+    if (pattern.keywords.some((kw) => lowerMessage.includes(kw.toLowerCase()))) {
       return pattern[locale];
     }
   }

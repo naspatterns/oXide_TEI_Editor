@@ -35,11 +35,12 @@ beforeAll(() => {
   // Range#getClientRects, which jsdom does not implement. Stub it so the real
   // handler runs to completion instead of throwing past our probe.
   if (!Range.prototype.getClientRects) {
-    Range.prototype.getClientRects = () => ({
-      length: 0,
-      item: () => null,
-      [Symbol.iterator]: function* () {},
-    }) as unknown as DOMRectList;
+    Range.prototype.getClientRects = () =>
+      ({
+        length: 0,
+        item: () => null,
+        [Symbol.iterator]: function* () {},
+      }) as unknown as DOMRectList;
     Range.prototype.getBoundingClientRect = () => new DOMRect();
   }
 });

@@ -183,11 +183,7 @@ function ToastNotification({ toast, onDismiss }: ToastNotificationProps) {
           {toast.action.label}
         </button>
       )}
-      <button
-        className="toast-close"
-        onClick={handleDismiss}
-        aria-label="Dismiss notification"
-      >
+      <button className="toast-close" onClick={handleDismiss} aria-label="Dismiss notification">
         ×
       </button>
     </div>

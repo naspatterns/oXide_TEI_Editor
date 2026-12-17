@@ -46,7 +46,13 @@
 import type { ValidationError } from '../types/schema';
 import { createNodeLocator, type SourceSpan } from './xmlTokenizer';
 import { rewriteUnprefixedNamesToLocalName, splitTopLevelUnion } from './xpathLocalName';
-import { analyzeXPath, rewriteCurrent, substituteVariables, variablesOf, xpath1Literal } from './xpathAnalysis';
+import {
+  analyzeXPath,
+  rewriteCurrent,
+  substituteVariables,
+  variablesOf,
+  xpath1Literal,
+} from './xpathAnalysis';
 import {
   getXPath2Engine,
   getXPath2EngineSnapshot,
@@ -172,7 +178,16 @@ const XML_NS = 'http://www.w3.org/XML/1998/namespace';
 const CURRENT_VAR = 'oxide-current';
 const XPATH2_BUILTIN_PREFIXES = new Set(['xs', 'fn', 'math', 'map', 'array', 'err', 'local']);
 const XPATH1_BINDINGS = new Set(['xslt', 'xslt1', 'xpath', 'xpath1', 'exslt']);
-const XPATH2_BINDINGS = new Set(['xslt2', 'xslt3', 'xpath2', 'xpath3', 'xpath31', 'xquery', 'xquery3', 'xquery31']);
+const XPATH2_BINDINGS = new Set([
+  'xslt2',
+  'xslt3',
+  'xpath2',
+  'xpath3',
+  'xpath31',
+  'xquery',
+  'xquery3',
+  'xquery31',
+]);
 
 /** True for a Schematron element of the given local name (namespace-tolerant). */
 function isSch(el: Element, local: string): boolean {
@@ -211,7 +226,11 @@ function mapRoleToSeverity(role: string | null, kind: 'assert' | 'report'): 'err
  * Parse a Schematron document into an executable schema.
  * Throws with a readable message when the input is not usable.
  */
-export function parseSchematron(schXml: string, name: string, options: SchematronParseOptions = {}): SchematronSchema {
+export function parseSchematron(
+  schXml: string,
+  name: string,
+  options: SchematronParseOptions = {},
+): SchematronSchema {
   const doc = new DOMParser().parseFromString(schXml, 'application/xml');
   if (doc.querySelector('parsererror')) {
     throw new Error('Not well-formed XML');
@@ -270,7 +289,11 @@ export function extractEmbeddedSchematron(rngXml: string, name: string): Schemat
 
   const skips: SchematronSkip[] = [];
   for (const inc of all.filter((el) => el.localName === 'include')) {
-    skips.push({ where: `include '${inc.getAttribute('href') ?? ''}'`, reason: 'included file is not available inside a RELAX NG schema', count: 0 });
+    skips.push({
+      where: `include '${inc.getAttribute('href') ?? ''}'`,
+      reason: 'included file is not available inside a RELAX NG schema',
+      count: 0,
+    });
   }
   const schemaEl = all.find((el) => el.localName === 'schema');
   const isTop = (el: Element) => {
@@ -288,7 +311,12 @@ export function extractEmbeddedSchematron(rngXml: string, name: string): Schemat
     phases: all.filter((el) => el.localName === 'phase'),
     patternEls: all.filter((el) => el.localName === 'pattern'),
     // A rule embedded without its own <pattern> forms a pattern by itself.
-    looseRules: all.filter((el) => el.localName === 'rule' && !(el.parentElement && isSch(el.parentElement, 'pattern')) && !(el.parentElement && isSch(el.parentElement, 'rules'))),
+    looseRules: all.filter(
+      (el) =>
+        el.localName === 'rule' &&
+        !(el.parentElement && isSch(el.parentElement, 'pattern')) &&
+        !(el.parentElement && isSch(el.parentElement, 'rules')),
+    ),
     all,
     skips,
   });
@@ -340,7 +368,11 @@ function resolveIncludes(
       continue;
     }
     let target: Element | null = incDoc.documentElement;
-    if (fragment) target = Array.from(incDoc.getElementsByTagName('*')).find((e) => e.getAttribute('id') === fragment) ?? null;
+    if (fragment)
+      target =
+        Array.from(incDoc.getElementsByTagName('*')).find(
+          (e) => e.getAttribute('id') === fragment,
+        ) ?? null;
     if (!target) {
       fail(`no element with id '${fragment}' in the included file`);
       continue;
@@ -388,7 +420,9 @@ function substituteParams(text: string, params: Map<string, string> | null): str
   while (i < text.length) {
     if (text[i] === '$') {
       // Longest name first; a following '.' ends the name (sentence text).
-      const hit = names.find((n) => text.startsWith(n, i + 1) && !/[\w\-·\p{L}]/u.test(text[i + 1 + n.length] ?? ''));
+      const hit = names.find(
+        (n) => text.startsWith(n, i + 1) && !/[\w\-·\p{L}]/u.test(text[i + 1 + n.length] ?? ''),
+      );
       if (hit !== undefined) {
         out += params.get(hit);
         i += 1 + hit.length;
@@ -402,7 +436,8 @@ function substituteParams(text: string, params: Map<string, string> | null): str
 }
 
 function nativeCompileCheck(nsMap: Record<string, string>): (expr: string) => boolean {
-  if (typeof document === 'undefined' || typeof document.createExpression !== 'function') return () => true;
+  if (typeof document === 'undefined' || typeof document.createExpression !== 'function')
+    return () => true;
   const resolver = makeNativeResolver(nsMap);
   const compiles = (expr: string): boolean => {
     try {
@@ -418,7 +453,9 @@ function nativeCompileCheck(nsMap: Record<string, string>): (expr: string) => bo
   return usable ? compiles : () => true;
 }
 
-function makeNativeResolver(nsMap: Record<string, string>): (prefix: string | null) => string | null {
+function makeNativeResolver(
+  nsMap: Record<string, string>,
+): (prefix: string | null) => string | null {
   return (prefix) => {
     if (!prefix) return null;
     return nsMap[prefix] ?? (prefix === 'tei' ? TEI_NS : prefix === 'xml' ? XML_NS : null);
@@ -426,7 +463,10 @@ function makeNativeResolver(nsMap: Record<string, string>): (prefix: string | nu
 }
 
 const QNAME = String.raw`(?:[\p{L}_][\p{L}\p{N}_.\-·]*:)?[\p{L}_][\p{L}\p{N}_.\-·]*`;
-const HEAD_STEP = new RegExp(String.raw`^\s*(?:\(\s*(${QNAME}(?:\s*\|\s*${QNAME})*)\s*\)|(${QNAME}))\s*(?:[\[/]|$)`, 'u');
+const HEAD_STEP = new RegExp(
+  String.raw`^\s*(?:\(\s*(${QNAME}(?:\s*\|\s*${QNAME})*)\s*\)|(${QNAME}))\s*(?:[\[/]|$)`,
+  'u',
+);
 
 /**
  * The element names a context must start from: for `tei:p[…]/x | (a|b)/c`
@@ -459,21 +499,33 @@ function build(input: BuildInput): SchematronSchema {
   const { nsMap, skips } = input;
   const qb = input.queryBinding?.trim().toLowerCase() || null;
   const semantics: QuerySemantics = qb && XPATH2_BINDINGS.has(qb) ? '2.0' : '1.0';
-  const bindingLabel = input.queryBinding ? `queryBinding="${input.queryBinding}"` : 'no queryBinding';
+  const bindingLabel = input.queryBinding
+    ? `queryBinding="${input.queryBinding}"`
+    : 'no queryBinding';
   const unknownBinding = qb !== null && !XPATH1_BINDINGS.has(qb) && !XPATH2_BINDINGS.has(qb);
   const compiles = nativeCompileCheck(nsMap);
   let needsXPath2 = false;
 
   const prefixDeclared = (p: string) =>
-    p in nsMap || p === 'xml' || p === 'tei' || (semantics === '2.0' && XPATH2_BUILTIN_PREFIXES.has(p));
+    p in nsMap ||
+    p === 'xml' ||
+    p === 'tei' ||
+    (semantics === '2.0' && XPATH2_BUILTIN_PREFIXES.has(p));
 
   /** Compile one expression in a scope; returns the expression or a skip reason. */
-  const compile = (source: string, scope: Scope, opts: { context?: boolean } = {}): { expr?: SchematronExpr; skip?: string } => {
+  const compile = (
+    source: string,
+    scope: Scope,
+    opts: { context?: boolean } = {},
+  ): { expr?: SchematronExpr; skip?: string } => {
     const text = opts.context ? contextToXPath(source) : source;
     const a = analyzeXPath(text);
     if (unknownBinding) return { skip: `unknown queryBinding '${input.queryBinding}'` };
     const undeclared = a.prefixes.find((p) => !prefixDeclared(p));
-    if (undeclared) return { skip: `namespace prefix '${undeclared}' is not declared (add <ns prefix="${undeclared}" uri="…"/>)` };
+    if (undeclared)
+      return {
+        skip: `namespace prefix '${undeclared}' is not declared (add <ns prefix="${undeclared}" uri="…"/>)`,
+      };
 
     const local = semantics === '2.0' ? locallyBound(text) : new Set<string>();
     const refs = variablesOf(text).filter((v) => !local.has(v));
@@ -484,7 +536,8 @@ function build(input: BuildInput): SchematronSchema {
       const info = scope.get(v);
       if (!info) return `variable $${v} is not defined`;
       if (info.let.skip) return `uses variable $${v}, which cannot be evaluated (${info.let.skip})`;
-      if (semantics === '1.0' && info.nodes) return `variable $${v} holds nodes; XPath 1.0 rule sets can only use string, number or boolean variables`;
+      if (semantics === '1.0' && info.nodes)
+        return `variable $${v} holds nodes; XPath 1.0 rule sets can only use string, number or boolean variables`;
       for (const dep of info.let.expr?.vars ?? []) {
         const r = visit(dep);
         if (r) return r;
@@ -508,17 +561,29 @@ function build(input: BuildInput): SchematronSchema {
     if (semantics === '1.0') {
       if (!a.xpath1) {
         // key(), document()… are XSLT, not XPath: no engine here has them.
-        if (a.notXPath1Reason?.includes('XSLT function')) return { skip: `${a.notXPath1Reason}, which is not supported` };
+        if (a.notXPath1Reason?.includes('XSLT function'))
+          return { skip: `${a.notXPath1Reason}, which is not supported` };
         return { skip: `${a.notXPath1Reason}; the rule set uses XPath 1.0 (${bindingLabel})` };
       }
       const probe = substituteVariables(text, new Map(ordered.map((v) => [v, "''"])));
-      if (!compiles(probe)) return { skip: "the browser's XPath 1.0 engine rejects this expression" };
-      return { expr: { source, engine: 'native', code: text, vars: ordered, nodes: a.type?.kind === 'nodes' } };
+      if (!compiles(probe))
+        return { skip: "the browser's XPath 1.0 engine rejects this expression" };
+      return {
+        expr: {
+          source,
+          engine: 'native',
+          code: text,
+          vars: ordered,
+          nodes: a.type?.kind === 'nodes',
+        },
+      };
     }
 
     // XPath 2.0 semantics.
     if (a.xpath1 && a.sameIn2 && refs.length === 0 && !a.usesCurrent && compiles(text)) {
-      return { expr: { source, engine: 'native', code: text, vars: [], nodes: a.type?.kind === 'nodes' } };
+      return {
+        expr: { source, engine: 'native', code: text, vars: [], nodes: a.type?.kind === 'nodes' },
+      };
     }
     needsXPath2 = true;
     let code = a.usesCurrent ? rewriteCurrent(text, CURRENT_VAR) : text;
@@ -527,14 +592,21 @@ function build(input: BuildInput): SchematronSchema {
         const info = scope.get(v)!;
         const src = info.let.expr!.source;
         const value = src.includes('current()') ? rewriteCurrent(src, CURRENT_VAR) : src;
-        return info.let.scope === 'global' ? `$${v} := (root(.) ! (${value}))` : `$${v} := (${value})`;
+        return info.let.scope === 'global'
+          ? `$${v} := (root(.) ! (${value}))`
+          : `$${v} := (${value})`;
       });
       code = `let ${bindings.join(', ')} return (${code})`;
     }
     return { expr: { source, engine: 'xpath2', code, vars: [], nodes: false } };
   };
 
-  const makeLet = (el: Element, scope: Scope, level: 'global' | 'rule', params: Map<string, string> | null): LetInfo | null => {
+  const makeLet = (
+    el: Element,
+    scope: Scope,
+    level: 'global' | 'rule',
+    params: Map<string, string> | null,
+  ): LetInfo | null => {
     const name = el.getAttribute('name');
     if (!name) return null;
     const value = el.getAttribute('value');
@@ -550,13 +622,21 @@ function build(input: BuildInput): SchematronSchema {
         let_.expr = r.expr;
         const a = analyzeXPath(text);
         nodes = !!a.xpath1 && a.type?.kind === 'nodes';
-        if (semantics === '1.0' && nodes) let_.skip = 'its value is a node-set; XPath 1.0 rule sets can only use string, number or boolean variables';
+        if (semantics === '1.0' && nodes)
+          let_.skip =
+            'its value is a node-set; XPath 1.0 rule sets can only use string, number or boolean variables';
       }
     }
     return { let: let_, nodes };
   };
 
-  const addLets = (els: Element[], scope: Scope, level: 'global' | 'rule', params: Map<string, string> | null, out?: SchematronLet[]) => {
+  const addLets = (
+    els: Element[],
+    scope: Scope,
+    level: 'global' | 'rule',
+    params: Map<string, string> | null,
+    out?: SchematronLet[],
+  ) => {
     for (const el of els) {
       const info = makeLet(el, scope, level, params);
       if (!info) continue;
@@ -581,7 +661,9 @@ function build(input: BuildInput): SchematronSchema {
       phaseProblem = `the default phase '${dp}' is not defined`;
     } else {
       phase = dp;
-      activePatterns = new Set(childrenOf(phaseEl, 'active').map((a) => a.getAttribute('pattern') ?? ''));
+      activePatterns = new Set(
+        childrenOf(phaseEl, 'active').map((a) => a.getAttribute('pattern') ?? ''),
+      );
       addLets(childrenOf(phaseEl, 'let'), globalScope, 'global', null, schemaLets);
     }
   }
@@ -627,7 +709,12 @@ function build(input: BuildInput): SchematronSchema {
     return n;
   };
 
-  const buildPattern = (patternEl: Element | null, ruleEls: Element[], params: Map<string, string> | null, id: string | null) => {
+  const buildPattern = (
+    patternEl: Element | null,
+    ruleEls: Element[],
+    params: Map<string, string> | null,
+    id: string | null,
+  ) => {
     patternNo++;
     const label = id ? `pattern '${id}'` : `pattern ${patternNo}`;
     if (phaseProblem) {
@@ -637,7 +724,12 @@ function build(input: BuildInput): SchematronSchema {
     }
     if (activePatterns && !(id && activePatterns.has(id))) {
       const n = countAssertions(ruleEls);
-      if (n > 0) skips.push({ where: label, reason: `phase not selected (the rule set runs phase '${phase}')`, count: n });
+      if (n > 0)
+        skips.push({
+          where: label,
+          reason: `phase not selected (the rule set runs phase '${phase}')`,
+          count: n,
+        });
       return;
     }
     const scope: Scope = new Map(globalScope);
@@ -666,7 +758,9 @@ function build(input: BuildInput): SchematronSchema {
         rules.push(rule);
         continue;
       }
-      const assertionEls = children.filter((c) => (isSch(c, 'assert') || isSch(c, 'report')) && c.getAttribute('test') !== null);
+      const assertionEls = children.filter(
+        (c) => (isSch(c, 'assert') || isSch(c, 'report')) && c.getAttribute('test') !== null,
+      );
 
       if (blocked) {
         rule.skip = blocked;
@@ -679,7 +773,14 @@ function build(input: BuildInput): SchematronSchema {
       }
 
       const ruleScope: Scope = new Map(scope);
-      if (!rule.skip) addLets(children.filter((c) => isSch(c, 'let')), ruleScope, 'rule', params, rule.lets);
+      if (!rule.skip)
+        addLets(
+          children.filter((c) => isSch(c, 'let')),
+          ruleScope,
+          'rule',
+          params,
+          rule.lets,
+        );
       const ruleRole = ruleEl.getAttribute('role') ?? patternRole;
 
       let skippedHere = 0;
@@ -723,7 +824,8 @@ function build(input: BuildInput): SchematronSchema {
         // the rules after it: say why.
         skips.push({ where, reason: rule.skip, count: 0 });
       }
-      if (skippedHere > 0) for (const [reason, count] of reasons) skips.push({ where, reason, count });
+      if (skippedHere > 0)
+        for (const [reason, count] of reasons) skips.push({ where, reason, count });
       rules.push(rule);
     }
     patterns.push({ label, lets: patternLets, rules });
@@ -737,7 +839,11 @@ function build(input: BuildInput): SchematronSchema {
       const template = abstractPatterns.get(isA);
       if (!template) {
         patternNo++;
-        skips.push({ where: id ? `pattern '${id}'` : `pattern ${patternNo}`, reason: `is-a names an unknown abstract pattern '${isA}'`, count: 0 });
+        skips.push({
+          where: id ? `pattern '${id}'` : `pattern ${patternNo}`,
+          reason: `is-a names an unknown abstract pattern '${isA}'`,
+          count: 0,
+        });
         continue;
       }
       const params = new Map<string, string>();
@@ -773,7 +879,8 @@ function build(input: BuildInput): SchematronSchema {
 function flattenMessage(el: Element): string {
   let out = '';
   for (const node of Array.from(el.childNodes)) {
-    if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) out += node.textContent ?? '';
+    if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE)
+      out += node.textContent ?? '';
     else if (node.nodeType === Node.ELEMENT_NODE) {
       const child = node as Element;
       if (isSch(child, 'name')) out += '<name>';
@@ -826,7 +933,8 @@ export function contextToXPath(context: string): string {
       if (branch.startsWith('/')) return branch;
       if (branch.startsWith('(')) {
         const close = matchingParen(branch, 0);
-        if (close > 0) return `(${contextToXPath(branch.slice(1, close))})${branch.slice(close + 1)}`;
+        if (close > 0)
+          return `(${contextToXPath(branch.slice(1, close))})${branch.slice(close + 1)}`;
       }
       if (/^(id|key|doc|document|root)\s*\(/.test(branch)) return branch;
       return `//${branch}`;
@@ -873,9 +981,11 @@ function forEachExpr(schema: SchematronSchema, visit: (e: SchematronExpr) => voi
 }
 
 function describeStaticError(message: string): string {
-  const first = message.split('\n').find((l) => /XP[SD]T\d{4}|XPST/.test(l)) ?? message.split('\n')[0];
+  const first =
+    message.split('\n').find((l) => /XP[SD]T\d{4}|XPST/.test(l)) ?? message.split('\n')[0];
   const fn = /XPST0017: Function Q\{[^}]*\}([\w.-]+) with arity of (\d+)/.exec(first);
-  if (fn) return `function ${fn[1]}() with ${fn[2]} argument${fn[2] === '1' ? '' : 's'} is not available`;
+  if (fn)
+    return `function ${fn[1]}() with ${fn[2]} argument${fn[2] === '1' ? '' : 's'} is not available`;
   if (first.startsWith('XPST0003')) return 'XPath syntax not supported by the XPath 2.0 engine';
   if (first.startsWith('XPST0081')) return 'a namespace prefix is not declared';
   if (first.startsWith('XPST0008')) return 'a variable is not defined';
@@ -888,7 +998,9 @@ function describeStaticError(message: string): string {
  * syntax the engine lacks — become skips with their reason). Safe to call
  * on every lint pass; cheap after the first.
  */
-export async function prepareSchematron(schema: SchematronSchema | null | undefined): Promise<void> {
+export async function prepareSchematron(
+  schema: SchematronSchema | null | undefined,
+): Promise<void> {
   if (!schema || !schema.needsXPath2 || staticFailures.has(schema)) return;
   const fx = await loadXPath2Engine();
   if (!fx || staticFailures.has(schema)) return;
@@ -897,12 +1009,20 @@ export async function prepareSchematron(schema: SchematronSchema | null | undefi
   forEachExpr(schema, (e) => {
     if (e.engine !== 'xpath2' || failures.has(e.code)) return;
     try {
-      fx.evaluateXPath(e.code, probe.documentElement, null, { [CURRENT_VAR]: probe.documentElement }, fx.evaluateXPath.ANY_TYPE, {
-        namespaceResolver: makeNativeResolver(schema.nsMap) as (p: string) => string | null,
-      });
+      fx.evaluateXPath(
+        e.code,
+        probe.documentElement,
+        null,
+        { [CURRENT_VAR]: probe.documentElement },
+        fx.evaluateXPath.ANY_TYPE,
+        {
+          namespaceResolver: makeNativeResolver(schema.nsMap) as (p: string) => string | null,
+        },
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (/^\s*XPST\d{4}|\bXPST\d{4}[:,]/.test(msg) && !/XPST0008, The variable oxide/.test(msg)) failures.set(e.code, describeStaticError(msg));
+      if (/^\s*XPST\d{4}|\bXPST\d{4}[:,]/.test(msg) && !/XPST0008, The variable oxide/.test(msg))
+        failures.set(e.code, describeStaticError(msg));
     }
   });
   staticFailures.set(schema, failures);
@@ -935,7 +1055,11 @@ export interface SchematronSummary {
 }
 
 /** Expressions a test needs: contexts of its rule and of earlier rules, lets, the test. */
-function testRequirements(pattern: SchematronPattern, ruleIndex: number, test: SchematronTest): SchematronExpr[] {
+function testRequirements(
+  pattern: SchematronPattern,
+  ruleIndex: number,
+  test: SchematronTest,
+): SchematronExpr[] {
   const req: SchematronExpr[] = [];
   for (let i = 0; i <= ruleIndex; i++) {
     const c = pattern.rules[i].contextExpr;
@@ -967,14 +1091,19 @@ export function summarizeSchematron(schema: SchematronSchema): SchematronSummary
       for (const t of r.tests) {
         if (t.skip) continue;
         const req = testRequirements(p, ri, t);
-        const failed = req.map((e) => (e.engine === 'xpath2' ? failures?.get(e.code) : undefined)).find((x) => x !== undefined);
+        const failed = req
+          .map((e) => (e.engine === 'xpath2' ? failures?.get(e.code) : undefined))
+          .find((x) => x !== undefined);
         if (failed) {
           add(r.where, failed);
           continue;
         }
         if (req.some((e) => e.engine === 'xpath2')) {
           if (snap.status === 'failed') {
-            add(r.where, `the XPath 2.0 engine could not be loaded (${snap.error ?? 'unknown error'})`);
+            add(
+              r.where,
+              `the XPath 2.0 engine could not be loaded (${snap.error ?? 'unknown error'})`,
+            );
             continue;
           }
           if (!failures) pending++;
@@ -993,7 +1122,13 @@ export function summarizeSchematron(schema: SchematronSchema): SchematronSummary
     skips,
     pending,
     needsXPath2: schema.needsXPath2,
-    engineStatus: !schema.needsXPath2 ? 'not-needed' : snap.status === 'ready' ? 'ready' : snap.status === 'failed' ? 'failed' : 'loading',
+    engineStatus: !schema.needsXPath2
+      ? 'not-needed'
+      : snap.status === 'ready'
+        ? 'ready'
+        : snap.status === 'failed'
+          ? 'failed'
+          : 'loading',
     engineError: snap.error,
   };
 }
@@ -1096,11 +1231,14 @@ class SchematronRun {
       if (this.unavailable(rule.contextExpr)) return;
       let matched: Node[];
       try {
-        matched = this.cannotMatch(rule.context) ? [] : this.selectNodes(rule.contextExpr, this.doc);
+        matched = this.cannotMatch(rule.context)
+          ? []
+          : this.selectNodes(rule.contextExpr, this.doc);
       } catch (err) {
         // The rest of the pattern cannot be checked faithfully.
         let n = 0;
-        for (let k = ri; k < pattern.rules.length; k++) n += pattern.rules[k].tests.filter((t) => !t.skip).length;
+        for (let k = ri; k < pattern.rules.length; k++)
+          n += pattern.rules[k].tests.filter((t) => !t.skip).length;
         this.skipRuntime(`context '${rule.context}' could not be evaluated (${errorText(err)})`, n);
         return;
       }
@@ -1141,7 +1279,11 @@ class SchematronRun {
       try {
         value = this.evalBoolean(t.expr, node, rule, ruleValues);
       } catch (err) {
-        this.skipRuntime(err instanceof SkipSignal ? err.message : `'${t.test}' raised an error (${errorText(err)})`);
+        this.skipRuntime(
+          err instanceof SkipSignal
+            ? err.message
+            : `'${t.test}' raised an error (${errorText(err)})`,
+        );
         continue;
       }
       const fired = t.kind === 'assert' ? !value : value;
@@ -1175,7 +1317,12 @@ class SchematronRun {
   }
 
   /** Native expression text with this node's variable values written in. */
-  private nativeText(e: SchematronExpr, rule: SchematronRule | null, node: Node, ruleValues: Map<string, NativeValue>): string {
+  private nativeText(
+    e: SchematronExpr,
+    rule: SchematronRule | null,
+    node: Node,
+    ruleValues: Map<string, NativeValue>,
+  ): string {
     const code = this.nativeCode(e);
     if (e.vars.length === 0) return code;
     const values = new Map<string, string>();
@@ -1183,7 +1330,12 @@ class SchematronRun {
     return substituteVariables(code, values);
   }
 
-  private variableLiteral(name: string, rule: SchematronRule | null, node: Node, ruleValues: Map<string, NativeValue>): string {
+  private variableLiteral(
+    name: string,
+    rule: SchematronRule | null,
+    node: Node,
+    ruleValues: Map<string, NativeValue>,
+  ): string {
     const ruleLet = rule?.lets.find((l) => l.name === name);
     const patternLet = ruleLet ? undefined : this.pattern?.lets.find((l) => l.name === name);
     const cache = ruleLet ? ruleValues : this.globalValues;
@@ -1198,11 +1350,17 @@ class SchematronRun {
           const text = this.nativeText(letDef.expr, ruleLet ? rule : null, ctx, ruleValues);
           const r = this.doc.evaluate(text, ctx, this.nativeResolver, XPathResult.ANY_TYPE, null);
           const lit =
-            r.resultType === XPathResult.NUMBER_TYPE ? xpath1Literal(r.numberValue)
-              : r.resultType === XPathResult.STRING_TYPE ? xpath1Literal(r.stringValue)
-                : r.resultType === XPathResult.BOOLEAN_TYPE ? xpath1Literal(r.booleanValue)
+            r.resultType === XPathResult.NUMBER_TYPE
+              ? xpath1Literal(r.numberValue)
+              : r.resultType === XPathResult.STRING_TYPE
+                ? xpath1Literal(r.stringValue)
+                : r.resultType === XPathResult.BOOLEAN_TYPE
+                  ? xpath1Literal(r.booleanValue)
                   : null;
-          v = lit === null ? { error: `variable $${name} does not hold a string, number or boolean` } : { literal: lit };
+          v =
+            lit === null
+              ? { error: `variable $${name} does not hold a string, number or boolean` }
+              : { literal: lit };
         } catch (err) {
           v = { error: `variable $${name} could not be evaluated (${errorText(err)})` };
         }
@@ -1217,40 +1375,88 @@ class SchematronRun {
 
   private selectNodes(e: SchematronExpr, ctx: Node): Node[] {
     if (e.engine === 'xpath2') {
-      return this.fx!.evaluateXPathToNodes(e.code, ctx, null, { [CURRENT_VAR]: ctx }, this.fxOptions) as unknown as Node[];
+      return this.fx!.evaluateXPathToNodes(
+        e.code,
+        ctx,
+        null,
+        { [CURRENT_VAR]: ctx },
+        this.fxOptions,
+      ) as unknown as Node[];
     }
     const text = this.nativeText(e, null, ctx, new Map());
-    const snap = this.doc.evaluate(text, ctx, this.nativeResolver, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+    const snap = this.doc.evaluate(
+      text,
+      ctx,
+      this.nativeResolver,
+      XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,
+      null,
+    );
     const out: Node[] = [];
     for (let i = 0; i < snap.snapshotLength; i++) out.push(snap.snapshotItem(i) as Node);
     return out;
   }
 
-  private evalBoolean(e: SchematronExpr, node: Node, rule: SchematronRule, ruleValues: Map<string, NativeValue>): boolean {
+  private evalBoolean(
+    e: SchematronExpr,
+    node: Node,
+    rule: SchematronRule,
+    ruleValues: Map<string, NativeValue>,
+  ): boolean {
     if (e.engine === 'xpath2') {
-      return this.fx!.evaluateXPathToBoolean(e.code, node, null, { [CURRENT_VAR]: node }, this.fxOptions);
+      return this.fx!.evaluateXPathToBoolean(
+        e.code,
+        node,
+        null,
+        { [CURRENT_VAR]: node },
+        this.fxOptions,
+      );
     }
     const text = this.nativeText(e, rule, node, ruleValues);
-    return this.doc.evaluate(text, node, this.nativeResolver, XPathResult.BOOLEAN_TYPE, null).booleanValue;
+    return this.doc.evaluate(text, node, this.nativeResolver, XPathResult.BOOLEAN_TYPE, null)
+      .booleanValue;
   }
 
-  private evalString(e: SchematronExpr, node: Node, rule: SchematronRule, ruleValues: Map<string, NativeValue>): string {
+  private evalString(
+    e: SchematronExpr,
+    node: Node,
+    rule: SchematronRule,
+    ruleValues: Map<string, NativeValue>,
+  ): string {
     if (e.engine === 'xpath2') {
       if (this.unavailable(e)) throw new Error('unavailable');
-      return this.fx!.evaluateXPathToStrings(e.code, node, null, { [CURRENT_VAR]: node }, this.fxOptions).join(' ');
+      return this.fx!.evaluateXPathToStrings(
+        e.code,
+        node,
+        null,
+        { [CURRENT_VAR]: node },
+        this.fxOptions,
+      ).join(' ');
     }
     const text = this.nativeText(e, rule, node, ruleValues);
     if (e.nodes && this.schema.semantics === '2.0') {
       // xsl:value-of in XSLT 2.0 joins every item with a space.
-      const snap = this.doc.evaluate(text, node, this.nativeResolver, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+      const snap = this.doc.evaluate(
+        text,
+        node,
+        this.nativeResolver,
+        XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,
+        null,
+      );
       const out: string[] = [];
-      for (let i = 0; i < snap.snapshotLength; i++) out.push(snap.snapshotItem(i)?.textContent ?? '');
+      for (let i = 0; i < snap.snapshotLength; i++)
+        out.push(snap.snapshotItem(i)?.textContent ?? '');
       return out.join(' ');
     }
-    return this.doc.evaluate(text, node, this.nativeResolver, XPathResult.STRING_TYPE, null).stringValue;
+    return this.doc.evaluate(text, node, this.nativeResolver, XPathResult.STRING_TYPE, null)
+      .stringValue;
   }
 
-  private renderMessage(t: SchematronTest, node: Node, rule: SchematronRule, ruleValues: Map<string, NativeValue>): string {
+  private renderMessage(
+    t: SchematronTest,
+    node: Node,
+    rule: SchematronRule,
+    ruleValues: Map<string, NativeValue>,
+  ): string {
     let out = '';
     for (const part of t.parts) {
       if (typeof part === 'string') {

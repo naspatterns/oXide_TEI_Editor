@@ -10,7 +10,12 @@ import { generateDocumentId, createNewDocument } from '../types/workspace';
 import { detectSchemaAssignment } from '../utils/schemaDetector';
 import { validationErrorsEqual } from '../utils/validationErrors';
 import { contentFingerprint } from '../utils/contentFingerprint';
-import { EditorContext, type LegacyEditorState, type RevealRequest, type SaveResult } from './useEditor';
+import {
+  EditorContext,
+  type LegacyEditorState,
+  type RevealRequest,
+  type SaveResult,
+} from './useEditor';
 
 const DEFAULT_CONTENT = `<?xml version="1.0" encoding="UTF-8"?>
 <?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_lite.rng" type="application/xml" schematypens="http://relaxng.org/ns/structure/1.0"?>
@@ -64,7 +69,12 @@ type Action =
   | { type: 'SET_ACTIVE_TAB'; id: string }
   // Active document updates (route to active tab)
   | { type: 'SET_CONTENT'; content: string }
-  | { type: 'SET_FILE'; fileName: string | null; fileHandle: FileSystemFileHandle | null; filePath?: string | null }
+  | {
+      type: 'SET_FILE';
+      fileName: string | null;
+      fileHandle: FileSystemFileHandle | null;
+      filePath?: string | null;
+    }
   | { type: 'MARK_SAVED' }
   | { type: 'SET_CURSOR'; line: number; column: number }
   // 성능 최적화: content와 cursor를 한 번에 업데이트 (dispatch 1회로 감소)
@@ -93,9 +103,7 @@ function updateDocument(
   id: string,
   updates: Partial<OpenDocument>,
 ): OpenDocument[] {
-  return documents.map(doc =>
-    doc.id === id ? { ...doc, ...updates } : doc,
-  );
+  return documents.map((doc) => (doc.id === id ? { ...doc, ...updates } : doc));
 }
 
 /**
@@ -105,13 +113,20 @@ function updateDocument(
  * tag), so this is cheap on every keystroke. A schema the USER chose is never
  * overridden by re-detection.
  */
-function withContent(documents: OpenDocument[], id: string, updates: Partial<OpenDocument> & { content: string }): OpenDocument[] {
-  return documents.map(doc => {
+function withContent(
+  documents: OpenDocument[],
+  id: string,
+  updates: Partial<OpenDocument> & { content: string },
+): OpenDocument[] {
+  return documents.map((doc) => {
     if (doc.id !== id) return doc;
     const next = { ...doc, ...updates };
     if (doc.schemaSource === 'user') return next;
     const detected = detectSchemaAssignment(updates.content);
-    if (detected.schemaId !== doc.schemaId || detected.schemaSource !== (doc.schemaSource ?? 'declared')) {
+    if (
+      detected.schemaId !== doc.schemaId ||
+      detected.schemaSource !== (doc.schemaSource ?? 'declared')
+    ) {
       next.schemaId = detected.schemaId;
       next.schemaSource = detected.schemaSource;
     }
@@ -126,7 +141,7 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
     case 'OPEN_TAB': {
       // Check if document with same path is already open
       if (action.document.filePath) {
-        const existing = state.openDocuments.find(d => d.filePath === action.document.filePath);
+        const existing = state.openDocuments.find((d) => d.filePath === action.document.filePath);
         if (existing) {
           // Activate existing tab instead
           return { ...state, activeDocumentId: existing.id };
@@ -141,8 +156,8 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
     }
 
     case 'CLOSE_TAB': {
-      const remainingDocs = state.openDocuments.filter(d => d.id !== action.id);
-      const remainingOrder = state.tabOrder.filter(id => id !== action.id);
+      const remainingDocs = state.openDocuments.filter((d) => d.id !== action.id);
+      const remainingOrder = state.tabOrder.filter((id) => id !== action.id);
 
       // Determine new active tab
       let newActiveId = state.activeDocumentId;
@@ -166,7 +181,7 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
 
     case 'SET_ACTIVE_TAB': {
       // 탭 존재 여부 검증 (존재하지 않는 탭 ID면 무시)
-      const tabExists = state.openDocuments.some(d => d.id === action.id);
+      const tabExists = state.openDocuments.some((d) => d.id === action.id);
       if (!tabExists) {
         console.warn(`SET_ACTIVE_TAB: Tab ${action.id} does not exist`);
         return state;
@@ -250,7 +265,7 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
       // The linter re-runs on a debounce and rebuilds the array each pass —
       // skip the update (and the whole downstream re-render / Outline reparse)
       // when the diagnostics are unchanged.
-      const active = state.openDocuments.find(d => d.id === state.activeDocumentId);
+      const active = state.openDocuments.find((d) => d.id === state.activeDocumentId);
       if (active && !active.isValidating && validationErrorsEqual(active.errors, action.errors)) {
         return state;
       }
@@ -299,7 +314,7 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
     // active one, which may have changed during the write (v0.6.2). The tab
     // becomes clean only if its text is still exactly what was written.
     case 'APPLY_SAVE_RESULT': {
-      const doc = state.openDocuments.find(d => d.id === action.id);
+      const doc = state.openDocuments.find((d) => d.id === action.id);
       if (!doc) return state;
       const { result } = action;
       if (result.downloaded) {
@@ -307,7 +322,9 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
         // document stays dirty (audit #14).
         return {
           ...state,
-          openDocuments: updateDocument(state.openDocuments, action.id, { fileName: result.fileName }),
+          openDocuments: updateDocument(state.openDocuments, action.id, {
+            fileName: result.fileName,
+          }),
         };
       }
       return {
@@ -323,7 +340,7 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
     }
 
     case 'SET_TAB_ERRORS': {
-      const target = state.openDocuments.find(d => d.id === action.id);
+      const target = state.openDocuments.find((d) => d.id === action.id);
       if (target && !target.isValidating && validationErrorsEqual(target.errors, action.errors)) {
         return state;
       }
@@ -340,7 +357,7 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
     // Used to flush the pending debounced cursor of the tab being LEFT — the
     // active tab has already changed by the time the flush runs (#13).
     case 'SET_TAB_CURSOR': {
-      const target = state.openDocuments.find(d => d.id === action.id);
+      const target = state.openDocuments.find((d) => d.id === action.id);
       if (target && target.cursorLine === action.line && target.cursorColumn === action.column) {
         return state;
       }
@@ -363,7 +380,7 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
       };
 
     case 'INCREMENT_DOCUMENT_VERSION': {
-      const doc = state.openDocuments.find(d => d.id === action.id);
+      const doc = state.openDocuments.find((d) => d.id === action.id);
       if (!doc) return state;
       return {
         ...state,
@@ -407,19 +424,19 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   // Get active document
   const getActiveDocument = useCallback(() => {
     if (!multiTabState.activeDocumentId) return null;
-    return multiTabState.openDocuments.find(d => d.id === multiTabState.activeDocumentId) ?? null;
+    return multiTabState.openDocuments.find((d) => d.id === multiTabState.activeDocumentId) ?? null;
   }, [multiTabState.activeDocumentId, multiTabState.openDocuments]);
 
   // Get document by ID
   const getDocument = useCallback(
-    (id: string) => multiTabState.openDocuments.find(d => d.id === id),
+    (id: string) => multiTabState.openDocuments.find((d) => d.id === id),
     [multiTabState.openDocuments],
   );
 
   // Legacy-compatible state (memoized)
   const state = useMemo<LegacyEditorState>(() => {
     const activeDoc = multiTabState.activeDocumentId
-      ? multiTabState.openDocuments.find(d => d.id === multiTabState.activeDocumentId)
+      ? multiTabState.openDocuments.find((d) => d.id === multiTabState.activeDocumentId)
       : null;
 
     if (!activeDoc) {
@@ -470,7 +487,12 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const openFileAsTab = useCallback(
-    (content: string, fileName: string, fileHandle: FileSystemFileHandle | null, filePath: string | null = null) => {
+    (
+      content: string,
+      fileName: string,
+      fileHandle: FileSystemFileHandle | null,
+      filePath: string | null = null,
+    ) => {
       const { schemaId, schemaSource } = detectSchemaAssignment(content);
       const doc = createNewDocument(fileName, content, schemaId, schemaSource);
       doc.fileHandle = fileHandle;
@@ -483,44 +505,86 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const createNewTab = useCallback((content: string = DEFAULT_CONTENT, fileName: string = 'Untitled.xml') => {
-    const { schemaId, schemaSource } = detectSchemaAssignment(content);
-    const doc = createNewDocument(fileName, content, schemaId, schemaSource);
-    dispatch({ type: 'OPEN_TAB', document: doc });
-  }, []);
+  const createNewTab = useCallback(
+    (content: string = DEFAULT_CONTENT, fileName: string = 'Untitled.xml') => {
+      const { schemaId, schemaSource } = detectSchemaAssignment(content);
+      const doc = createNewDocument(fileName, content, schemaId, schemaSource);
+      dispatch({ type: 'OPEN_TAB', document: doc });
+    },
+    [],
+  );
 
   // ─── Active document updates (legacy API) ───
 
-  const setContent = useCallback((content: string) => dispatch({ type: 'SET_CONTENT', content }), []);
-  const setFile = useCallback((fileName: string | null, fileHandle: FileSystemFileHandle | null, filePath?: string | null) => dispatch({ type: 'SET_FILE', fileName, fileHandle, filePath }), []);
+  const setContent = useCallback(
+    (content: string) => dispatch({ type: 'SET_CONTENT', content }),
+    [],
+  );
+  const setFile = useCallback(
+    (fileName: string | null, fileHandle: FileSystemFileHandle | null, filePath?: string | null) =>
+      dispatch({ type: 'SET_FILE', fileName, fileHandle, filePath }),
+    [],
+  );
   const markSaved = useCallback(() => dispatch({ type: 'MARK_SAVED' }), []);
-  const setCursor = useCallback((line: number, column: number) => dispatch({ type: 'SET_CURSOR', line, column }), []);
+  const setCursor = useCallback(
+    (line: number, column: number) => dispatch({ type: 'SET_CURSOR', line, column }),
+    [],
+  );
   // 성능 최적화: content와 cursor를 한 번에 업데이트 (React 재렌더링 1회)
   const updateContentAndCursor = useCallback(
     (content: string, line: number, column: number) =>
       dispatch({ type: 'UPDATE_CONTENT_AND_CURSOR', content, line, column }),
     [],
   );
-  const setErrors = useCallback((errors: ValidationError[]) => dispatch({ type: 'SET_ERRORS', errors }), []);
-  const setValidating = useCallback((isValidating: boolean) => dispatch({ type: 'SET_VALIDATING', isValidating }), []);
-  const setViewMode = useCallback((viewMode: ViewMode) => dispatch({ type: 'SET_VIEW_MODE', viewMode }), []);
+  const setErrors = useCallback(
+    (errors: ValidationError[]) => dispatch({ type: 'SET_ERRORS', errors }),
+    [],
+  );
+  const setValidating = useCallback(
+    (isValidating: boolean) => dispatch({ type: 'SET_VALIDATING', isValidating }),
+    [],
+  );
+  const setViewMode = useCallback(
+    (viewMode: ViewMode) => dispatch({ type: 'SET_VIEW_MODE', viewMode }),
+    [],
+  );
 
   // ─── Specific tab updates ───
 
-  const updateTabContent = useCallback((id: string, content: string) => dispatch({ type: 'UPDATE_TAB_CONTENT', id, content }), []);
+  const updateTabContent = useCallback(
+    (id: string, content: string) => dispatch({ type: 'UPDATE_TAB_CONTENT', id, content }),
+    [],
+  );
   const markTabSaved = useCallback((id: string) => dispatch({ type: 'MARK_TAB_SAVED', id }), []);
-  const applySaveResult = useCallback((id: string, result: SaveResult) => dispatch({ type: 'APPLY_SAVE_RESULT', id, result }), []);
-  const setTabErrors = useCallback((id: string, errors: ValidationError[]) => dispatch({ type: 'SET_TAB_ERRORS', id, errors }), []);
-  const setTabCursor = useCallback((id: string, line: number, column: number) => dispatch({ type: 'SET_TAB_CURSOR', id, line, column }), []);
+  const applySaveResult = useCallback(
+    (id: string, result: SaveResult) => dispatch({ type: 'APPLY_SAVE_RESULT', id, result }),
+    [],
+  );
+  const setTabErrors = useCallback(
+    (id: string, errors: ValidationError[]) => dispatch({ type: 'SET_TAB_ERRORS', id, errors }),
+    [],
+  );
+  const setTabCursor = useCallback(
+    (id: string, line: number, column: number) =>
+      dispatch({ type: 'SET_TAB_CURSOR', id, line, column }),
+    [],
+  );
   const setDocumentSchemaId = useCallback(
-    (id: string, schemaId: string, source: SchemaSource = 'user') => dispatch({ type: 'SET_TAB_SCHEMA', id, schemaId, source }),
+    (id: string, schemaId: string, source: SchemaSource = 'user') =>
+      dispatch({ type: 'SET_TAB_SCHEMA', id, schemaId, source }),
     [],
   );
 
   // ─── Global settings ───
 
-  const setEditorFontSize = useCallback((size: number) => dispatch({ type: 'SET_EDITOR_FONT_SIZE', size }), []);
-  const setOutlineFontSize = useCallback((size: number) => dispatch({ type: 'SET_OUTLINE_FONT_SIZE', size }), []);
+  const setEditorFontSize = useCallback(
+    (size: number) => dispatch({ type: 'SET_EDITOR_FONT_SIZE', size }),
+    [],
+  );
+  const setOutlineFontSize = useCallback(
+    (size: number) => dispatch({ type: 'SET_OUTLINE_FONT_SIZE', size }),
+    [],
+  );
 
   // ─── Editor view helpers ───
 

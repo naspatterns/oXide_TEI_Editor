@@ -117,7 +117,9 @@ export const TEI_ALL_EMPTY: string[] = ${JSON.stringify(t.empty)};
 export const TEI_ALL_OPEN: string[] = ${JSON.stringify(t.open)};
 `;
   fs.writeFileSync(path.join(OUT_DIR, 'teiAllOfficial.ts'), out);
-  console.log(`teiAllOfficial.ts: ${elements.length} elements, ${t.lists.length} unique child lists, ${(out.length / 1024).toFixed(0)} KB`);
+  console.log(
+    `teiAllOfficial.ts: ${elements.length} elements, ${t.lists.length} unique child lists, ${(out.length / 1024).toFixed(0)} KB`,
+  );
 }
 
 // ─── TEI Lite: children + attributes for every official element ────────────
@@ -135,7 +137,9 @@ export const TEI_ALL_OPEN: string[] = ${JSON.stringify(t.open)};
     for (const a of el.attributes ?? []) {
       // Closed enumerations only; a leading '~' marks a whitespace-separated list.
       if (a.values && !a.valuesOpen) {
-        closed.push(`  ${q(`${el.name} ${a.name}`)}: ${q((a.valuesTokenized ? '~' : '') + a.values.join(' '))},`);
+        closed.push(
+          `  ${q(`${el.name} ${a.name}`)}: ${q((a.valuesTokenized ? '~' : '') + a.values.join(' '))},`,
+        );
       }
     }
     attrs.push(`  ${q(el.name)}: ${attrLists.intern((el.attributes ?? []).map((a) => a.name))},`);
@@ -143,7 +147,10 @@ export const TEI_ALL_OPEN: string[] = ${JSON.stringify(t.open)};
     if (req.length > 0) required.push(`  ${q(el.name)}: ${q(req.join(' '))},`);
     // First sentence of the official gloss — used for elements the
     // hand-curated list does not document.
-    const doc = (el.documentation ?? '').replace(/\s+/g, ' ').replace(/\s*\[[^\]]*\]\s*$/, '').trim();
+    const doc = (el.documentation ?? '')
+      .replace(/\s+/g, ' ')
+      .replace(/\s*\[[^\]]*\]\s*$/, '')
+      .trim();
     docs.push(`  ${q(el.name)}: ${q(doc.length > 140 ? doc.slice(0, 137) + '…' : doc)},`);
   }
   const out = `${header('tei_lite.rng', edition(rng))}
@@ -193,5 +200,7 @@ ${docs.join('\n')}
 };
 `;
   fs.writeFileSync(path.join(OUT_DIR, 'teiLiteOfficial.ts'), out);
-  console.log(`teiLiteOfficial.ts: ${elements.length} elements, ${t.lists.length} child lists, ${attrLists.lists.length} attr lists, ${(out.length / 1024).toFixed(0)} KB`);
+  console.log(
+    `teiLiteOfficial.ts: ${elements.length} elements, ${t.lists.length} child lists, ${attrLists.lists.length} attr lists, ${(out.length / 1024).toFixed(0)} KB`,
+  );
 }

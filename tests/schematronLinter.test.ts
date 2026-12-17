@@ -21,7 +21,10 @@ async function lint(doc: string, rulesXml: string) {
   const rules = parseSchematron(rulesXml, 'rules');
   let reported: ValidationError[] = [];
   const view = new EditorView({
-    state: EditorState.create({ doc, extensions: [createValidationLinter(null, (e) => (reported = e), rules)] }),
+    state: EditorState.create({
+      doc,
+      extensions: [createValidationLinter(null, (e) => (reported = e), rules)],
+    }),
     parent: document.body,
   });
   views.push(view);

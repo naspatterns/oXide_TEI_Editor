@@ -97,14 +97,14 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
           break;
         case 'ArrowDown':
           e.preventDefault();
-          setSelectedIndex(prev => {
+          setSelectedIndex((prev) => {
             const next = prev + 1;
             return next >= actionableItems.length ? 0 : next;
           });
           break;
         case 'ArrowUp':
           e.preventDefault();
-          setSelectedIndex(prev => {
+          setSelectedIndex((prev) => {
             const next = prev - 1;
             return next < 0 ? actionableItems.length - 1 : next;
           });
@@ -121,7 +121,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
           break;
       }
     },
-    [actionableItems, selectedIndex, onClose]
+    [actionableItems, selectedIndex, onClose],
   );
 
   useEffect(() => {
@@ -173,4 +173,3 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
     </div>
   );
 }
-

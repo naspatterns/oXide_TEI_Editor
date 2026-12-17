@@ -49,10 +49,7 @@ export function applySwBuildData(
   swSource: string,
   opts: { stamp: string; precache: string[] },
 ): string {
-  const withHash = swSource.replace(
-    new RegExp(BUILD_HASH_PLACEHOLDER, 'g'),
-    opts.stamp,
-  );
+  const withHash = swSource.replace(new RegExp(BUILD_HASH_PLACEHOLDER, 'g'), opts.stamp);
   if (!withHash.includes(PRECACHE_MARKER)) {
     throw new Error(
       `[inject-sw] precache marker ${PRECACHE_MARKER} not found in sw.js — ` +

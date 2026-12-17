@@ -34,10 +34,7 @@ export function PreviewPanel() {
   return (
     <div className="preview-panel">
       <div className="preview-header">Preview</div>
-      <div
-        className="preview-content tei-rendered"
-        dangerouslySetInnerHTML={{ __html: html }}
-      />
+      <div className="preview-content tei-rendered" dangerouslySetInnerHTML={{ __html: html }} />
     </div>
   );
 }

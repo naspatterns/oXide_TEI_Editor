@@ -16,7 +16,11 @@ interface Props {
  * "Schematron: 12 active · 3 skipped" — opens the rules dialog (v0.7.0).
  * Renders nothing when no rule set applies.
  */
-export function SchematronCountsButton({ documentNotices = [], className, testId = 'schematron-counts' }: Props) {
+export function SchematronCountsButton({
+  documentNotices = [],
+  className,
+  testId = 'schematron-counts',
+}: Props) {
   const { ruleSets } = useSchematronStatus();
   const [open, setOpen] = useState(false);
   if (ruleSets.length === 0) return null;
@@ -39,7 +43,11 @@ export function SchematronCountsButton({ documentNotices = [], className, testId
         {label}
         {!allOff && totals.pending > 0 && ' (loading XPath 2.0…)'}
       </button>
-      <SchematronRulesDialog open={open} onClose={() => setOpen(false)} documentNotices={documentNotices} />
+      <SchematronRulesDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        documentNotices={documentNotices}
+      />
     </>
   );
 }

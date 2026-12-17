@@ -149,7 +149,7 @@
   font-weight: 500;
 }
 
-[data-theme="dark"] .search-result-tag {
+[data-theme='dark'] .search-result-tag {
   color: #89d185;
 }
 

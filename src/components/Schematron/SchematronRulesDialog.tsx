@@ -53,7 +53,11 @@ export function SchematronRulesDialog({ open, onClose, documentNotices = [] }: P
           <p className="schematron-rules-empty">No Schematron rules apply to this document.</p>
         ) : (
           ruleSets.map((set) => (
-            <section key={set.source} className="schematron-rules-set" data-testid={`rule-set-${set.source}`}>
+            <section
+              key={set.source}
+              className="schematron-rules-set"
+              data-testid={`rule-set-${set.source}`}
+            >
               <h3 className="schematron-rules-name">
                 {ruleSetLabel(set)}
                 {!set.enabled && <span className="schematron-rules-off"> — turned off</span>}
@@ -72,7 +76,12 @@ export function SchematronRulesDialog({ open, onClose, documentNotices = [] }: P
                   {set.summary.engineStatus === 'failed' && (
                     <>
                       The XPath 2.0 engine could not be loaded ({engine.error ?? 'unknown error'}).{' '}
-                      <button type="button" className="schematron-rules-retry" onClick={() => void retry()} disabled={retrying}>
+                      <button
+                        type="button"
+                        className="schematron-rules-retry"
+                        onClick={() => void retry()}
+                        disabled={retrying}
+                      >
                         {retrying ? 'Retrying…' : 'Retry'}
                       </button>
                     </>
@@ -80,12 +89,17 @@ export function SchematronRulesDialog({ open, onClose, documentNotices = [] }: P
                 </p>
               )}
               {set.summary.skips.length > 0 && (
-                <ul className="schematron-rules-skips" aria-label={`Skipped checks of ${ruleSetLabel(set)}`}>
+                <ul
+                  className="schematron-rules-skips"
+                  aria-label={`Skipped checks of ${ruleSetLabel(set)}`}
+                >
                   {set.summary.skips.map((skip, i) => (
                     <li key={i} className="schematron-rules-skip" data-testid="schematron-skip">
                       <span className="schematron-rules-where">{skip.where}</span>
                       <span className="schematron-rules-reason">
-                        {skip.count > 0 ? `${skip.count} check${skip.count === 1 ? '' : 's'}: ` : ''}
+                        {skip.count > 0
+                          ? `${skip.count} check${skip.count === 1 ? '' : 's'}: `
+                          : ''}
                         {skip.reason}
                       </span>
                     </li>
@@ -101,14 +115,17 @@ export function SchematronRulesDialog({ open, onClose, documentNotices = [] }: P
             <ul className="schematron-rules-skips">
               {documentNotices.map((n, i) => (
                 <li key={i} className="schematron-rules-skip">
-                  <span className="schematron-rules-reason">{n.message.replace(/^\[Schematron\] /, '')}</span>
+                  <span className="schematron-rules-reason">
+                    {n.message.replace(/^\[Schematron\] /, '')}
+                  </span>
                 </li>
               ))}
             </ul>
           </section>
         )}
         <p className="schematron-rules-note">
-          Skipped checks are never reported as errors: a document can still break a rule that was skipped.
+          Skipped checks are never reported as errors: a document can still break a rule that was
+          skipped.
         </p>
         <div className="dialog-actions">
           <button type="button" data-autofocus className="dialog-primary" onClick={onClose}>

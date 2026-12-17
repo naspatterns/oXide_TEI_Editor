@@ -19,7 +19,9 @@ import { ErrorBoundary } from './components/ErrorBoundary/ErrorBoundary';
 import { NewDocumentDialog } from './components/FileDialog/NewDocumentDialog';
 
 // Lazy load PreviewPanel (only shown in preview mode)
-const PreviewPanel = lazy(() => import('./components/Preview/PreviewPanel').then(m => ({ default: m.PreviewPanel })));
+const PreviewPanel = lazy(() =>
+  import('./components/Preview/PreviewPanel').then((m) => ({ default: m.PreviewPanel })),
+);
 import { AlertDialog } from './components/FileDialog/AlertDialog';
 import { ConfirmDialog } from './components/FileDialog/ConfirmDialog';
 import { RecoveryDialog, type RecoverOutcome } from './components/FileDialog/RecoveryDialog';
@@ -31,7 +33,15 @@ import logoUrl from '../imgs/logo-oxygen-style-transparent.svg';
 import type { Command } from './components/CommandPalette/CommandPalette';
 import { openFile, isUserCancelledError } from './file/fileSystemAccess';
 import { useDocumentSave } from './hooks/useDocumentSave';
-import { startAutoSave, stopAutoSave, saveSnapshotToIDB, loadRecoverableSnapshots, initAutosaveLiveness, type RecoverableSnapshot, type AutosavedDocument } from './file/autoSave';
+import {
+  startAutoSave,
+  stopAutoSave,
+  saveSnapshotToIDB,
+  loadRecoverableSnapshots,
+  initAutosaveLiveness,
+  type RecoverableSnapshot,
+  type AutosavedDocument,
+} from './file/autoSave';
 import { autosavedDocumentOf, recoverDocuments, recoveredDocument } from './file/recovery';
 import { useConfirmedTabClose } from './hooks/useConfirmedTabClose';
 import { SchemaIntakeProvider } from './components/SchemaIntake/SchemaIntake';
@@ -44,7 +54,9 @@ import { useT } from './i18n/i18n';
 import { insertCharacters, insertSnippet } from './utils/insertText';
 
 // Lazy load CommandPalette (only shown when user presses Ctrl+K)
-const CommandPalette = lazy(() => import('./components/CommandPalette/CommandPalette').then(m => ({ default: m.CommandPalette })));
+const CommandPalette = lazy(() =>
+  import('./components/CommandPalette/CommandPalette').then((m) => ({ default: m.CommandPalette })),
+);
 // v0.8.0: loaded when first opened (the character table is its own chunk).
 const CharacterPalette = lazy(() => import('./components/Insert/CharacterPalette'));
 const SnippetsDialog = lazy(() => import('./components/Insert/SnippetsDialog'));
@@ -59,22 +71,25 @@ function safeSetItem(key: string, value: string): void {
 }
 
 function EditorLayout() {
-  const {
-    state,
-    multiTabState,
-    openTab,
-    createNewTab,
-    setActiveTab,
-    editorViewRef,
-  } = useEditor();
+  const { state, multiTabState, openTab, createNewTab, setActiveTab, editorViewRef } = useEditor();
   const toast = useToast();
   const t = useT();
   const panelLabel = t('errorBoundary.panel');
   const { openDocument, openFileHandle, pickSchemaFile } = useSchemaIntake();
-  const { save, saveAs, conflict: saveConflict, overwrite: overwriteOnDisk, cancelConflict: cancelSaveConflict } = useDocumentSave();
+  const {
+    save,
+    saveAs,
+    conflict: saveConflict,
+    overwrite: overwriteOnDisk,
+    cancelConflict: cancelSaveConflict,
+  } = useDocumentSave();
   // Always the ACTIVE document: menu/toolbar/palette callers may pass an event.
-  const handleSave = useCallback(() => { void save(); }, [save]);
-  const handleSaveAs = useCallback(() => { void saveAs(); }, [saveAs]);
+  const handleSave = useCallback(() => {
+    void save();
+  }, [save]);
+  const handleSaveAs = useCallback(() => {
+    void saveAs();
+  }, [saveAs]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -83,7 +98,12 @@ function EditorLayout() {
   const [recoveryData, setRecoveryData] = useState<RecoverableSnapshot[]>([]);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   // Dirty-guarded tab closing shared by menu / Ctrl+W / command palette
-  const { pending: pendingTabClose, requestClose, confirm: confirmTabClose, cancel: cancelTabClose } = useConfirmedTabClose();
+  const {
+    pending: pendingTabClose,
+    requestClose,
+    confirm: confirmTabClose,
+    cancel: cancelTabClose,
+  } = useConfirmedTabClose();
 
   // ═══════════════════════════════════════════════════════════
   // Shared action handlers (used by both menus and keyboard shortcuts)
@@ -98,13 +118,17 @@ function EditorLayout() {
       if (result.fileHandle) {
         const outcome = await openFileHandle(result.fileHandle, { content: result.content });
         if (outcome === 'opened') toast.info(`Opened ${result.fileName}`);
-        else if (outcome === 'activated') toast.info(`${result.fileName} is already open — switched to its tab`);
+        else if (outcome === 'activated')
+          toast.info(`${result.fileName} is already open — switched to its tab`);
       } else if (openDocument(result.content, result.fileName, null, null)) {
         toast.info(`Opened ${result.fileName}`);
       }
     } catch (error) {
       if (!isUserCancelledError(error)) {
-        toast.error(`Could not open file: ${error instanceof Error ? error.message : 'unknown error'}`, 8000);
+        toast.error(
+          `Could not open file: ${error instanceof Error ? error.message : 'unknown error'}`,
+          8000,
+        );
       }
     }
   }, [openDocument, openFileHandle, toast]);
@@ -116,7 +140,7 @@ function EditorLayout() {
   }, [multiTabState.activeDocumentId, requestClose]);
 
   const handleToggleExplorer = useCallback(() => {
-    setShowExplorer(prev => !prev);
+    setShowExplorer((prev) => !prev);
   }, []);
 
   const handleToggleTheme = useCallback(() => {
@@ -132,17 +156,25 @@ function EditorLayout() {
 
   const handleUndo = useCallback(() => {
     const view = editorViewRef.current;
-    if (view) { undo(view); view.focus(); }
+    if (view) {
+      undo(view);
+      view.focus();
+    }
   }, [editorViewRef]);
 
   const handleRedo = useCallback(() => {
     const view = editorViewRef.current;
-    if (view) { redo(view); view.focus(); }
+    if (view) {
+      redo(view);
+      view.focus();
+    }
   }, [editorViewRef]);
 
   const handleFind = useCallback(() => {
     const view = editorViewRef.current;
-    if (view) { openSearchPanel(view); }
+    if (view) {
+      openSearchPanel(view);
+    }
   }, [editorViewRef]);
 
   const handleReplace = useCallback(() => {
@@ -153,7 +185,9 @@ function EditorLayout() {
       openSearchPanel(view);
       // After the search panel opens, click the replace toggle if available
       setTimeout(() => {
-        const replaceBtn = view.dom.closest('.cm-editor')?.querySelector('.cm-search [name=replace]') as HTMLInputElement | null;
+        const replaceBtn = view.dom
+          .closest('.cm-editor')
+          ?.querySelector('.cm-search [name=replace]') as HTMLInputElement | null;
         if (replaceBtn) replaceBtn.focus();
       }, 50);
     }
@@ -194,7 +228,10 @@ function EditorLayout() {
     },
     [editorViewRef, toast],
   );
-  const handleSpecialCharacters = useCallback(() => openInsertDialog('characters'), [openInsertDialog]);
+  const handleSpecialCharacters = useCallback(
+    () => openInsertDialog('characters'),
+    [openInsertDialog],
+  );
   const handleSnippets = useCallback(() => openInsertDialog('snippets'), [openInsertDialog]);
   const handleInsertCharacters = useCallback(
     (text: string) => {
@@ -264,28 +301,145 @@ function EditorLayout() {
           break;
       }
     },
-    [createNewTab, handleOpenFile, handleSave, handleSaveAs, handleToggleExplorer, handleCloseTab, multiTabState.tabOrder, setActiveTab, handleSpecialCharacters],
+    [
+      createNewTab,
+      handleOpenFile,
+      handleSave,
+      handleSaveAs,
+      handleToggleExplorer,
+      handleCloseTab,
+      multiTabState.tabOrder,
+      setActiveTab,
+      handleSpecialCharacters,
+    ],
   );
 
   // Define available commands for Command Palette
   const commands = useMemo<Command[]>(() => {
     return [
-      { id: 'file:new', label: 'New Document', category: 'File', shortcut: shortcutLabel('newDocument'), icon: '📄', action: handleNewDocument },
-      { id: 'file:new-empty', label: 'New Empty Tab', category: 'File', shortcut: shortcutLabel('newEmptyTab'), icon: '➕', action: createNewTab },
-      { id: 'file:open', label: 'Open File', category: 'File', shortcut: shortcutLabel('openFile'), icon: '📂', action: handleOpenFile },
-      { id: 'file:save', label: 'Save', category: 'File', shortcut: shortcutLabel('save'), icon: '💾', action: handleSave },
-      { id: 'file:save-as', label: 'Save As...', category: 'File', shortcut: shortcutLabel('saveAs'), icon: '💾', action: handleSaveAs },
-      { id: 'schema:load', label: 'Load Schema (.rng)...', category: 'Schema', icon: '📋', action: pickSchemaFile },
-      { id: 'edit:close-tab', label: 'Close Tab', category: 'Edit', shortcut: shortcutLabel('closeTab'), icon: '✕', action: handleCloseTab },
-      { id: 'view:toggle-explorer', label: 'Toggle File Explorer', category: 'View', shortcut: shortcutLabel('toggleExplorer'), icon: '📁', action: handleToggleExplorer },
-      { id: 'view:problems', label: 'Show All Problems', category: 'View', shortcut: shortcutLabel('problems'), icon: '⚠', action: () => window.dispatchEvent(new CustomEvent(OPEN_PROBLEMS_EVENT)) },
-      { id: 'insert:character', label: 'Insert Special Character…', category: 'Insert', shortcut: shortcutLabel('specialCharacters'), icon: 'Ω', action: handleSpecialCharacters },
-      { id: 'insert:snippet', label: 'Insert Snippet…', category: 'Insert', icon: '✂', action: handleSnippets },
-      { id: 'help:shortcuts', label: 'Keyboard Shortcuts', category: 'Help', icon: '⌨️', action: handleKeyboardShortcuts },
-      { id: 'help:report', label: 'Report a Problem…', category: 'Help', icon: '🐞', action: handleReportProblem },
-      { id: 'help:about', label: 'About oXide TEI Editor', category: 'Help', icon: 'ℹ️', action: handleAbout },
+      {
+        id: 'file:new',
+        label: 'New Document',
+        category: 'File',
+        shortcut: shortcutLabel('newDocument'),
+        icon: '📄',
+        action: handleNewDocument,
+      },
+      {
+        id: 'file:new-empty',
+        label: 'New Empty Tab',
+        category: 'File',
+        shortcut: shortcutLabel('newEmptyTab'),
+        icon: '➕',
+        action: createNewTab,
+      },
+      {
+        id: 'file:open',
+        label: 'Open File',
+        category: 'File',
+        shortcut: shortcutLabel('openFile'),
+        icon: '📂',
+        action: handleOpenFile,
+      },
+      {
+        id: 'file:save',
+        label: 'Save',
+        category: 'File',
+        shortcut: shortcutLabel('save'),
+        icon: '💾',
+        action: handleSave,
+      },
+      {
+        id: 'file:save-as',
+        label: 'Save As...',
+        category: 'File',
+        shortcut: shortcutLabel('saveAs'),
+        icon: '💾',
+        action: handleSaveAs,
+      },
+      {
+        id: 'schema:load',
+        label: 'Load Schema (.rng)...',
+        category: 'Schema',
+        icon: '📋',
+        action: pickSchemaFile,
+      },
+      {
+        id: 'edit:close-tab',
+        label: 'Close Tab',
+        category: 'Edit',
+        shortcut: shortcutLabel('closeTab'),
+        icon: '✕',
+        action: handleCloseTab,
+      },
+      {
+        id: 'view:toggle-explorer',
+        label: 'Toggle File Explorer',
+        category: 'View',
+        shortcut: shortcutLabel('toggleExplorer'),
+        icon: '📁',
+        action: handleToggleExplorer,
+      },
+      {
+        id: 'view:problems',
+        label: 'Show All Problems',
+        category: 'View',
+        shortcut: shortcutLabel('problems'),
+        icon: '⚠',
+        action: () => window.dispatchEvent(new CustomEvent(OPEN_PROBLEMS_EVENT)),
+      },
+      {
+        id: 'insert:character',
+        label: 'Insert Special Character…',
+        category: 'Insert',
+        shortcut: shortcutLabel('specialCharacters'),
+        icon: 'Ω',
+        action: handleSpecialCharacters,
+      },
+      {
+        id: 'insert:snippet',
+        label: 'Insert Snippet…',
+        category: 'Insert',
+        icon: '✂',
+        action: handleSnippets,
+      },
+      {
+        id: 'help:shortcuts',
+        label: 'Keyboard Shortcuts',
+        category: 'Help',
+        icon: '⌨️',
+        action: handleKeyboardShortcuts,
+      },
+      {
+        id: 'help:report',
+        label: 'Report a Problem…',
+        category: 'Help',
+        icon: '🐞',
+        action: handleReportProblem,
+      },
+      {
+        id: 'help:about',
+        label: 'About oXide TEI Editor',
+        category: 'Help',
+        icon: 'ℹ️',
+        action: handleAbout,
+      },
     ];
-  }, [createNewTab, handleOpenFile, handleSave, handleSaveAs, handleCloseTab, handleToggleExplorer, handleKeyboardShortcuts, handleReportProblem, handleAbout, handleNewDocument, pickSchemaFile, handleSpecialCharacters, handleSnippets]);
+  }, [
+    createNewTab,
+    handleOpenFile,
+    handleSave,
+    handleSaveAs,
+    handleCloseTab,
+    handleToggleExplorer,
+    handleKeyboardShortcuts,
+    handleReportProblem,
+    handleAbout,
+    handleNewDocument,
+    pickSchemaFile,
+    handleSpecialCharacters,
+    handleSnippets,
+  ]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
@@ -322,7 +476,7 @@ function EditorLayout() {
   const collectDirtySnapshot = useCallback(
     (): AutosavedDocument[] =>
       openDocumentsRef.current
-        .filter(doc => doc.isDirty)
+        .filter((doc) => doc.isDirty)
         // A schema the user chose survives a crash (v0.6.3).
         .map(autosavedDocumentOf),
     [],
@@ -358,8 +512,12 @@ function EditorLayout() {
   // the autosave in IndexedDB is the only crash-recovery copy.
   useEffect(() => {
     try {
-      void navigator.storage?.persist?.().catch(() => { /* denied or unsupported */ });
-    } catch { /* older browsers without navigator.storage */ }
+      void navigator.storage?.persist?.().catch(() => {
+        /* denied or unsupported */
+      });
+    } catch {
+      /* older browsers without navigator.storage */
+    }
   }, []);
 
   // Track if recovery was already attempted (prevents double prompt in Strict Mode)
@@ -380,43 +538,45 @@ function EditorLayout() {
       const saved = await loadRecoverableSnapshots(handleAutosaveError);
       if (saved.length > 0) setRecoveryData(saved);
     })();
-  // Only run on mount
-
+    // Only run on mount
   }, [handleAutosaveError]);
 
-  const handleRecoverDocuments = useCallback(async (documents: AutosavedDocument[]): Promise<RecoverOutcome> => {
-    // Recover into NEW tabs (never overwrite whatever is currently active)
-    // and keep them dirty — the recovered content exists nowhere on disk.
-    // schemaId is re-detected from the content's xml-model PI unless the
-    // user had chosen one for the document — that choice is in the snapshot
-    // and restored as such (v0.6.3).
-    // Each document is guarded so one that can't be processed can't abort
-    // recovery of the rest (audit #11). This instance's own snapshot (with
-    // the recovered documents) is stored BEFORE RecoveryDialog deletes the
-    // crashed instance's record — otherwise a second crash within 30 s would
-    // lose them (v0.6.2).
-    const { opened, failed, persisted } = await recoverDocuments(documents, {
-      open: saved => {
-        openTab(recoveredDocument(saved));
-      },
-      dirtySnapshot: collectDirtySnapshot,
-      persist: snapshot => saveSnapshotToIDB(snapshot, handleAutosaveError),
-    });
-    if (opened.length > 0) {
-      toast.success(
-        opened.length === 1
-          ? 'Document recovered successfully'
-          : `${opened.length} documents recovered successfully`,
-      );
-    }
-    if (failed.length > 0) {
-      toast.error(
-        `Could not recover ${failed.map(d => d.fileName ?? 'Untitled').join(', ')} — the autosaved copy is kept and offered again next time.`,
-        12000,
-      );
-    }
-    return { failed, persisted };
-  }, [openTab, toast, collectDirtySnapshot, handleAutosaveError]);
+  const handleRecoverDocuments = useCallback(
+    async (documents: AutosavedDocument[]): Promise<RecoverOutcome> => {
+      // Recover into NEW tabs (never overwrite whatever is currently active)
+      // and keep them dirty — the recovered content exists nowhere on disk.
+      // schemaId is re-detected from the content's xml-model PI unless the
+      // user had chosen one for the document — that choice is in the snapshot
+      // and restored as such (v0.6.3).
+      // Each document is guarded so one that can't be processed can't abort
+      // recovery of the rest (audit #11). This instance's own snapshot (with
+      // the recovered documents) is stored BEFORE RecoveryDialog deletes the
+      // crashed instance's record — otherwise a second crash within 30 s would
+      // lose them (v0.6.2).
+      const { opened, failed, persisted } = await recoverDocuments(documents, {
+        open: (saved) => {
+          openTab(recoveredDocument(saved));
+        },
+        dirtySnapshot: collectDirtySnapshot,
+        persist: (snapshot) => saveSnapshotToIDB(snapshot, handleAutosaveError),
+      });
+      if (opened.length > 0) {
+        toast.success(
+          opened.length === 1
+            ? 'Document recovered successfully'
+            : `${opened.length} documents recovered successfully`,
+        );
+      }
+      if (failed.length > 0) {
+        toast.error(
+          `Could not recover ${failed.map((d) => d.fileName ?? 'Untitled').join(', ')} — the autosaved copy is kept and offered again next time.`,
+          12000,
+        );
+      }
+      return { failed, persisted };
+    },
+    [openTab, toast, collectDirtySnapshot, handleAutosaveError],
+  );
 
   const closeRecovery = useCallback(() => setRecoveryData([]), []);
 
@@ -424,7 +584,7 @@ function EditorLayout() {
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
       // Check if any document is dirty
-      const hasUnsavedChanges = multiTabState.openDocuments.some(doc => doc.isDirty);
+      const hasUnsavedChanges = multiTabState.openDocuments.some((doc) => doc.isDirty);
       if (hasUnsavedChanges) {
         e.preventDefault();
       }
@@ -435,28 +595,30 @@ function EditorLayout() {
 
   return (
     <>
-      <AppShell toolbar={
-        <Toolbar
-          onNewDocument={handleNewDocument}
-          onNewEmptyTab={createNewTab}
-          onOpenFile={handleOpenFile}
-          onSave={handleSave}
-          onSaveAs={handleSaveAs}
-          onCloseTab={handleCloseTab}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
-          onFind={handleFind}
-          onReplace={handleReplace}
-          onToggleExplorer={handleToggleExplorer}
-          onToggleTheme={handleToggleTheme}
-          onCommandPalette={handleCommandPalette}
-          onKeyboardShortcuts={handleKeyboardShortcuts}
-          onReportProblem={handleReportProblem}
-          onAbout={handleAbout}
-          onSpecialCharacters={handleSpecialCharacters}
-          onSnippets={handleSnippets}
-        />
-      }>
+      <AppShell
+        toolbar={
+          <Toolbar
+            onNewDocument={handleNewDocument}
+            onNewEmptyTab={createNewTab}
+            onOpenFile={handleOpenFile}
+            onSave={handleSave}
+            onSaveAs={handleSaveAs}
+            onCloseTab={handleCloseTab}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            onFind={handleFind}
+            onReplace={handleReplace}
+            onToggleExplorer={handleToggleExplorer}
+            onToggleTheme={handleToggleTheme}
+            onCommandPalette={handleCommandPalette}
+            onKeyboardShortcuts={handleKeyboardShortcuts}
+            onReportProblem={handleReportProblem}
+            onAbout={handleAbout}
+            onSpecialCharacters={handleSpecialCharacters}
+            onSnippets={handleSnippets}
+          />
+        }
+      >
         <MainLayout
           left={<FileExplorer />}
           center={
@@ -467,12 +629,24 @@ function EditorLayout() {
             </div>
           }
           right={
-            <ErrorBoundary label={panelLabel} resetKeys={[multiTabState.activeDocumentId, state.viewMode]}>
+            <ErrorBoundary
+              label={panelLabel}
+              resetKeys={[multiTabState.activeDocumentId, state.viewMode]}
+            >
               {state.viewMode === 'preview' ? (
-                <Suspense fallback={<div className="panel-loader"><span className="loader-spinner" /><span>Loading...</span></div>}>
+                <Suspense
+                  fallback={
+                    <div className="panel-loader">
+                      <span className="loader-spinner" />
+                      <span>Loading...</span>
+                    </div>
+                  }
+                >
                   <PreviewPanel />
                 </Suspense>
-              ) : <RightPanel />}
+              ) : (
+                <RightPanel />
+              )}
             </ErrorBoundary>
           }
           showLeft={showExplorer}
@@ -519,12 +693,20 @@ function EditorLayout() {
       />
       {charPaletteOpen && (
         <Suspense fallback={null}>
-          <CharacterPalette open onClose={() => setCharPaletteOpen(false)} onInsert={handleInsertCharacters} />
+          <CharacterPalette
+            open
+            onClose={() => setCharPaletteOpen(false)}
+            onInsert={handleInsertCharacters}
+          />
         </Suspense>
       )}
       {snippetsOpen && (
         <Suspense fallback={null}>
-          <SnippetsDialog open onClose={() => setSnippetsOpen(false)} onInsert={handleInsertSnippet} />
+          <SnippetsDialog
+            open
+            onClose={() => setSnippetsOpen(false)}
+            onInsert={handleInsertSnippet}
+          />
         </Suspense>
       )}
       {commandPaletteOpen && (

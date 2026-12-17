@@ -28,6 +28,9 @@ export function contentFingerprint(text: string): string {
  * and a workspace folder). Tells whether a stored/uploaded copy is the same
  * schema as a file in the open folder (v0.6.3).
  */
-export function schemaSourceFingerprint(main: string, companions: readonly { text: string }[] = []): string {
+export function schemaSourceFingerprint(
+  main: string,
+  companions: readonly { text: string }[] = [],
+): string {
   return contentFingerprint([main, ...companions.map((c) => c.text).sort()].join('\u0000'));
 }

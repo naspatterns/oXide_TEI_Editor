@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { gotoApp, openDocument, statusBar, teiDoc } from './helpers';
+import { gotoApp, openDocument, statusBar, storedSchemaIds, teiDoc } from './helpers';
 
 /**
  * v0.6.3 "honest state" in a real browser: every verdict says what was
@@ -40,7 +40,9 @@ test.describe('status bar verdict', () => {
   test.use({ serviceWorkers: 'block' });
 
   test('limited checking is never "Valid"', async ({ page }) => {
-    await page.route(/\/assets\/tei_all-[^/]*\.js$/, (route) => route.abort('internetdisconnected'));
+    await page.route(/\/assets\/tei_all-[^/]*\.js$/, (route) =>
+      route.abort('internetdisconnected'),
+    );
     await gotoApp(page);
     await openDocument(page, 'all.xml', teiDoc('<p>x</p>'));
     await expect(statusBar(page)).toContainText('TEI All (588)');
@@ -50,7 +52,11 @@ test.describe('status bar verdict', () => {
 
   test('basic checking is never "Valid"', async ({ page }) => {
     await gotoApp(page);
-    await openDocument(page, 'note.xml', `<?xml-model href="basic.rng" schematypens="${RNG_NS}"?>\n<note>x</note>`);
+    await openDocument(
+      page,
+      'note.xml',
+      `<?xml-model href="basic.rng" schematypens="${RNG_NS}"?>\n<note>x</note>`,
+    );
     await page.getByTestId('schema-file-input').setInputFiles({
       name: 'basic.rng',
       mimeType: 'application/xml',
@@ -82,7 +88,9 @@ test('batch summary under mixed checking levels', async ({ page }) => {
         ['b.xml', basicDoc],
         ['basic.rng', rng],
       ]) {
-        const writable = await (await project.getFileHandle(name, { create: true })).createWritable();
+        const writable = await (
+          await project.getFileHandle(name, { create: true })
+        ).createWritable();
         await writable.write(text);
         await writable.close();
       }
@@ -98,8 +106,12 @@ test('batch summary under mixed checking levels', async ({ page }) => {
   await expect(page.getByRole('treeitem', { name: 'b.xml' })).toBeVisible();
   await page.getByRole('button', { name: 'Problems' }).click();
   await page.getByRole('button', { name: 'Validate workspace' }).click();
-  await expect(page.getByText(/No problems found — but only 1 of 2 files were fully checked/)).toBeVisible();
-  await expect(page.getByTestId('problems-levels')).toContainText('1 fully checked, 1 basic checking');
+  await expect(
+    page.getByText(/No problems found — but only 1 of 2 files were fully checked/),
+  ).toBeVisible();
+  await expect(page.getByTestId('problems-levels')).toContainText(
+    '1 fully checked, 1 basic checking',
+  );
   await expect(page.getByText('✓ All files valid')).toHaveCount(0);
 });
 
@@ -114,7 +126,15 @@ test('a stored schema that cannot be restored is listed and can be removed', asy
       open.onsuccess = () => {
         const tx = open.result.transaction('keyval', 'readwrite');
         tx.objectStore('keyval').put(
-          [{ id: 'custom_modular', name: 'modular', fileName: 'modular.rng', rngXml: rng, savedAt: 1 }],
+          [
+            {
+              id: 'custom_modular',
+              name: 'modular',
+              fileName: 'modular.rng',
+              rngXml: rng,
+              savedAt: 1,
+            },
+          ],
           'tei-editor-custom-schemas',
         );
         tx.oncomplete = () => {
@@ -134,17 +154,26 @@ test('a stored schema that cannot be restored is listed and can be removed', asy
   await expect(list.getByTestId('unrestored-schema')).toContainText('could not be restored');
   await expect(list).toContainText('includes other files that were not stored');
   await list.getByRole('button', { name: 'Remove schema modular' }).click();
-  await page.getByRole('alertdialog', { name: 'Remove schema?' }).getByRole('button', { name: 'Remove' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Remove schema?' })
+    .getByRole('button', { name: 'Remove' })
+    .click();
   await expect(manage).toHaveCount(0);
 
-  // Gone for good.
+  // Gone for good. The list updates at once; the IndexedDB delete commits a
+  // moment later, and a reload in between aborts it (the browser drops
+  // unfinished transactions on navigation) — which made this test fail about
+  // half the time. Wait for the stored copy to be gone, then reload.
+  await expect.poll(() => storedSchemaIds(page)).toEqual([]);
   await page.reload();
   await expect(statusBar(page)).toContainText('TEI Lite (140)');
   await page.waitForTimeout(500);
   await expect(page.getByRole('button', { name: /Manage uploaded schemas/ })).toHaveCount(0);
 });
 
-test('editing the xml-model line switches the schema; a removed line means "assumed"', async ({ page }) => {
+test('editing the xml-model line switches the schema; a removed line means "assumed"', async ({
+  page,
+}) => {
   await gotoApp(page);
   await openDocument(page, 'doc.xml', teiDoc('<p>x</p>', 'tei_lite'));
   const bar = statusBar(page);
@@ -152,13 +181,17 @@ test('editing the xml-model line switches the schema; a removed line means "assu
 
   await editText(page, 'relaxng/tei_lite.rng', 'relaxng/tei_all.rng');
   await expect(bar).toContainText('TEI All (588)');
-  await expect(page.getByRole('combobox', { name: 'Schema for the current document' })).toHaveValue('tei_all');
+  await expect(page.getByRole('combobox', { name: 'Schema for the current document' })).toHaveValue(
+    'tei_all',
+  );
 
   // No declaration at all: TEI Lite is assumed — and says so.
   await page.evaluate(() => {
     const view = (
       document.querySelector('.cm-content') as unknown as {
-        cmTile: { view: { state: { doc: { toString(): string } }; dispatch: (tr: unknown) => void } };
+        cmTile: {
+          view: { state: { doc: { toString(): string } }; dispatch: (tr: unknown) => void };
+        };
       }
     ).cmTile.view;
     const text = view.state.doc.toString();
@@ -166,7 +199,9 @@ test('editing the xml-model line switches the schema; a removed line means "assu
     const to = text.indexOf('?>', from) + 2;
     view.dispatch({ changes: { from, to, insert: '' } });
   });
-  await expect(page.getByTestId('statusbar-schema')).toHaveText('TEI Lite (140) — assumed, none declared');
+  await expect(page.getByTestId('statusbar-schema')).toHaveText(
+    'TEI Lite (140) — assumed, none declared',
+  );
 
   // "Write to document" declares it again.
   await page.getByTestId('write-schema-declaration').click();
@@ -181,7 +216,9 @@ test('the AI panel is a labelled demo without Apply buttons', async ({ page }) =
   await page.getByRole('textbox').last().fill('How do I encode a person name?');
   await page.keyboard.press('Enter');
   // A canned answer arrives (the mock waits ~1 s) …
-  await expect(page.locator('.chat-message.assistant .message-text')).not.toBeEmpty({ timeout: 10_000 });
+  await expect(page.locator('.chat-message.assistant .message-text')).not.toBeEmpty({
+    timeout: 10_000,
+  });
   // … and nothing in the panel can change the document.
   await expect(page.getByRole('button', { name: /삽입|교체|래핑|Apply/ })).toHaveCount(0);
 });

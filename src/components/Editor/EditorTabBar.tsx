@@ -16,7 +16,12 @@ export function EditorTabBar() {
   const { tabOrder, activeDocumentId } = multiTabState;
   const { isDragOver, dragProps } = useFileDrop();
 
-  const { pending: closeConfirm, requestClose, confirm: confirmClose, cancel: cancelClose } = useConfirmedTabClose();
+  const {
+    pending: closeConfirm,
+    requestClose,
+    confirm: confirmClose,
+    cancel: cancelClose,
+  } = useConfirmedTabClose();
 
   // Context menu state
   const contextMenu = useContextMenu();
@@ -67,7 +72,9 @@ export function EditorTabBar() {
       e.preventDefault();
       if (!target || target === id) return;
       setActiveTab(target);
-      e.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-tab-id="${target}"]`)?.focus();
+      e.currentTarget.parentElement
+        ?.querySelector<HTMLElement>(`[data-tab-id="${target}"]`)
+        ?.focus();
     },
     [tabOrder, setActiveTab, requestClose],
   );
@@ -90,16 +97,18 @@ export function EditorTabBar() {
 
   const handleCloseOthers = useCallback(() => {
     if (!contextTabId) return;
-    tabOrder.filter(id => id !== contextTabId).forEach(id => {
-      const doc = getDocument(id);
-      if (!doc?.isDirty) {
-        closeTab(id);
-      }
-    });
+    tabOrder
+      .filter((id) => id !== contextTabId)
+      .forEach((id) => {
+        const doc = getDocument(id);
+        if (!doc?.isDirty) {
+          closeTab(id);
+        }
+      });
   }, [contextTabId, tabOrder, closeTab, getDocument]);
 
   const handleCloseAll = useCallback(() => {
-    tabOrder.forEach(id => {
+    tabOrder.forEach((id) => {
       const doc = getDocument(id);
       if (!doc?.isDirty) {
         closeTab(id);
@@ -115,10 +124,16 @@ export function EditorTabBar() {
     }
   }, [contextTabId, getDocument]);
 
-  const adjustEditorFont = useCallback((delta: number) => {
-    const newSize = Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, multiTabState.editorFontSize + delta));
-    setEditorFontSize(newSize);
-  }, [multiTabState.editorFontSize, setEditorFontSize]);
+  const adjustEditorFont = useCallback(
+    (delta: number) => {
+      const newSize = Math.max(
+        MIN_FONT_SIZE,
+        Math.min(MAX_FONT_SIZE, multiTabState.editorFontSize + delta),
+      );
+      setEditorFontSize(newSize);
+    },
+    [multiTabState.editorFontSize, setEditorFontSize],
+  );
 
   // Build context menu items
   const contextMenuItems: (MenuItem | MenuDivider)[] = contextTabId
@@ -160,12 +175,9 @@ export function EditorTabBar() {
   }
 
   return (
-    <div
-      className={`editor-tab-bar ${isDragOver ? 'drag-over' : ''}`}
-      {...dragProps}
-    >
+    <div className={`editor-tab-bar ${isDragOver ? 'drag-over' : ''}`} {...dragProps}>
       <div className="editor-tabs" role="tablist" aria-label="Open documents">
-        {tabOrder.map(id => {
+        {tabOrder.map((id) => {
           const doc = getDocument(id);
           if (!doc) return null;
 
@@ -176,8 +188,8 @@ export function EditorTabBar() {
               key={id}
               className={`editor-tab ${isActive ? 'active' : ''}`}
               onClick={() => handleTabClick(id)}
-              onContextMenu={e => handleTabContextMenu(e, id)}
-              onKeyDown={e => handleTabKeyDown(e, id)}
+              onContextMenu={(e) => handleTabContextMenu(e, id)}
+              onKeyDown={(e) => handleTabKeyDown(e, id)}
               title={doc.filePath || doc.fileName}
               role="tab"
               aria-selected={isActive}
@@ -185,13 +197,11 @@ export function EditorTabBar() {
               tabIndex={isActive ? 0 : -1}
               data-tab-id={id}
             >
-              <span className="tab-dirty-indicator">
-                {doc.isDirty ? '●' : ''}
-              </span>
+              <span className="tab-dirty-indicator">{doc.isDirty ? '●' : ''}</span>
               <span className="tab-name">{doc.fileName}</span>
               <button
                 className="tab-close-btn"
-                onClick={e => handleCloseTab(e, id)}
+                onClick={(e) => handleCloseTab(e, id)}
                 title="Close tab"
                 aria-label={`Close ${doc.fileName}`}
                 tabIndex={-1}

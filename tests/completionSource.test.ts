@@ -230,7 +230,7 @@ describe('Required Element Priority (★ mark)', () => {
       expect(result!.options.length).toBeGreaterThan(0);
 
       // Find fileDesc option
-      const fileDescOption = result!.options.find(o => o.label.includes('fileDesc'));
+      const fileDescOption = result!.options.find((o) => o.label.includes('fileDesc'));
       expect(fileDescOption).toBeDefined();
       expect(fileDescOption!.label).toContain('★');
 
@@ -254,11 +254,11 @@ describe('Required Element Priority (★ mark)', () => {
       expect(result).not.toBeNull();
 
       // fileDesc should not have ★ anymore
-      const fileDescOption = result!.options.find(o => o.label === 'fileDesc ★');
+      const fileDescOption = result!.options.find((o) => o.label === 'fileDesc ★');
       expect(fileDescOption).toBeUndefined();
 
       // encodingDesc (optional) should not have ★
-      const encodingDescOption = result!.options.find(o => o.label.includes('encodingDesc'));
+      const encodingDescOption = result!.options.find((o) => o.label.includes('encodingDesc'));
       expect(encodingDescOption).toBeDefined();
       expect(encodingDescOption!.label).not.toContain('★');
     });
@@ -288,8 +288,8 @@ describe('Attribute Autocompletion', () => {
       expect(result!.options.length).toBeGreaterThan(0);
 
       // Should have level and type attributes
-      const levelOption = result!.options.find(o => o.label === 'level');
-      const typeOption = result!.options.find(o => o.label === 'type');
+      const levelOption = result!.options.find((o) => o.label === 'level');
+      const typeOption = result!.options.find((o) => o.label === 'type');
       expect(levelOption).toBeDefined();
       expect(typeOption).toBeDefined();
     });
@@ -305,7 +305,7 @@ describe('Attribute Autocompletion', () => {
       expect(result!.options.length).toBeGreaterThan(0);
 
       // Should have a, m, s, j, u as options
-      const labels = result!.options.map(o => o.label);
+      const labels = result!.options.map((o) => o.label);
       expect(labels).toContain('a');
       expect(labels).toContain('m');
       expect(labels).toContain('s');
@@ -323,11 +323,11 @@ describe('Attribute Autocompletion', () => {
       expect(result).not.toBeNull();
 
       // level should not be suggested again
-      const levelOption = result!.options.find(o => o.label === 'level');
+      const levelOption = result!.options.find((o) => o.label === 'level');
       expect(levelOption).toBeUndefined();
 
       // But type should still be suggested
-      const typeOption = result!.options.find(o => o.label === 'type');
+      const typeOption = result!.options.find((o) => o.label === 'type');
       expect(typeOption).toBeDefined();
     });
   });
@@ -357,7 +357,7 @@ describe('Closing Tag Completion', () => {
     expect(result!.options.length).toBeGreaterThan(0);
 
     // teiHeader should be first suggestion
-    const teiHeaderOption = result!.options.find(o => o.label === 'teiHeader');
+    const teiHeaderOption = result!.options.find((o) => o.label === 'teiHeader');
     expect(teiHeaderOption).toBeDefined();
 
     // First option should be the most recent open tag
@@ -374,7 +374,7 @@ describe('Closing Tag Completion', () => {
     expect(result).not.toBeNull();
 
     // Both teiHeader and TEI should be suggested
-    const teiOption = result!.options.find(o => o.label === 'TEI');
+    const teiOption = result!.options.find((o) => o.label === 'TEI');
     expect(teiOption).toBeDefined();
   });
 });
@@ -402,14 +402,14 @@ describe('Element Completion Context Awareness', () => {
     expect(result).not.toBeNull();
 
     // Check that allowed children are present with high boost
-    const fileDescOption = result!.options.find(o => o.label.includes('fileDesc'));
-    const encodingDescOption = result!.options.find(o => o.label.includes('encodingDesc'));
+    const fileDescOption = result!.options.find((o) => o.label.includes('fileDesc'));
+    const encodingDescOption = result!.options.find((o) => o.label.includes('encodingDesc'));
     expect(fileDescOption).toBeDefined();
     expect(encodingDescOption).toBeDefined();
 
     // p is not a direct child of teiHeader, should NOT be in the list at all
-    const pOption = result!.options.find(o => o.label === 'p' || o.label === 'p/>');
-    expect(pOption).toBeUndefined();  // p가 제안 목록에 없어야 함
+    const pOption = result!.options.find((o) => o.label === 'p' || o.label === 'p/>');
+    expect(pOption).toBeUndefined(); // p가 제안 목록에 없어야 함
   });
 
   it('should suggest all elements at root level', () => {
@@ -421,7 +421,7 @@ describe('Element Completion Context Awareness', () => {
     expect(result!.options.length).toBeGreaterThan(0);
 
     // At root level, all elements should be available
-    const teiOption = result!.options.find(o => o.label.includes('TEI'));
+    const teiOption = result!.options.find((o) => o.label.includes('TEI'));
     expect(teiOption).toBeDefined();
   });
 
@@ -435,14 +435,14 @@ describe('Element Completion Context Awareness', () => {
     expect(result).not.toBeNull();
 
     // Only elements starting with 'file' should match
-    const fileDescOption = result!.options.find(o => o.label.includes('fileDesc'));
+    const fileDescOption = result!.options.find((o) => o.label.includes('fileDesc'));
     expect(fileDescOption).toBeDefined();
 
     // Elements not starting with 'file' should not be in options
     // (validFor regex will filter them out in actual use)
   });
 
-  it('should NOT suggest elements outside parent\'s children list', () => {
+  it("should NOT suggest elements outside parent's children list", () => {
     const doc = `<TEI>
   <teiHeader>
     <`;
@@ -456,14 +456,14 @@ describe('Element Completion Context Awareness', () => {
 
     // 허용된 요소는 있어야 함
     for (const label of allowedLabels) {
-      const option = result!.options.find(o => o.label.includes(label));
+      const option = result!.options.find((o) => o.label.includes(label));
       expect(option).toBeDefined();
     }
 
     // 허용되지 않은 요소 (p, TEI, titleStmt 등)는 없어야 함
     const disallowedLabels = ['p', 'TEI', 'titleStmt', 'author', 'editor'];
     for (const label of disallowedLabels) {
-      const option = result!.options.find(o => o.label === label || o.label === `${label}/>`);
+      const option = result!.options.find((o) => o.label === label || o.label === `${label}/>`);
       expect(option).toBeUndefined();
     }
   });
@@ -546,7 +546,7 @@ describe('Completion Edge Cases', () => {
 
     // fileDesc is self-closed, so it counts as existing
     // Look for other children
-    const encodingDescOption = result!.options.find(o => o.label.includes('encodingDesc'));
+    const encodingDescOption = result!.options.find((o) => o.label.includes('encodingDesc'));
     expect(encodingDescOption).toBeDefined();
   });
 });
@@ -564,25 +564,67 @@ describe('Large-document context awareness', () => {
     children: ['teiHeader', 'text'],
     attributes: [],
   };
-  const teiHeaderChild: ElementSpec = { name: 'teiHeader', documentation: 'Header', children: ['fileDesc'], attributes: [] };
-  const textChild: ElementSpec = { name: 'text', documentation: 'Text body', children: ['body'], attributes: [] };
-  const tableDecoy: ElementSpec = { name: 'table', documentation: 'Table', children: ['row'], attributes: [] };
-  const termDecoy: ElementSpec = { name: 'term', documentation: 'Term', children: [], attributes: [] };
-  const trailerDecoy: ElementSpec = { name: 'trailer', documentation: 'Trailer', children: [], attributes: [] };
-  const pChild: ElementSpec = { name: 'p', documentation: 'Paragraph', children: ['term'], attributes: [] };
-  const bodyChild: ElementSpec = { name: 'body', documentation: 'Body', children: ['p', 'table', 'trailer'], attributes: [] };
+  const teiHeaderChild: ElementSpec = {
+    name: 'teiHeader',
+    documentation: 'Header',
+    children: ['fileDesc'],
+    attributes: [],
+  };
+  const textChild: ElementSpec = {
+    name: 'text',
+    documentation: 'Text body',
+    children: ['body'],
+    attributes: [],
+  };
+  const tableDecoy: ElementSpec = {
+    name: 'table',
+    documentation: 'Table',
+    children: ['row'],
+    attributes: [],
+  };
+  const termDecoy: ElementSpec = {
+    name: 'term',
+    documentation: 'Term',
+    children: [],
+    attributes: [],
+  };
+  const trailerDecoy: ElementSpec = {
+    name: 'trailer',
+    documentation: 'Trailer',
+    children: [],
+    attributes: [],
+  };
+  const pChild: ElementSpec = {
+    name: 'p',
+    documentation: 'Paragraph',
+    children: ['term'],
+    attributes: [],
+  };
+  const bodyChild: ElementSpec = {
+    name: 'body',
+    documentation: 'Body',
+    children: ['p', 'table', 'trailer'],
+    attributes: [],
+  };
 
   const schema = buildTestSchema([
-    teiRootSpec, teiHeaderChild, textChild, bodyChild, pChild,
-    tableDecoy, termDecoy, trailerDecoy,
+    teiRootSpec,
+    teiHeaderChild,
+    textChild,
+    bodyChild,
+    pChild,
+    tableDecoy,
+    termDecoy,
+    trailerDecoy,
   ]);
   const source = createSchemaCompletionSource(schema);
 
   /** Build a document whose parent context opened FAR beyond any fixed
    *  window: >5,000 chars of paragraph content between <TEI> and cursor. */
   function buildLargeDoc(): string {
-    const filler = Array.from({ length: 60 }, (_, i) =>
-      `    <p>Paragraph ${i} — ${'lorem ipsum dolor sit amet '.repeat(3)}</p>`
+    const filler = Array.from(
+      { length: 60 },
+      (_, i) => `    <p>Paragraph ${i} — ${'lorem ipsum dolor sit amet '.repeat(3)}</p>`,
     ).join('\n');
     return `<TEI>\n  <teiHeader><fileDesc/></teiHeader>\n  <text>\n  <body>\n${filler}\n  </body>\n  </text>\n  <t`;
   }
@@ -593,7 +635,7 @@ describe('Large-document context awareness', () => {
 
     const result = source(createMockContext(doc));
     expect(result).not.toBeNull();
-    const labels = result!.options.map(o => o.label.replace(' ★', ''));
+    const labels = result!.options.map((o) => o.label.replace(' ★', ''));
 
     // Cursor is between </text> and </TEI>: only TEI's children may appear.
     expect(labels).toContain('teiHeader');
@@ -604,13 +646,16 @@ describe('Large-document context awareness', () => {
   });
 
   it('suggests the distant open ancestor for closing-tag completion', () => {
-    const filler = Array.from({ length: 60 }, (_, i) => `  <p>filler ${i} ${'x'.repeat(40)}</p>`).join('\n');
+    const filler = Array.from(
+      { length: 60 },
+      (_, i) => `  <p>filler ${i} ${'x'.repeat(40)}</p>`,
+    ).join('\n');
     const doc = `<TEI>\n  <text>\n  <body>\n${filler}\n  </body>\n  </text>\n</`;
     expect(doc.length).toBeGreaterThan(2500);
 
     const result = source(createMockContext(doc));
     expect(result).not.toBeNull();
-    expect(result!.options.map(o => o.label)).toContain('TEI');
+    expect(result!.options.map((o) => o.label)).toContain('TEI');
   });
 
   it('scopes required-child detection to the current parent instance', () => {
@@ -621,7 +666,7 @@ describe('Large-document context awareness', () => {
     const doc = `<TEI><text><body><p><term>x</term></p><p><t`;
     const result = source(createMockContext(doc));
     expect(result).not.toBeNull();
-    const labels = result!.options.map(o => o.label.replace(' ★', ''));
+    const labels = result!.options.map((o) => o.label.replace(' ★', ''));
     expect(labels).toContain('term');
   });
 
@@ -644,7 +689,7 @@ describe('Large-document context awareness', () => {
     const doc = `<ref target="https://en.wikipedia.org/w/index.php?title=Worm&oldid=5" `;
     const result = attrSource(createMockContext(doc));
     expect(result).not.toBeNull();
-    const labels = result!.options.map(o => o.label);
+    const labels = result!.options.map((o) => o.label);
     expect(labels).toContain('title');
     expect(labels).toContain('rend');
     expect(labels).not.toContain('target'); // genuinely used

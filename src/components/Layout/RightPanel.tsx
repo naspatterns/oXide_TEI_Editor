@@ -3,9 +3,13 @@ import { OutlinePanel } from '../Outline/OutlinePanel';
 import './RightPanel.css';
 
 // Lazy load heavy panels to reduce initial bundle size
-const PreviewPanel = lazy(() => import('../Preview/PreviewPanel').then(m => ({ default: m.PreviewPanel })));
-const AIPanel = lazy(() => import('../AI/AIPanel').then(m => ({ default: m.AIPanel })));
-const ProblemsPanel = lazy(() => import('../Problems/ProblemsPanel').then(m => ({ default: m.ProblemsPanel })));
+const PreviewPanel = lazy(() =>
+  import('../Preview/PreviewPanel').then((m) => ({ default: m.PreviewPanel })),
+);
+const AIPanel = lazy(() => import('../AI/AIPanel').then((m) => ({ default: m.AIPanel })));
+const ProblemsPanel = lazy(() =>
+  import('../Problems/ProblemsPanel').then((m) => ({ default: m.ProblemsPanel })),
+);
 
 type PanelMode = 'outline' | 'preview' | 'problems' | 'ai';
 

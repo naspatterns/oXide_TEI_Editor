@@ -166,8 +166,13 @@
 }
 
 @keyframes dropIconBounce {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
 }
 
 .xml-editor .drop-text {
@@ -177,10 +182,10 @@
 }
 
 /* Dark mode adjustments */
-[data-theme="dark"] .xml-editor .drop-overlay {
+[data-theme='dark'] .xml-editor .drop-overlay {
   background: color-mix(in srgb, var(--accent-color) 15%, transparent);
 }
 
-[data-theme="dark"] .xml-editor .drop-overlay-content {
+[data-theme='dark'] .xml-editor .drop-overlay-content {
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
 }

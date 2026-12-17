@@ -5,7 +5,13 @@
  * they re-render when the language changes.
  */
 import { useCallback } from 'react';
-import { getPreference, setPreference, usePreference, LOCALES, type Locale } from '../settings/preferences';
+import {
+  getPreference,
+  setPreference,
+  usePreference,
+  LOCALES,
+  type Locale,
+} from '../settings/preferences';
 import { en, ko, type MessageKey, type Messages } from './messages';
 
 export { LOCALES, type Locale, type MessageKey };
@@ -17,7 +23,11 @@ export const LOCALE_NAMES: Record<Locale, string> = { en: 'English', ko: '한국
 
 type Params<K extends MessageKey> = Messages[K] extends (...args: infer A) => string ? A : [];
 
-export function translate<K extends MessageKey>(locale: Locale, key: K, ...params: Params<K>): string {
+export function translate<K extends MessageKey>(
+  locale: Locale,
+  key: K,
+  ...params: Params<K>
+): string {
   const entry = (TABLES[locale] ?? en)[key] as string | ((...args: unknown[]) => string);
   return typeof entry === 'function' ? entry(...params) : entry;
 }

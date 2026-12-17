@@ -6,7 +6,10 @@ import './index.css';
 // Apply saved theme preference (with Private Mode fallback)
 try {
   const savedTheme = localStorage.getItem('tei-editor-theme');
-  if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+  if (
+    savedTheme === 'dark' ||
+    (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  ) {
     document.documentElement.setAttribute('data-theme', 'dark');
   }
 } catch {

@@ -395,7 +395,12 @@ describe('includes: v0.6.1 — file identity, no self-resolution, exact workspac
     });
   });
 
-  it('listRngReferences stops on a runaway include graph', () => {
+  // Explicit timeout (v0.8.1): the work is fixed by what the test proves —
+  // MAX_INCLUSIONS (2000) DOMParser passes before the cap fires, ~0.5 s alone
+  // but past vitest's 5 s default on a loaded machine. Without the cap the
+  // graph is infinite and the (synchronous) walk never ends — no timeout,
+  // default or not, can stop it, so the timeout does not weaken the test.
+  it('listRngReferences stops on a runaway include graph', { timeout: 30_000 }, () => {
     // every file includes a deeper path; a plain resolver answers all of them
     const resolve = (p: string) =>
       `<grammar xmlns="${NS}"><include href="d/${p.split('/').pop()}"/></grammar>`;

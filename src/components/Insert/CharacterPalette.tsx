@@ -154,8 +154,12 @@ export default function CharacterPalette({ open, onClose, onInsert }: Props) {
           </select>
         </div>
         <label className="insert-dialog-option">
-          <input type="checkbox" checked={asReference} onChange={(e) => setAsReference(e.target.checked)} /> Insert as a
-          character reference (&amp;#x…;)
+          <input
+            type="checkbox"
+            checked={asReference}
+            onChange={(e) => setAsReference(e.target.checked)}
+          />{' '}
+          Insert as a character reference (&amp;#x…;)
         </label>
         <ul id={listId} className="insert-dialog-list" role="listbox" aria-label="Characters">
           {results.map((entry, i) => (
@@ -169,7 +173,11 @@ export default function CharacterPalette({ open, onClose, onInsert }: Props) {
               onClick={() => insert(entry)}
             >
               <span className="character-sample" aria-hidden="true" lang="und">
-                {needsVisibleSample(entry) ? (entry.group === 'Combining marks' ? `◌${entry.char}` : '⍽') : entry.char}
+                {needsVisibleSample(entry)
+                  ? entry.group === 'Combining marks'
+                    ? `◌${entry.char}`
+                    : '⍽'
+                  : entry.char}
               </span>
               <span className="insert-dialog-item-text">
                 <span className="insert-dialog-item-name">{entry.name}</span>
@@ -180,9 +188,12 @@ export default function CharacterPalette({ open, onClose, onInsert }: Props) {
             </li>
           ))}
         </ul>
-        {results.length === 0 && <p className="insert-dialog-empty">No character matches “{query}”.</p>}
+        {results.length === 0 && (
+          <p className="insert-dialog-empty">No character matches “{query}”.</p>
+        )}
         <p className="insert-dialog-hint" aria-live="polite">
-          {results.length} character{results.length === 1 ? '' : 's'} · ↑↓ to choose · Enter to insert · Esc to close
+          {results.length} character{results.length === 1 ? '' : 's'} · ↑↓ to choose · Enter to
+          insert · Esc to close
         </p>
         <div className="dialog-actions">
           <button type="button" onClick={onClose}>

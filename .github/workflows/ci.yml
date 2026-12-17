@@ -1,10 +1,10 @@
 # Continuous-integration gate for oXide TEI Editor.
 #
-# Runs the same checks the maintainer runs locally — lint, typecheck+build,
-# and the Vitest suite — on every push to master and every pull request that
-# targets it. Before this workflow the repo deployed straight to GitHub Pages
-# with no test/lint gate, so a broken build or a failing test could ship
-# (audit #26).
+# Runs the same checks the maintainer runs locally — lint, formatting,
+# typecheck+build and the Vitest suite with its coverage gate — on every push
+# to master and every pull request that targets it. Before this workflow the
+# repo deployed straight to GitHub Pages with no test/lint gate, so a broken
+# build or a failing test could ship (audit #26).
 
 name: CI
 
@@ -43,11 +43,18 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # Prettier (v0.8.1): the repo is formatted; generated and vendored files
+      # are listed in .prettierignore.
+      - name: Formatting
+        run: npm run format:check
+
       - name: Typecheck & build
         run: npm run build
 
-      - name: Test
-        run: npm run test:run
+      # The whole Vitest suite, instrumented; fails when coverage drops below
+      # the thresholds in vitest.config.ts (v0.8.1).
+      - name: Test (with coverage gate)
+        run: npm run test:coverage
 
   # Browser end-to-end tests against the production build: what jsdom cannot
   # exercise (namespaced XPath / Schematron, focus management, the service

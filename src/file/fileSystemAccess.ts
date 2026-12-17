@@ -177,7 +177,7 @@ export class DirectoryPickerNotSupportedError extends Error {
   constructor() {
     super(
       'Folder opening requires Chrome or Edge browser. ' +
-      'In Firefox or Safari, you can still open individual XML files.'
+        'In Firefox or Safari, you can still open individual XML files.',
     );
     this.name = 'DirectoryPickerNotSupportedError';
   }
@@ -307,34 +307,7 @@ export async function buildFileTree(
 /**
  * Read file content from a file handle.
  */
-export async function readFileContent(
-  handle: FileSystemFileHandle,
-): Promise<string> {
+export async function readFileContent(handle: FileSystemFileHandle): Promise<string> {
   const file = await handle.getFile();
   return file.text();
-}
-
-/**
- * Save content to a file handle within a workspace.
- */
-export async function saveToHandle(
-  handle: FileSystemFileHandle,
-  content: string,
-): Promise<void> {
-  const writable = await handle.createWritable();
-  await writable.write(content);
-  await writable.close();
-}
-
-/**
- * Create a new file in a directory.
- */
-export async function createFileInDirectory(
-  dirHandle: FileSystemDirectoryHandle,
-  fileName: string,
-  content: string,
-): Promise<FileSystemFileHandle> {
-  const fileHandle = await dirHandle.getFileHandle(fileName, { create: true });
-  await saveToHandle(fileHandle, content);
-  return fileHandle;
 }

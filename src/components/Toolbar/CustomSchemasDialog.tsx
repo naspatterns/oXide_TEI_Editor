@@ -20,7 +20,14 @@ interface Props {
  * List of the uploaded (custom) schemas this browser remembers, each with a
  * Remove button (v0.5.2). Removal itself is confirmed by the caller.
  */
-export function CustomSchemasDialog({ open, schemas, usage, unrestored = [], onRemove, onClose }: Props) {
+export function CustomSchemasDialog({
+  open,
+  schemas,
+  usage,
+  unrestored = [],
+  onRemove,
+  onClose,
+}: Props) {
   const dialogRef = useDialogFocus(open, onClose);
   const titleId = useId();
   const descId = useId();
@@ -78,10 +85,15 @@ export function CustomSchemasDialog({ open, schemas, usage, unrestored = [], onR
               );
             })}
             {unrestored.map((stored) => (
-              <li key={stored.id} className="custom-schemas-item custom-schemas-unrestored" data-testid="unrestored-schema">
+              <li
+                key={stored.id}
+                className="custom-schemas-item custom-schemas-unrestored"
+                data-testid="unrestored-schema"
+              >
                 <div className="custom-schemas-info">
                   <span className="custom-schemas-name">
-                    {stored.name} <span className="custom-schemas-badge">could not be restored</span>
+                    {stored.name}{' '}
+                    <span className="custom-schemas-badge">could not be restored</span>
                   </span>
                   <span className="custom-schemas-meta">
                     {stored.fileName} · {stored.reason}

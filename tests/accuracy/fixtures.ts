@@ -195,7 +195,8 @@ export const MUTATIONS: Mutation[] = [
   },
   {
     label: 'element in a parent that does not allow it (<div> inside <title>)',
-    apply: (d) => d.replace('</title>\n        <author>', '<div><p>x</p></div></title>\n        <author>'),
+    apply: (d) =>
+      d.replace('</title>\n        <author>', '<div><p>x</p></div></title>\n        <author>'),
     detected: true,
   },
   {
@@ -245,7 +246,11 @@ export const MUTATIONS: Mutation[] = [
   // ── Found only by the grammar engine (v0.4.0) ──
   {
     label: 'wrong order inside the header (<sourceDesc> before <publicationStmt>)',
-    apply: (d) => d.replace(/(<publicationStmt>[\s\S]*?<\/publicationStmt>)(\s*)(<sourceDesc>[\s\S]*?<\/sourceDesc>)/, '$3$2$1'),
+    apply: (d) =>
+      d.replace(
+        /(<publicationStmt>[\s\S]*?<\/publicationStmt>)(\s*)(<sourceDesc>[\s\S]*?<\/sourceDesc>)/,
+        '$3$2$1',
+      ),
     detected: true,
   },
   {
@@ -267,7 +272,7 @@ export const MUTATIONS: Mutation[] = [
     label: 'empty element that requires content (<body/>)',
     apply: (d) => d.replace(/<body>[\s\S]*<\/body>/, '<body/>'),
     detected: true,
-  },  // ── Datatype checks added in v0.6.0 ──
+  }, // ── Datatype checks added in v0.6.0 ──
   {
     label: 'a day that does not exist (@when="2026-02-30")',
     apply: (d) => d.replace('when="2026-01-01"', 'when="2026-02-30"'),
@@ -302,7 +307,11 @@ export const MULTI_FILE_MUTATIONS: Omit<Mutation, 'base'>[] = [
   },
   {
     label: 'xml:base externalRef: <author> before <title>',
-    apply: (d) => d.replace('<title>Test</title><author>Anon</author>', '<author>Anon</author><title>Test</title>'),
+    apply: (d) =>
+      d.replace(
+        '<title>Test</title><author>Anon</author>',
+        '<author>Anon</author><title>Test</title>',
+      ),
     detected: true,
   },
   {

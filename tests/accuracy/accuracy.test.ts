@@ -152,7 +152,10 @@ describe('accuracy: built-in schemas', () => {
     for (const mutation of MUTATIONS) {
       const base = mutation.base === 'all' ? RICH_ALL_DOC : RICH_LITE_DOC;
       for (const schema of mutation.base === 'all' ? [builtinAll] : [builtinLite, builtinAll]) {
-        expect(validateXml(mutation.apply(base), schema).length, `${schema.name}: ${mutation.label}`).toBeGreaterThan(0);
+        expect(
+          validateXml(mutation.apply(base), schema).length,
+          `${schema.name}: ${mutation.label}`,
+        ).toBeGreaterThan(0);
       }
     }
   });
@@ -186,8 +189,10 @@ describe('accuracy: heuristic fallback stays precise', () => {
   it('tei_lite.rng × rich TEI Lite document', () => expectNoDiagnostics(RICH_LITE_DOC, teiLite));
   it('tei_all.rng × rich TEI Lite document', () => expectNoDiagnostics(RICH_LITE_DOC, teiAll));
   it('tei_all.rng × rich TEI All document', () => expectNoDiagnostics(RICH_ALL_DOC, teiAll));
-  it('built-in TEI Lite × rich TEI Lite document', () => expectNoDiagnostics(RICH_LITE_DOC, builtinLite));
-  it('built-in TEI All × rich TEI All document', () => expectNoDiagnostics(RICH_ALL_DOC, builtinAll));
+  it('built-in TEI Lite × rich TEI Lite document', () =>
+    expectNoDiagnostics(RICH_LITE_DOC, builtinLite));
+  it('built-in TEI All × rich TEI All document', () =>
+    expectNoDiagnostics(RICH_ALL_DOC, builtinAll));
 });
 
 // ---------------------------------------------------------------------------
@@ -217,7 +222,11 @@ describe('accuracy: multi-file and ID fixtures (v0.6.0)', () => {
       'poem.rng',
       { companions: multiFiles },
     );
-    ids = await engine.loadCustomRng(fs.readFileSync(path.join(FIX, 'rng-idref/ids.rng'), 'utf8'), 'ids', 'ids.rng');
+    ids = await engine.loadCustomRng(
+      fs.readFileSync(path.join(FIX, 'rng-idref/ids.rng'), 'utf8'),
+      'ids',
+      'ids.rng',
+    );
   });
 
   it('valid documents → zero diagnostics', () => {
@@ -255,7 +264,9 @@ describe.skipIf(localCorpora.length === 0)('accuracy: local private corpus', () 
   for (const name of localCorpora) {
     const dir = path.join(LOCAL_DIR, name);
     const validDir = path.join(dir, 'valid');
-    const docs = fs.existsSync(validDir) ? fs.readdirSync(validDir).filter((f) => f.endsWith('.xml')) : [];
+    const docs = fs.existsSync(validDir)
+      ? fs.readdirSync(validDir).filter((f) => f.endsWith('.xml'))
+      : [];
     for (const docFile of docs) {
       it(`${name}/schema.rng × ${docFile} (valid) → zero diagnostics`, () => {
         const doc = fs.readFileSync(path.join(validDir, docFile), 'utf8');
@@ -281,7 +292,10 @@ describe.skipIf(!dumpDir)('accuracy: dump fixtures for external validation', () 
     fs.writeFileSync(path.join(dumpDir!, 'valid-rich-all.xml'), RICH_ALL_DOC);
     MUTATIONS.forEach((m, i) => {
       fs.writeFileSync(
-        path.join(dumpDir!, `invalid-${String(i + 1).padStart(2, '0')}${m.base === 'all' ? '-all' : ''}.xml`),
+        path.join(
+          dumpDir!,
+          `invalid-${String(i + 1).padStart(2, '0')}${m.base === 'all' ? '-all' : ''}.xml`,
+        ),
         m.apply(m.base === 'all' ? RICH_ALL_DOC : RICH_LITE_DOC),
       );
     });

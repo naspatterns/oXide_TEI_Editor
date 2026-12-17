@@ -96,15 +96,21 @@ export function SearchPanel({ open, onClose }: Props) {
     return matches;
   }, [state.content, query, searchMode]);
 
-  const handleResultClick = useCallback((result: SearchResult) => {
-    scrollToLine(result.line);
-  }, [scrollToLine]);
+  const handleResultClick = useCallback(
+    (result: SearchResult) => {
+      scrollToLine(result.line);
+    },
+    [scrollToLine],
+  );
 
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      onClose();
-    }
-  }, [onClose]);
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    },
+    [onClose],
+  );
 
   if (!open) return null;
 
@@ -112,7 +118,9 @@ export function SearchPanel({ open, onClose }: Props) {
     <div className="search-panel" onKeyDown={handleKeyDown}>
       <div className="search-panel-header">
         <h3>Search</h3>
-        <button className="search-panel-close" onClick={onClose}>×</button>
+        <button className="search-panel-close" onClick={onClose}>
+          ×
+        </button>
       </div>
 
       <div className="search-panel-controls">
@@ -166,9 +174,7 @@ export function SearchPanel({ open, onClose }: Props) {
           ))
         )}
         {results.length >= 100 && (
-          <div className="search-truncated">
-            Results limited to 100 matches
-          </div>
+          <div className="search-truncated">Results limited to 100 matches</div>
         )}
       </div>
 

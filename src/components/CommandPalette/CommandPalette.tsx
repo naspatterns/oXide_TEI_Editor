@@ -25,7 +25,10 @@ interface CommandPaletteProps {
 // Fuzzy Search Utility
 // ═══════════════════════════════════════════════════════════
 
-function fuzzyMatch(query: string, text: string): { matches: boolean; score: number; indices: number[] } {
+function fuzzyMatch(
+  query: string,
+  text: string,
+): { matches: boolean; score: number; indices: number[] } {
   if (!query) return { matches: true, score: 0, indices: [] };
 
   const queryLower = query.toLowerCase();
@@ -76,7 +79,7 @@ function HighlightedText({ text, indices }: { text: string; indices: number[] })
     parts.push(
       <mark key={`m-${i}`} className="command-match">
         {text[idx]}
-      </mark>
+      </mark>,
     );
     lastIdx = idx + 1;
   });
@@ -101,13 +104,17 @@ export function CommandPalette({ open, onClose, commands }: CommandPaletteProps)
   // Filter and sort commands
   const filteredCommands = useMemo(() => {
     return commands
-      .map(cmd => {
+      .map((cmd) => {
         const labelMatch = fuzzyMatch(query, cmd.label);
-        const categoryMatch = cmd.category ? fuzzyMatch(query, cmd.category) : { matches: false, score: 0, indices: [] };
-        const shortcutMatch = cmd.shortcut ? fuzzyMatch(query, cmd.shortcut) : { matches: false, score: 0, indices: [] };
+        const categoryMatch = cmd.category
+          ? fuzzyMatch(query, cmd.category)
+          : { matches: false, score: 0, indices: [] };
+        const shortcutMatch = cmd.shortcut
+          ? fuzzyMatch(query, cmd.shortcut)
+          : { matches: false, score: 0, indices: [] };
 
         const bestMatch = [labelMatch, categoryMatch, shortcutMatch]
-          .filter(m => m.matches)
+          .filter((m) => m.matches)
           .sort((a, b) => b.score - a.score)[0];
 
         return {
@@ -117,7 +124,7 @@ export function CommandPalette({ open, onClose, commands }: CommandPaletteProps)
           labelIndices: labelMatch.matches ? labelMatch.indices : [],
         };
       })
-      .filter(item => item.matches && !item.command.disabled)
+      .filter((item) => item.matches && !item.command.disabled)
       .sort((a, b) => b.score - a.score);
   }, [commands, query]);
 
@@ -161,11 +168,11 @@ export function CommandPalette({ open, onClose, commands }: CommandPaletteProps)
       switch (e.key) {
         case 'ArrowDown':
           e.preventDefault();
-          setSelectedIndex(prev => Math.min(prev + 1, filteredCommands.length - 1));
+          setSelectedIndex((prev) => Math.min(prev + 1, filteredCommands.length - 1));
           break;
         case 'ArrowUp':
           e.preventDefault();
-          setSelectedIndex(prev => Math.max(prev - 1, 0));
+          setSelectedIndex((prev) => Math.max(prev - 1, 0));
           break;
         case 'Enter':
           e.preventDefault();
@@ -181,14 +188,16 @@ export function CommandPalette({ open, onClose, commands }: CommandPaletteProps)
         case 'Tab':
           e.preventDefault();
           if (e.shiftKey) {
-            setSelectedIndex(prev => (prev - 1 + filteredCommands.length) % filteredCommands.length);
+            setSelectedIndex(
+              (prev) => (prev - 1 + filteredCommands.length) % filteredCommands.length,
+            );
           } else {
-            setSelectedIndex(prev => (prev + 1) % filteredCommands.length);
+            setSelectedIndex((prev) => (prev + 1) % filteredCommands.length);
           }
           break;
       }
     },
-    [filteredCommands, selectedIndex, onClose]
+    [filteredCommands, selectedIndex, onClose],
   );
 
   const handleItemClick = useCallback(
@@ -196,14 +205,14 @@ export function CommandPalette({ open, onClose, commands }: CommandPaletteProps)
       cmd.action();
       onClose();
     },
-    [onClose]
+    [onClose],
   );
 
   if (!open) return null;
 
   // Group commands by category for display
   const groupedCommands = new Map<string, typeof filteredCommands>();
-  filteredCommands.forEach(item => {
+  filteredCommands.forEach((item) => {
     const category = item.command.category ?? 'Other';
     if (!groupedCommands.has(category)) {
       groupedCommands.set(category, []);
@@ -215,7 +224,7 @@ export function CommandPalette({ open, onClose, commands }: CommandPaletteProps)
 
   return (
     <div className="command-palette-overlay" onClick={onClose}>
-      <div className="command-palette" onClick={e => e.stopPropagation()}>
+      <div className="command-palette" onClick={(e) => e.stopPropagation()}>
         <div className="command-input-wrapper">
           <span className="command-input-icon">⌘</span>
           <input
@@ -224,7 +233,7 @@ export function CommandPalette({ open, onClose, commands }: CommandPaletteProps)
             className="command-input"
             placeholder="Type a command or search..."
             value={query}
-            onChange={e => setQuery(e.target.value)}
+            onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
             aria-label="Command search"
             aria-autocomplete="list"
@@ -247,7 +256,7 @@ export function CommandPalette({ open, onClose, commands }: CommandPaletteProps)
             Array.from(groupedCommands.entries()).map(([category, items]) => (
               <div key={category} className="command-group">
                 <div className="command-category">{category}</div>
-                {items.map(item => {
+                {items.map((item) => {
                   globalIndex++;
                   const isSelected = globalIndex === selectedIndex;
                   return (

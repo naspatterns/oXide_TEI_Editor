@@ -72,7 +72,11 @@ describe('startAutoSave interval', () => {
     const [key, data] = mockSet.mock.calls[0];
     expect(key).toBe(SELF_KEY);
     // The tick fires after 30s of fake time, so Date.now() == BASE + 30_000.
-    expect(data).toEqual({ instanceId: INSTANCE_ID, documents: snapshot, timestamp: BASE + 30_000 });
+    expect(data).toEqual({
+      instanceId: INSTANCE_ID,
+      documents: snapshot,
+      timestamp: BASE + 30_000,
+    });
   });
 
   it('re-reads the snapshot at every tick (latest state wins)', async () => {
@@ -84,7 +88,9 @@ describe('startAutoSave interval', () => {
     await vi.advanceTimersByTimeAsync(30_000);
 
     expect(mockSet).toHaveBeenCalledTimes(2);
-    expect((mockSet.mock.calls[1][1] as { documents: AutosavedDocument[] }).documents[0].content).toBe('v2');
+    expect(
+      (mockSet.mock.calls[1][1] as { documents: AutosavedDocument[] }).documents[0].content,
+    ).toBe('v2');
   });
 
   it('clears this instance record when nothing is dirty', async () => {
@@ -122,8 +128,16 @@ describe('collectSnapshots', () => {
 
   it('excludes this instance own key and returns other instances', async () => {
     stubStore({
-      [SELF_KEY]: { instanceId: INSTANCE_ID, documents: [{ fileName: 'self.xml', content: 'x' }], timestamp: BASE },
-      [`${PREFIX}:other`]: { instanceId: 'other', documents: [{ fileName: 'o.xml', content: 'y' }], timestamp: BASE - 1000 },
+      [SELF_KEY]: {
+        instanceId: INSTANCE_ID,
+        documents: [{ fileName: 'self.xml', content: 'x' }],
+        timestamp: BASE,
+      },
+      [`${PREFIX}:other`]: {
+        instanceId: 'other',
+        documents: [{ fileName: 'o.xml', content: 'y' }],
+        timestamp: BASE - 1000,
+      },
     });
     const result = await collectSnapshots();
     expect(result).toHaveLength(1);
@@ -133,7 +147,9 @@ describe('collectSnapshots', () => {
   });
 
   it('migrates the pre-P2 multi-doc legacy key', async () => {
-    stubStore({ [PREFIX]: { documents: [{ fileName: 'legacy.xml', content: 'z' }], timestamp: BASE - 5000 } });
+    stubStore({
+      [PREFIX]: { documents: [{ fileName: 'legacy.xml', content: 'z' }], timestamp: BASE - 5000 },
+    });
     const result = await collectSnapshots();
     expect(result).toHaveLength(1);
     expect(result[0].instanceId).toBeNull();
@@ -148,12 +164,27 @@ describe('collectSnapshots', () => {
 
   it('never deletes a record for its age (v0.6.2: a Friday crash is still offered on Monday)', async () => {
     stubStore({
-      [`${PREFIX}:weekend`]: { instanceId: 'weekend', documents: [{ fileName: 's.xml', content: 'q' }], timestamp: BASE - 3 * DAY },
-      [`${PREFIX}:ancient`]: { instanceId: 'ancient', documents: [{ fileName: 'o.xml', content: 'r' }], timestamp: BASE - 400 * DAY },
-      [PREFIX]: { documents: [{ fileName: 'legacy.xml', content: 'l' }], timestamp: BASE - 30 * DAY },
+      [`${PREFIX}:weekend`]: {
+        instanceId: 'weekend',
+        documents: [{ fileName: 's.xml', content: 'q' }],
+        timestamp: BASE - 3 * DAY,
+      },
+      [`${PREFIX}:ancient`]: {
+        instanceId: 'ancient',
+        documents: [{ fileName: 'o.xml', content: 'r' }],
+        timestamp: BASE - 400 * DAY,
+      },
+      [PREFIX]: {
+        documents: [{ fileName: 'legacy.xml', content: 'l' }],
+        timestamp: BASE - 30 * DAY,
+      },
     });
     const result = await collectSnapshots();
-    expect(result.map((r) => r.sourceKey).sort()).toEqual([PREFIX, `${PREFIX}:ancient`, `${PREFIX}:weekend`]);
+    expect(result.map((r) => r.sourceKey).sort()).toEqual([
+      PREFIX,
+      `${PREFIX}:ancient`,
+      `${PREFIX}:weekend`,
+    ]);
     expect(mockDel).not.toHaveBeenCalled();
   });
 

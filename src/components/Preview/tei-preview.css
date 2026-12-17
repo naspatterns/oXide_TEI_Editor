@@ -81,14 +81,26 @@
 }
 
 /* ─── Letter / Correspondence ─── */
-.tei-opener, .tei-closer {
+.tei-opener,
+.tei-closer {
   margin: 1em 0;
 }
 
-.tei-salute { font-style: italic; }
-.tei-signed { text-align: right; margin-top: 0.5em; }
-.tei-dateline { color: var(--color-text-secondary); font-size: 0.9em; }
-.tei-byline { color: var(--color-text-secondary); font-size: 0.9em; }
+.tei-salute {
+  font-style: italic;
+}
+.tei-signed {
+  text-align: right;
+  margin-top: 0.5em;
+}
+.tei-dateline {
+  color: var(--color-text-secondary);
+  font-size: 0.9em;
+}
+.tei-byline {
+  color: var(--color-text-secondary);
+  font-size: 0.9em;
+}
 
 /* ─── Poetry ─── */
 .tei-lg {
@@ -135,17 +147,36 @@
   margin-bottom: 0.3em;
 }
 
-.tei-role { font-weight: 600; }
-.tei-roleDesc { color: var(--color-text-secondary); font-style: italic; }
+.tei-role {
+  font-weight: 600;
+}
+.tei-roleDesc {
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
 
 /* ─── Inline styling ─── */
-.tei-hi { font-weight: bold; }
-.tei-emph { font-style: italic; }
-.tei-foreign { font-style: italic; }
-.tei-title { font-style: italic; }
-.tei-term { font-weight: 600; }
-.tei-gloss { color: var(--color-text-secondary); }
-.tei-mentioned { font-style: italic; }
+.tei-hi {
+  font-weight: bold;
+}
+.tei-emph {
+  font-style: italic;
+}
+.tei-foreign {
+  font-style: italic;
+}
+.tei-title {
+  font-style: italic;
+}
+.tei-term {
+  font-weight: 600;
+}
+.tei-gloss {
+  color: var(--color-text-secondary);
+}
+.tei-mentioned {
+  font-style: italic;
+}
 
 /* ─── Named entities (distinctive colors) ─── */
 .tei-persName {
@@ -154,7 +185,10 @@
   cursor: help;
 }
 
-.tei-placeName, .tei-settlement, .tei-region, .tei-country {
+.tei-placeName,
+.tei-settlement,
+.tei-region,
+.tei-country {
   color: #c5221f;
   border-bottom: 1px dotted #c5221f;
   cursor: help;
@@ -171,7 +205,8 @@
   color: #8430ce;
 }
 
-.tei-num, .tei-measure {
+.tei-num,
+.tei-measure {
   font-variant-numeric: tabular-nums;
 }
 
@@ -200,8 +235,12 @@
   font-style: italic;
 }
 
-.tei-q::before { content: '\201C'; }
-.tei-q::after { content: '\201D'; }
+.tei-q::before {
+  content: '\201C';
+}
+.tei-q::after {
+  content: '\201D';
+}
 
 .tei-cit {
   margin: 1em 0;
@@ -227,8 +266,12 @@
   color: var(--color-text-secondary);
 }
 
-.tei-supplied::before { content: '['; }
-.tei-supplied::after { content: ']'; }
+.tei-supplied::before {
+  content: '[';
+}
+.tei-supplied::after {
+  content: ']';
+}
 
 .tei-unclear {
   text-decoration: underline dotted var(--color-warning);
@@ -275,9 +318,17 @@
   font-size: 0.95em;
 }
 
-.tei-row { border-bottom: 1px solid var(--color-border); }
-.tei-cell { padding: 6px 12px; text-align: left; vertical-align: top; }
-.tei-row:first-child .tei-cell { font-weight: 600; }
+.tei-row {
+  border-bottom: 1px solid var(--color-border);
+}
+.tei-cell {
+  padding: 6px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+.tei-row:first-child .tei-cell {
+  font-weight: 600;
+}
 
 /* ─── Figures ─── */
 .tei-figure {
@@ -326,7 +377,9 @@
   border-bottom: 1px dashed var(--color-warning);
 }
 
-.tei-lem { font-weight: 600; }
+.tei-lem {
+  font-weight: 600;
+}
 
 .tei-rdg {
   font-size: 0.9em;
@@ -334,16 +387,40 @@
 }
 
 /* ─── @rend CSS mappings ─── */
-.rend-italic { font-style: italic; }
-.rend-bold { font-weight: bold; }
-.rend-underline { text-decoration: underline; }
-.rend-strikethrough { text-decoration: line-through; }
-.rend-sup { vertical-align: super; font-size: 0.8em; }
-.rend-sub { vertical-align: sub; font-size: 0.8em; }
-.rend-smallcaps { font-variant: small-caps; }
-.rend-center { text-align: center; display: block; }
-.rend-right { text-align: right; display: block; }
-.rend-indent { padding-left: 2em; }
+.rend-italic {
+  font-style: italic;
+}
+.rend-bold {
+  font-weight: bold;
+}
+.rend-underline {
+  text-decoration: underline;
+}
+.rend-strikethrough {
+  text-decoration: line-through;
+}
+.rend-sup {
+  vertical-align: super;
+  font-size: 0.8em;
+}
+.rend-sub {
+  vertical-align: sub;
+  font-size: 0.8em;
+}
+.rend-smallcaps {
+  font-variant: small-caps;
+}
+.rend-center {
+  text-align: center;
+  display: block;
+}
+.rend-right {
+  text-align: right;
+  display: block;
+}
+.rend-indent {
+  padding-left: 2em;
+}
 
 /* ─── Epigraph ─── */
 .tei-epigraph {

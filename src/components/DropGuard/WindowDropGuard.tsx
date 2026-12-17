@@ -48,7 +48,8 @@ export function WindowDropGuard() {
       );
     };
     const onEditorDrop = (e: Event) => {
-      const { files, internalDragId } = (e as CustomEvent<{ files?: File[]; internalDragId?: string }>).detail ?? {};
+      const { files, internalDragId } =
+        (e as CustomEvent<{ files?: File[]; internalDragId?: string }>).detail ?? {};
       void openRef.current({ files, internalDragId });
     };
     window.addEventListener('dragover', onDragOver);

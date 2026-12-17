@@ -82,13 +82,11 @@ test.describe('schema upload', () => {
     await expect(statusBar(page)).toContainText('not checked against a schema');
     await expect(statusBar(page)).toContainText('myproject.rng not loaded');
 
-    await page
-      .getByTestId('schema-file-input')
-      .setInputFiles({
-        name: 'myproject.rng',
-        mimeType: 'application/xml',
-        buffer: Buffer.from(source),
-      });
+    await page.getByTestId('schema-file-input').setInputFiles({
+      name: 'myproject.rng',
+      mimeType: 'application/xml',
+      buffer: Buffer.from(source),
+    });
     await expect(statusBar(page)).toContainText('myproject (140)');
     await expect(statusBar(page)).toContainText('Valid');
   });

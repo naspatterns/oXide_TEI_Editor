@@ -28,9 +28,28 @@ const NAME_CHAR = /[\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}_.\-·]/u;
 // XPath 2.0+'s (v0.7.0 — the same rewrite prepares expressions for the
 // XPath 2.0 engine).
 const KEYWORD_OPERATORS = new Set([
-  'and', 'or', 'div', 'mod',
-  'eq', 'ne', 'lt', 'le', 'gt', 'ge', 'is', 'to', 'idiv', 'intersect', 'except', 'union',
-  'then', 'else', 'return', 'satisfies', 'in', 'otherwise',
+  'and',
+  'or',
+  'div',
+  'mod',
+  'eq',
+  'ne',
+  'lt',
+  'le',
+  'gt',
+  'ge',
+  'is',
+  'to',
+  'idiv',
+  'intersect',
+  'except',
+  'union',
+  'then',
+  'else',
+  'return',
+  'satisfies',
+  'in',
+  'otherwise',
 ]);
 // `instance of T`, `treat as T`, `castable as T`, `cast as T`.
 const TYPE_KEYWORDS = new Set(['instance', 'treat', 'castable', 'cast']);
@@ -265,7 +284,16 @@ export function rewriteUnprefixedNamesToLocalName(expr: string, namespaceUri?: s
       continue;
     }
     // Comparison / arithmetic / map operators.
-    if (c === '=' || c === '!' || c === '<' || c === '>' || c === '+' || c === '-' || c === ':' || c === '?') {
+    if (
+      c === '=' ||
+      c === '!' ||
+      c === '<' ||
+      c === '>' ||
+      c === '+' ||
+      c === '-' ||
+      c === ':' ||
+      c === '?'
+    ) {
       push(c, false, false);
       i++;
       continue;

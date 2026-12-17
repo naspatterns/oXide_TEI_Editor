@@ -8,10 +8,7 @@
  * detection/resolution behaviour.
  */
 import { describe, it, expect } from 'vitest';
-import {
-  detectSchemaDeclarations,
-  detectSchemaIdFromContent,
-} from '../src/utils/schemaDetector';
+import { detectSchemaDeclarations, detectSchemaIdFromContent } from '../src/utils/schemaDetector';
 
 describe('detectSchemaDeclarations — DOCTYPE percent handling (#11)', () => {
   it('does not throw on a SYSTEM literal with a bare percent, keeping the raw href', () => {
@@ -41,7 +38,8 @@ describe('detectSchemaDeclarations — DOCTYPE percent handling (#11)', () => {
 
 describe('detectSchemaDeclarations / resolve — normal detection', () => {
   it('detects an xml-model PI and resolves the built-in id', () => {
-    const all = '<?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_all.rng" type="application/xml"?><TEI/>';
+    const all =
+      '<?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_all.rng" type="application/xml"?><TEI/>';
     expect(detectSchemaIdFromContent(all)).toBe('tei_all');
 
     const lite = '<?xml-model href="tei_lite.rng"?><TEI/>';

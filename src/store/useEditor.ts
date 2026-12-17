@@ -123,7 +123,11 @@ export interface EditorContextValue {
   /** The pending reveal request, for the editor (v0.7.1). */
   revealRequest: RevealRequest | null;
   /** Ask the editor to show a place in a (possibly not yet open) document. */
-  requestReveal: (target: { docId?: string; filePath?: string | null }, line: number, column?: number) => void;
+  requestReveal: (
+    target: { docId?: string; filePath?: string | null },
+    line: number,
+    column?: number,
+  ) => void;
   getSelection: () => string;
 }
 

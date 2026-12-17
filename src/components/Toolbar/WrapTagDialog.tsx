@@ -11,10 +11,39 @@ interface Props {
 
 // Common TEI inline elements that are typically used to wrap text
 const COMMON_INLINE_TAGS = [
-  'hi', 'emph', 'name', 'persName', 'placeName', 'orgName', 'date', 'term',
-  'foreign', 'q', 'quote', 'ref', 'title', 'mentioned', 'soCalled', 'rs',
-  'abbr', 'expan', 'num', 'measure', 'add', 'del', 'corr', 'sic', 'choice',
-  'unclear', 'supplied', 'gap', 'note', 'seg', 'w', 'c', 'pc'
+  'hi',
+  'emph',
+  'name',
+  'persName',
+  'placeName',
+  'orgName',
+  'date',
+  'term',
+  'foreign',
+  'q',
+  'quote',
+  'ref',
+  'title',
+  'mentioned',
+  'soCalled',
+  'rs',
+  'abbr',
+  'expan',
+  'num',
+  'measure',
+  'add',
+  'del',
+  'corr',
+  'sic',
+  'choice',
+  'unclear',
+  'supplied',
+  'gap',
+  'note',
+  'seg',
+  'w',
+  'c',
+  'pc',
 ];
 
 export function WrapTagDialog({ open, onClose, onWrap, selectedText }: Props) {
@@ -32,53 +61,60 @@ export function WrapTagDialog({ open, onClose, onWrap, selectedText }: Props) {
 
   // Get available inline tags from schema (if available) or use common tags
   const availableTags = schema
-    ? COMMON_INLINE_TAGS.filter(tag =>
-        schema.elements.some(e => e.name === tag)
-      )
+    ? COMMON_INLINE_TAGS.filter((tag) => schema.elements.some((e) => e.name === tag))
     : COMMON_INLINE_TAGS;
 
   // Filter tags based on input
   const filteredTags = filter
-    ? availableTags.filter(t => t.toLowerCase().includes(filter.toLowerCase()))
+    ? availableTags.filter((t) => t.toLowerCase().includes(filter.toLowerCase()))
     : availableTags;
 
-  const handleSubmit = useCallback((e: React.FormEvent) => {
-    e.preventDefault();
-    const finalTag = tagName.trim() || filter.trim();
-    if (finalTag) {
-      onWrap(finalTag);
+  const handleSubmit = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      const finalTag = tagName.trim() || filter.trim();
+      if (finalTag) {
+        onWrap(finalTag);
+        setTagName('');
+        setFilter('');
+        onClose();
+      }
+    },
+    [tagName, filter, onWrap, onClose],
+  );
+
+  const handleTagClick = useCallback(
+    (tag: string) => {
+      onWrap(tag);
       setTagName('');
       setFilter('');
       onClose();
-    }
-  }, [tagName, filter, onWrap, onClose]);
+    },
+    [onWrap, onClose],
+  );
 
-  const handleTagClick = useCallback((tag: string) => {
-    onWrap(tag);
-    setTagName('');
-    setFilter('');
-    onClose();
-  }, [onWrap, onClose]);
-
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      onClose();
-    }
-  }, [onClose]);
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    },
+    [onClose],
+  );
 
   if (!open) return null;
 
   // Truncate preview if too long
-  const preview = selectedText.length > 50
-    ? selectedText.slice(0, 50) + '...'
-    : selectedText;
+  const preview = selectedText.length > 50 ? selectedText.slice(0, 50) + '...' : selectedText;
 
   return (
     <div className="dialog-overlay" onClick={onClose}>
       <div className="wrap-dialog" onClick={(e) => e.stopPropagation()} onKeyDown={handleKeyDown}>
         <div className="wrap-dialog-header">
           <h2 className="dialog-title">Wrap Selection with Tag</h2>
-          <button className="wrap-dialog-close" onClick={onClose}>×</button>
+          <button className="wrap-dialog-close" onClick={onClose}>
+            ×
+          </button>
         </div>
 
         <form onSubmit={handleSubmit} className="wrap-dialog-form">
@@ -119,7 +155,9 @@ export function WrapTagDialog({ open, onClose, onWrap, selectedText }: Props) {
         </form>
 
         <div className="wrap-dialog-footer">
-          <button type="button" onClick={onClose}>Cancel</button>
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
           <button
             type="button"
             className="dialog-primary"

@@ -19,9 +19,17 @@
   gap: 12px;
 }
 
-.statusbar-left { flex: 1; }
-.statusbar-center { flex: 1; justify-content: center; }
-.statusbar-right { flex: 1; justify-content: flex-end; }
+.statusbar-left {
+  flex: 1;
+}
+.statusbar-center {
+  flex: 1;
+  justify-content: center;
+}
+.statusbar-right {
+  flex: 1;
+  justify-content: flex-end;
+}
 
 .statusbar-errors {
   color: var(--color-error);
@@ -31,8 +39,12 @@
 .statusbar-errors:hover {
   text-decoration: underline;
 }
-.statusbar-valid { color: var(--color-success); }
-.statusbar-validating { color: var(--color-warning); }
+.statusbar-valid {
+  color: var(--color-success);
+}
+.statusbar-validating {
+  color: var(--color-warning);
+}
 
 /* Error Dialog Overlay */
 .error-dialog-overlay {

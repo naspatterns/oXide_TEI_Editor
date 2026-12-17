@@ -25,7 +25,12 @@ function getFileIcon(fileName: string): string {
   }
 }
 
-export const FileTreeItem = memo(function FileTreeItem({ node, depth, onFileClick, onContextMenu }: FileTreeItemProps) {
+export const FileTreeItem = memo(function FileTreeItem({
+  node,
+  depth,
+  onFileClick,
+  onContextMenu,
+}: FileTreeItemProps) {
   const { toggleDirectory } = useWorkspace();
   const [isDragging, setIsDragging] = useState(false);
 
@@ -44,7 +49,9 @@ export const FileTreeItem = memo(function FileTreeItem({ node, depth, onFileClic
       if (e.target !== e.currentTarget) return;
       const row = e.currentTarget;
       const move = (delta: number) => {
-        const rows = Array.from(row.closest('[role="tree"]')?.querySelectorAll<HTMLElement>('.file-tree-item') ?? []);
+        const rows = Array.from(
+          row.closest('[role="tree"]')?.querySelectorAll<HTMLElement>('.file-tree-item') ?? [],
+        );
         rows[rows.indexOf(row) + delta]?.focus();
       };
       switch (e.key) {
@@ -116,9 +123,7 @@ export const FileTreeItem = memo(function FileTreeItem({ node, depth, onFileClic
   }, []);
 
   const isFolder = node.type === 'directory';
-  const icon = isFolder
-    ? node.isExpanded ? '📂' : '📁'
-    : getFileIcon(node.name);
+  const icon = isFolder ? (node.isExpanded ? '📂' : '📁') : getFileIcon(node.name);
 
   return (
     <div className="file-tree-item-container" role="none">
@@ -143,13 +148,15 @@ export const FileTreeItem = memo(function FileTreeItem({ node, depth, onFileClic
             ▶
           </span>
         )}
-        <span className="file-icon" aria-hidden="true">{icon}</span>
+        <span className="file-icon" aria-hidden="true">
+          {icon}
+        </span>
         <span className="file-name">{node.name}</span>
       </div>
 
       {isFolder && node.isExpanded && node.children && (
         <div className="file-tree-children" role="group">
-          {node.children.map(child => (
+          {node.children.map((child) => (
             <FileTreeItem
               key={child.path}
               node={child}

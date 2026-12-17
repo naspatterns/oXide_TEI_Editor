@@ -39,7 +39,13 @@ describe('only the topmost dialog answers keys', () => {
       return (
         <>
           <ConfirmDialog open title="First" message="A" onConfirm={() => {}} onCancel={a} />
-          <ConfirmDialog open={second} title="Second" message="B" onConfirm={() => {}} onCancel={() => setSecond(false)} />
+          <ConfirmDialog
+            open={second}
+            title="Second"
+            message="B"
+            onConfirm={() => {}}
+            onCancel={() => setSecond(false)}
+          />
         </>
       );
     }

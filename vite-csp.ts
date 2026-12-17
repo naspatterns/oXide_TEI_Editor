@@ -23,7 +23,7 @@ export const CSP_DIRECTIVES = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
-  "img-src * data: blob:",
+  'img-src * data: blob:',
   "connect-src 'self'",
   "worker-src 'self'",
   "manifest-src 'self'",

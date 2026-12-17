@@ -91,12 +91,12 @@
 
 /* Dark mode adjustments */
 
-[data-theme="dark"] .schema-group {
+[data-theme='dark'] .schema-group {
   border-color: var(--color-primary);
   background: rgba(var(--color-primary-rgb, 59, 130, 246), 0.1);
 }
 
-[data-theme="dark"] .schema-group select {
+[data-theme='dark'] .schema-group select {
   color: var(--color-text);
 }
 

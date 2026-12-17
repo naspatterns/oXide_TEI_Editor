@@ -16,14 +16,9 @@ import { useConfirmedTabClose } from '../src/hooks/useConfirmedTabClose';
 afterEach(cleanup);
 
 function setup() {
-  return renderHook(
-    () => ({ editor: useEditor(), closer: useConfirmedTabClose() }),
-    {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <EditorProvider>{children}</EditorProvider>
-      ),
-    },
-  );
+  return renderHook(() => ({ editor: useEditor(), closer: useConfirmedTabClose() }), {
+    wrapper: ({ children }: { children: ReactNode }) => <EditorProvider>{children}</EditorProvider>,
+  });
 }
 
 describe('useConfirmedTabClose', () => {

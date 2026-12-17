@@ -10,9 +10,9 @@ import { EditorView } from '@codemirror/view';
  * error/line number targeting a document that has since been shrunk. The
  * try/catch is a final backstop (e.g. a NaN line).
  *
- * Single source of truth shared by EditorContext.scrollToLine and
- * useEditorActions.goToLine, which had drifted into two implementations — the
- * latter unclamped and unguarded, so it threw (audit #4).
+ * Single source of truth for jumping to a line (XmlEditor serves EditorContext
+ * reveal requests with it). It replaced a second, unclamped copy in the removed
+ * useEditorActions hook, which threw (audit #4).
  */
 export function goToLineInView(view: EditorView, line: number, column?: number): void {
   try {

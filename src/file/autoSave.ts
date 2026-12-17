@@ -76,8 +76,15 @@ export interface RecoverableSnapshot {
 }
 
 /** Pre-P2 multi-doc format ({documents,timestamp}) and pre-v0.2.4 single-doc format. */
-interface LegacyMultiDoc { documents: AutosavedDocument[]; timestamp: number; }
-interface LegacySingleDoc { content: string; fileName: string | null; timestamp: number; }
+interface LegacyMultiDoc {
+  documents: AutosavedDocument[];
+  timestamp: number;
+}
+interface LegacySingleDoc {
+  content: string;
+  fileName: string | null;
+  timestamp: number;
+}
 
 export type AutosaveErrorPhase = 'save' | 'load';
 export type AutosaveErrorHandler = (phase: AutosaveErrorPhase, error: unknown) => void;
@@ -168,8 +175,13 @@ export function initAutosaveLiveness(): void {
   if (!selfLockHeld && locksAvailable()) {
     selfLockHeld = true;
     try {
-      void navigator.locks.request(instanceLockName(INSTANCE_ID), { mode: 'exclusive' }, () =>
-        new Promise<never>(() => { /* held until page unload */ }),
+      void navigator.locks.request(
+        instanceLockName(INSTANCE_ID),
+        { mode: 'exclusive' },
+        () =>
+          new Promise<never>(() => {
+            /* held until page unload */
+          }),
       );
     } catch {
       selfLockHeld = false;
@@ -219,7 +231,11 @@ async function getLiveInstanceIds(candidateIds: string[]): Promise<Set<string>> 
  */
 function isInstanceLockHeld(id: string): Promise<boolean> {
   return navigator.locks
-    .request(instanceLockName(id), { ifAvailable: true, mode: 'exclusive' }, (lock) => lock === null)
+    .request(
+      instanceLockName(id),
+      { ifAvailable: true, mode: 'exclusive' },
+      (lock) => lock === null,
+    )
     .catch(() => false);
 }
 
@@ -250,7 +266,11 @@ function getLiveInstanceIdsViaChannel(timeoutMs: number = LIVENESS_WAIT_MS): Pro
       // ignore — resolve with whatever answered
     }
     setTimeout(() => {
-      try { ch.close(); } catch { /* already closed */ }
+      try {
+        ch.close();
+      } catch {
+        /* already closed */
+      }
       resolve(live);
     }, timeoutMs);
   });
@@ -258,13 +278,20 @@ function getLiveInstanceIdsViaChannel(timeoutMs: number = LIVENESS_WAIT_MS): Pro
 
 // ─── Recovery ───
 
-function migrateLegacy(value: LegacyMultiDoc | LegacySingleDoc | undefined): { documents: AutosavedDocument[]; timestamp: number } | null {
+function migrateLegacy(
+  value: LegacyMultiDoc | LegacySingleDoc | undefined,
+): { documents: AutosavedDocument[]; timestamp: number } | null {
   if (!value) return null;
   if ('documents' in value) {
-    return value.documents.length > 0 ? { documents: value.documents, timestamp: value.timestamp } : null;
+    return value.documents.length > 0
+      ? { documents: value.documents, timestamp: value.timestamp }
+      : null;
   }
   if (typeof value.content === 'string' && value.content.length > 0) {
-    return { documents: [{ fileName: value.fileName ?? null, content: value.content }], timestamp: value.timestamp };
+    return {
+      documents: [{ fileName: value.fileName ?? null, content: value.content }],
+      timestamp: value.timestamp,
+    };
   }
   return null;
 }
@@ -276,7 +303,9 @@ function migrateLegacy(value: LegacyMultiDoc | LegacySingleDoc | undefined): { d
  *
  * Exported for tests.
  */
-export async function collectSnapshots(onError?: AutosaveErrorHandler): Promise<RecoverableSnapshot[]> {
+export async function collectSnapshots(
+  onError?: AutosaveErrorHandler,
+): Promise<RecoverableSnapshot[]> {
   try {
     const allKeys = await keys();
     const out: RecoverableSnapshot[] = [];
@@ -295,7 +324,12 @@ export async function collectSnapshots(onError?: AutosaveErrorHandler): Promise<
       if (rawKey.startsWith(`${AUTOSAVE_PREFIX}:`)) {
         const snap = await get<InstanceSnapshot>(rawKey);
         if (snap?.documents?.length) {
-          out.push({ documents: snap.documents, timestamp: snap.timestamp, sourceKey: rawKey, instanceId: snap.instanceId ?? null });
+          out.push({
+            documents: snap.documents,
+            timestamp: snap.timestamp,
+            sourceKey: rawKey,
+            instanceId: snap.instanceId ?? null,
+          });
         }
       }
     }
@@ -312,7 +346,10 @@ export async function collectSnapshots(onError?: AutosaveErrorHandler): Promise<
  * Legacy records (instanceId null) are always eligible. Pure — exported for
  * tests.
  */
-export function pickRecoverable(candidates: RecoverableSnapshot[], liveIds: Set<string>): RecoverableSnapshot[] {
+export function pickRecoverable(
+  candidates: RecoverableSnapshot[],
+  liveIds: Set<string>,
+): RecoverableSnapshot[] {
   return candidates
     .filter((c) => c.instanceId === null || !liveIds.has(c.instanceId)) // not owned by a live tab
     .sort((a, b) => b.timestamp - a.timestamp);
@@ -323,7 +360,9 @@ export function pickRecoverable(candidates: RecoverableSnapshot[], liveIds: Set<
  * first; empty when there is none). Live instances are detected first so that
  * a document open in another tab is not offered here.
  */
-export async function loadRecoverableSnapshots(onError?: AutosaveErrorHandler): Promise<RecoverableSnapshot[]> {
+export async function loadRecoverableSnapshots(
+  onError?: AutosaveErrorHandler,
+): Promise<RecoverableSnapshot[]> {
   const candidates = await collectSnapshots(onError);
   if (candidates.length === 0) return [];
   // Only real (non-legacy) instance ids can be probed for liveness; legacy

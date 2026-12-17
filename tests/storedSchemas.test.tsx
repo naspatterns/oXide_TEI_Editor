@@ -13,19 +13,34 @@
  *  - "X.rng not loaded" flashed before the stored schemas were restored.
  */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { render, screen, cleanup, act, waitFor, fireEvent, renderHook } from '@testing-library/react';
+import {
+  render,
+  screen,
+  cleanup,
+  act,
+  waitFor,
+  fireEvent,
+  renderHook,
+} from '@testing-library/react';
 import { SchemaProvider } from '../src/store/SchemaContext';
 import { EditorProvider } from '../src/store/EditorContext';
 import { CursorProvider } from '../src/store/CursorContext';
 import { ToastProvider } from '../src/components/Toast/Toast';
 import { SchemaIntakeProvider } from '../src/components/SchemaIntake/SchemaIntake';
-import { useSchemaIntake, type SchemaIntakeContextValue } from '../src/components/SchemaIntake/useSchemaIntake';
+import {
+  useSchemaIntake,
+  type SchemaIntakeContextValue,
+} from '../src/components/SchemaIntake/useSchemaIntake';
 import { StatusBar } from '../src/components/Layout/StatusBar';
 import { SchemaSelector } from '../src/components/Toolbar/SchemaSelector';
 import { useEditor, type EditorContextValue } from '../src/store/useEditor';
 import { useSchema, type SchemaContextValue } from '../src/store/useSchema';
 import { useActiveSchema } from '../src/hooks/useActiveSchema';
-import { loadStoredSchemas, MAX_STORED_SCHEMAS, type StoredSchema } from '../src/schema/customSchemaStore';
+import {
+  loadStoredSchemas,
+  MAX_STORED_SCHEMAS,
+  type StoredSchema,
+} from '../src/schema/customSchemaStore';
 import { schemaEngine } from '../src/schema/SchemaEngine';
 import { schemaSourceFingerprint } from '../src/utils/contentFingerprint';
 import type { SchemaInfo } from '../src/types/schema';
@@ -79,7 +94,8 @@ afterEach(() => {
 });
 
 const RNG = 'http://relaxng.org/ns/structure/1.0';
-const noteRng = (el: string) => `<grammar xmlns="${RNG}"><start><element name="${el}"><text/></element></start></grammar>`;
+const noteRng = (el: string) =>
+  `<grammar xmlns="${RNG}"><start><element name="${el}"><text/></element></start></grammar>`;
 const POEM_V1 = `<grammar xmlns="${RNG}"><start><element name="poem"><oneOrMore><element name="line"><text/></element></oneOrMore></element></start></grammar>`;
 const POEM_V2 = `<grammar xmlns="${RNG}"><start><element name="poem"><oneOrMore><element name="stanza"><text/></element></oneOrMore></element></start></grammar>`;
 const MODULAR = `<grammar xmlns="${RNG}"><include href="parts.rng"/><start><ref name="x"/></start></grammar>`;
@@ -127,7 +143,10 @@ function mount() {
 describe('a stored schema that cannot be restored', () => {
   it('is listed with its reason and can be removed (frees its slot)', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    idb.data.set(STORE_KEY, [record('custom_modular', MODULAR), record('custom_note', noteRng('note'))]);
+    idb.data.set(STORE_KEY, [
+      record('custom_modular', MODULAR),
+      record('custom_note', noteRng('note')),
+    ]);
     const api = mount();
     await waitFor(() => expect(api.schema.customSchemasRestored).toBe(true));
     expect(api.schema.schemasById['custom_note']).toBeDefined();
@@ -141,7 +160,9 @@ describe('a stored schema that cannot be restored', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove schema modular' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-    await waitFor(async () => expect((await loadStoredSchemas()).map((s) => s.id)).toEqual(['custom_note']));
+    await waitFor(async () =>
+      expect((await loadStoredSchemas()).map((s) => s.id)).toEqual(['custom_note']),
+    );
     expect(api.schema.unrestoredSchemas).toEqual([]);
   });
 });
@@ -157,7 +178,9 @@ describe('saving a schema reports the outcome', () => {
     await act(async () => {
       await api.intake.loadSchemaText(noteRng('ninth'), 'ninth.rng', { assign: 'none' });
     });
-    expect(await screen.findByText(/s7 \(s7\.rng\) was removed from this browser's storage/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/s7 \(s7\.rng\) was removed from this browser's storage/),
+    ).toBeInTheDocument();
     const ids = (await loadStoredSchemas()).map((s) => s.id);
     expect(ids).toHaveLength(MAX_STORED_SCHEMAS);
     expect(ids[0]).toBe('custom_ninth');
@@ -171,7 +194,9 @@ describe('saving a schema reports the outcome', () => {
     await act(async () => {
       await api.intake.loadSchemaText(noteRng('note'), 'note.rng', { assign: 'none' });
     });
-    expect(await screen.findByText(/could not be saved in this browser's storage/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/could not be saved in this browser's storage/),
+    ).toBeInTheDocument();
     expect(api.schema.schemasById['custom_note']).toBeDefined(); // still usable now
   });
 });
@@ -198,7 +223,11 @@ function fakeFile(path: string, content: string): FileTreeNode {
     name,
     path,
     type: 'file',
-    handle: { kind: 'file', name, getFile: async () => ({ text: async () => content }) } as unknown as FileSystemHandle,
+    handle: {
+      kind: 'file',
+      name,
+      getFile: async () => ({ text: async () => content }),
+    } as unknown as FileSystemHandle,
   };
 }
 
@@ -208,13 +237,17 @@ describe('a changed workspace file beats the stored copy of the same name', () =
     ws.state.fileTree = [fakeFile('poem.rng', POEM_V2), fakeFile('a.xml', poemDoc)];
     const api = mount();
     await waitFor(() => expect(api.schema.schemasById['custom_poem']).toBeDefined());
-    expect(api.schema.schemasById['custom_poem'].sourceFingerprint).toBe(schemaSourceFingerprint(POEM_V1));
+    expect(api.schema.schemasById['custom_poem'].sourceFingerprint).toBe(
+      schemaSourceFingerprint(POEM_V1),
+    );
 
     act(() => {
       api.intake.openDocument(poemDoc, 'a.xml', null, 'a.xml');
     });
     await waitFor(() =>
-      expect(api.schema.schemasById['custom_poem'].sourceFingerprint).toBe(schemaSourceFingerprint(POEM_V2)),
+      expect(api.schema.schemasById['custom_poem'].sourceFingerprint).toBe(
+        schemaSourceFingerprint(POEM_V2),
+      ),
     );
     expect(api.active?.elementMap.has('stanza')).toBe(true);
   });

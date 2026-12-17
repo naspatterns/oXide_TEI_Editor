@@ -43,13 +43,13 @@ describe('SchemaEngine.loadCustomRng', () => {
     const engine = new SchemaEngine();
 
     const v1 = await engine.loadCustomRng(RNG_V1, 'mySchema.rng');
-    const v1Names = v1.elements.map(e => e.name).sort();
+    const v1Names = v1.elements.map((e) => e.name).sort();
     expect(v1Names).toContain('poem');
     expect(v1Names).toContain('line');
     expect(v1Names).not.toContain('title');
 
     const v2 = await engine.loadCustomRng(RNG_V2, 'mySchema.rng');
-    expect(v2.elements.map(e => e.name)).toContain('title');
+    expect(v2.elements.map((e) => e.name)).toContain('title');
   });
 
   it('identical content is served from cache (same instance)', async () => {

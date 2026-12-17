@@ -30,7 +30,10 @@ test('works offline after the first visit, including lazily loaded schemas', asy
   await expect(statusBar(page)).toContainText('Text is not allowed in <body>');
 });
 
-test('XPath 2.0 Schematron rules work offline (the lazy chunk is precached)', async ({ page, context }) => {
+test('XPath 2.0 Schematron rules work offline (the lazy chunk is precached)', async ({
+  page,
+  context,
+}) => {
   await gotoApp(page);
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -156,7 +159,9 @@ const checkForUpdate = (page: import('@playwright/test').Page) =>
   });
 
 const notices = (page: import('@playwright/test').Page) =>
-  page.getByRole('alert').filter({ hasText: /new version of oXide is ready|oXide was updated in another tab/ });
+  page
+    .getByRole('alert')
+    .filter({ hasText: /new version of oXide is ready|oXide was updated in another tab/ });
 
 test('two deploys, two tabs: Reload works in both, the other tab’s build stays cached, offline serves the new build', async ({
   page,

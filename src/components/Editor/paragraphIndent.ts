@@ -1,5 +1,11 @@
 import { type Extension, RangeSetBuilder } from '@codemirror/state';
-import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
+import {
+  Decoration,
+  type DecorationSet,
+  EditorView,
+  ViewPlugin,
+  type ViewUpdate,
+} from '@codemirror/view';
 
 /**
  * 문단 블록 태그(<p>, <lg> 등) 내부 콘텐츠에 시각적 들여쓰기 적용
@@ -30,12 +36,12 @@ const TAG_PATTERN_REGEX = new RegExp(`<(/?)\\s*(${PARAGRAPH_TAGS.join('|')})(?:\
 
 // 태그별 CSS 클래스 매핑 (태그명 길이 + 2 = <> 포함)
 const TAG_INDENT_MAP: Record<string, string> = {
-  'p':     'cm-indent-3ch',   // <p> = 3글자
-  'lg':    'cm-indent-4ch',   // <lg> = 4글자
-  'ab':    'cm-indent-4ch',   // <ab> = 4글자
-  'sp':    'cm-indent-4ch',   // <sp> = 4글자
-  'cit':   'cm-indent-5ch',   // <cit> = 5글자
-  'quote': 'cm-indent-7ch',   // <quote> = 7글자
+  p: 'cm-indent-3ch', // <p> = 3글자
+  lg: 'cm-indent-4ch', // <lg> = 4글자
+  ab: 'cm-indent-4ch', // <ab> = 4글자
+  sp: 'cm-indent-4ch', // <sp> = 4글자
+  cit: 'cm-indent-5ch', // <cit> = 5글자
+  quote: 'cm-indent-7ch', // <quote> = 7글자
 };
 
 // 기본 들여쓰기 (알 수 없는 태그용)
@@ -43,9 +49,10 @@ const DEFAULT_INDENT_CLASS = 'cm-indent-3ch';
 
 // 클래스별 Decoration을 한 번만 생성해 재사용 (줄마다 새로 할당하지 않음)
 const LINE_DECORATIONS: Record<string, Decoration> = Object.fromEntries(
-  [...new Set([...Object.values(TAG_INDENT_MAP), DEFAULT_INDENT_CLASS])].map(
-    (cls) => [cls, Decoration.line({ attributes: { class: cls } })],
-  ),
+  [...new Set([...Object.values(TAG_INDENT_MAP), DEFAULT_INDENT_CLASS])].map((cls) => [
+    cls,
+    Decoration.line({ attributes: { class: cls } }),
+  ]),
 );
 
 /**
@@ -139,10 +146,10 @@ export function paragraphIndentation(): Extension {
   // 참고: CSS ch 단위는 "0" 문자 기준. 실제 <tag> 렌더링 너비와 맞추기 위해 미세 조정.
   // 모노스페이스 폰트에서 대략 1 문자 = 1ch, 하지만 브라우저/폰트 차이로 약간의 오차 발생 가능.
   const indentTheme = EditorView.theme({
-    '.cm-indent-3ch': { borderLeft: '3ch solid transparent' },  // <p> = 3글자
-    '.cm-indent-4ch': { borderLeft: '4ch solid transparent' },  // <lg>, <ab>, <sp> = 4글자
-    '.cm-indent-5ch': { borderLeft: '5ch solid transparent' },  // <cit> = 5글자
-    '.cm-indent-7ch': { borderLeft: '7ch solid transparent' },  // <quote> = 7글자
+    '.cm-indent-3ch': { borderLeft: '3ch solid transparent' }, // <p> = 3글자
+    '.cm-indent-4ch': { borderLeft: '4ch solid transparent' }, // <lg>, <ab>, <sp> = 4글자
+    '.cm-indent-5ch': { borderLeft: '5ch solid transparent' }, // <cit> = 5글자
+    '.cm-indent-7ch': { borderLeft: '7ch solid transparent' }, // <quote> = 7글자
   });
 
   return [plugin, indentTheme];

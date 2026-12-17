@@ -74,20 +74,33 @@ export function useBatchValidation(): () => Promise<void> {
         // content differs (it used to be ignored once anything was registered).
         let info: SchemaInfo | null = registered;
         const declaration = findCustomSchemaDeclaration(detectSchemaDeclarations(file.content));
-        const node = declaration ? findSchemaNode(state.fileTree, file.path, declaration.href) : null;
+        const node = declaration
+          ? findSchemaNode(state.fileTree, file.path, declaration.href)
+          : null;
         if (declaration && node) {
           try {
             const rngXml = await readFileContent(node.handle as FileSystemFileHandle);
             // A multi-file schema: its included files are next to it.
-            const companions = await collectWorkspaceSchemaFiles(state.fileTree, node.path, rngXml, (n) =>
-              readFileContent(n.handle as FileSystemFileHandle),
+            const companions = await collectWorkspaceSchemaFiles(
+              state.fileTree,
+              node.path,
+              rngXml,
+              (n) => readFileContent(n.handle as FileSystemFileHandle),
             );
-            if (!registered || registered.sourceFingerprint !== schemaSourceFingerprint(rngXml, companions)) {
-              info = await schemaEngine.loadCustomRng(rngXml, schemaNameFromFileName(declaration.href), node.name, {
-                companions,
-                mainPath: node.path,
-                exactPaths: true,
-              });
+            if (
+              !registered ||
+              registered.sourceFingerprint !== schemaSourceFingerprint(rngXml, companions)
+            ) {
+              info = await schemaEngine.loadCustomRng(
+                rngXml,
+                schemaNameFromFileName(declaration.href),
+                node.name,
+                {
+                  companions,
+                  mainPath: node.path,
+                  exactPaths: true,
+                },
+              );
               registerCustomSchema(info, {
                 rngXml,
                 fileName: node.name,
@@ -115,5 +128,15 @@ export function useBatchValidation(): () => Promise<void> {
 
     // Ignored by the provider when this run is no longer the current one.
     finishBatch(run.token, results, { cancelled: run.signal.aborted, skipped: stats.skipped });
-  }, [batch.running, state.fileTree, startBatch, reportBatchProgress, finishBatch, ensureSchema, resolveSchema, registerCustomSchema, schematron]);
+  }, [
+    batch.running,
+    state.fileTree,
+    startBatch,
+    reportBatchProgress,
+    finishBatch,
+    ensureSchema,
+    resolveSchema,
+    registerCustomSchema,
+    schematron,
+  ]);
 }

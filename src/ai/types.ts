@@ -126,17 +126,3 @@ export interface QuickAction {
   /** Whether this action requires text selection */
   requiresSelection?: boolean;
 }
-
-// ─── Provider Interface ───
-
-/** AI provider interface (for dependency injection) */
-export interface AIProviderInterface {
-  /** Provider identifier */
-  readonly id: AIProvider;
-  /** Provider display name */
-  readonly name: string;
-  /** Send a chat message and get a response */
-  chat(messages: AIMessage[], context: XMLContext): Promise<string>;
-  /** Check if provider is available */
-  isAvailable(): boolean;
-}

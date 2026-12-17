@@ -26,7 +26,8 @@
   width: 480px;
   max-width: 90vw;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-  animation: dialogSlideUp var(--transition-slow, 0.25s) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+  animation: dialogSlideUp var(--transition-slow, 0.25s)
+    var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
 @keyframes dialogSlideUp {

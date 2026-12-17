@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { gotoApp, koreanUi, openDocument, statusBar } from './helpers';
+import { gotoApp, koreanUi, openDocument, statusBar, storedSchemaIds } from './helpers';
 
 // v0.6.0: a RELAX NG schema split over several files (<include>/<externalRef>).
 const DIR = 'tests/fixtures/rng-multi';
@@ -43,6 +43,7 @@ test('uploading a multi-file schema: files picked together, validated, kept afte
   await expect(bar).toContainText('Invalid value "0" for attribute "n" on <line>');
 
   // Reload: the whole set is restored from storage.
+  await expect.poll(() => storedSchemaIds(page)).toEqual(['custom_poem']);
   await page.reload();
   await expect(statusBar(page)).toContainText('TEI Lite (140)');
   await expect(page.getByRole('button', { name: 'Manage uploaded schemas (1)' })).toBeVisible();

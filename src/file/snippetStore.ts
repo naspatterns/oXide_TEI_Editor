@@ -87,7 +87,11 @@ function isSnippet(v: unknown): v is Snippet {
 }
 
 function asList(raw: unknown): Snippet[] {
-  return Array.isArray(raw) ? raw.filter(isSnippet).map((s) => ({ id: s.id, name: s.name, body: s.body, savedAt: s.savedAt })) : [];
+  return Array.isArray(raw)
+    ? raw
+        .filter(isSnippet)
+        .map((s) => ({ id: s.id, name: s.name, body: s.body, savedAt: s.savedAt }))
+    : [];
 }
 
 export type LoadSnippetsResult = { snippets: Snippet[]; failed: boolean };
@@ -123,7 +127,11 @@ const newId = () =>
   `user:${Date.now().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`;
 
 /** Create (no id) or replace (id) a user snippet, atomically. */
-export async function saveSnippet(input: { id?: string; name: string; body: string }): Promise<SnippetWriteResult & { id?: string }> {
+export async function saveSnippet(input: {
+  id?: string;
+  name: string;
+  body: string;
+}): Promise<SnippetWriteResult & { id?: string }> {
   const problem = snippetProblem(input.name, input.body);
   if (problem) return { ok: false, reason: problem };
   if (input.id?.startsWith('builtin:')) return { ok: false, reason: 'not-found' };
@@ -132,7 +140,12 @@ export async function saveSnippet(input: { id?: string; name: string; body: stri
     try {
       await update<unknown>(STORE_KEY, (raw) => {
         const list = asList(raw);
-        const record: Snippet = { id: input.id ?? newId(), name: input.name.trim(), body: input.body, savedAt: Date.now() };
+        const record: Snippet = {
+          id: input.id ?? newId(),
+          name: input.name.trim(),
+          body: input.body,
+          savedAt: Date.now(),
+        };
         if (input.id !== undefined) {
           if (!list.some((s) => s.id === input.id)) {
             outcome = { ok: false, reason: 'not-found' };
@@ -171,10 +184,14 @@ export async function deleteSnippet(id: string): Promise<SnippetWriteResult> {
   });
 }
 
-export const SNIPPET_PROBLEM_TEXT: Record<Exclude<SnippetWriteResult, { ok: true }>['reason'], string> = {
+export const SNIPPET_PROBLEM_TEXT: Record<
+  Exclude<SnippetWriteResult, { ok: true }>['reason'],
+  string
+> = {
   'empty-name': 'Give the snippet a name.',
   'too-large': `The snippet is too large (name up to ${MAX_SNIPPET_NAME} characters, text up to ${MAX_SNIPPET_BODY.toLocaleString('en')}).`,
   'too-many': `You already have ${MAX_SNIPPETS} snippets — delete one first.`,
   'not-found': 'That snippet no longer exists (deleted in another tab?).',
-  storage: 'The snippet could not be saved: the browser storage is not available (private mode, or full).',
+  storage:
+    'The snippet could not be saved: the browser storage is not available (private mode, or full).',
 };

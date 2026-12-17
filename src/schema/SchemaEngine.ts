@@ -59,9 +59,11 @@ export class SchemaEngine {
 
   /** Fetch the official .rng source of a built-in (lazy chunk). Overridable in tests. */
   protected importOfficialGrammar(id: string): Promise<string> {
-    return (id === 'tei_all' ? import('./official/tei_all.rng?raw') : import('./official/tei_lite.rng?raw')).then(
-      (m) => m.default,
-    );
+    return (
+      id === 'tei_all'
+        ? import('./official/tei_all.rng?raw')
+        : import('./official/tei_lite.rng?raw')
+    ).then((m) => m.default);
   }
 
   /**
@@ -79,14 +81,19 @@ export class SchemaEngine {
     let pending = this.builtinGrammars.get(id);
     if (!pending) {
       // The attempt reads its own promise (below) to forget itself on failure.
-      const slot: { attempt?: Promise<Pick<SchemaInfo, 'grammar' | 'embeddedRules' | 'grammarLoadError'>> } = {};
+      const slot: {
+        attempt?: Promise<Pick<SchemaInfo, 'grammar' | 'embeddedRules' | 'grammarLoadError'>>;
+      } = {};
       slot.attempt = (async () => {
         try {
           // Settle asynchronously even if the import throws synchronously, so
           // `slot.attempt` is assigned before the catch reads it.
           await null;
           const source = await this.importOfficialGrammar(id);
-          return { grammar: new RngGrammar(source), embeddedRules: extractEmbeddedSchematron(source, name) };
+          return {
+            grammar: new RngGrammar(source),
+            embeddedRules: extractEmbeddedSchematron(source, name),
+          };
         } catch (err) {
           console.error(`Could not load the official grammar for ${name}:`, err);
           // Forget the failed attempt (only if it is still the cached one).
@@ -177,10 +184,7 @@ export class SchemaEngine {
     const unusable = explainUnusableSchemaFile(kind, fileName);
     if (unusable) throw unusable;
     if (kind === 'schematron') {
-      throw new SchemaLoadError(
-        kind,
-        t('schema.schematronNotSchema', fileName),
-      );
+      throw new SchemaLoadError(kind, t('schema.schematronNotSchema', fileName));
     }
 
     // A multi-file schema is merged into ONE source first, so the completion
@@ -209,7 +213,10 @@ export class SchemaEngine {
     try {
       elements = parseRng(source);
     } catch (err) {
-      throw explainNotWellFormed(fileName, err instanceof Error ? err.message.replace(/^RNG parse error:\s*/, '') : '');
+      throw explainNotWellFormed(
+        fileName,
+        err instanceof Error ? err.message.replace(/^RNG parse error:\s*/, '') : '',
+      );
     }
 
     if (elements.length === 0) {

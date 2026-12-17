@@ -24,7 +24,9 @@
   border-radius: 2px;
   cursor: pointer;
   pointer-events: auto; /* Allow marker clicks */
-  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease;
 }
 
 .cm-scrollbar-marker:hover {
@@ -53,10 +55,10 @@
 }
 
 /* Dark mode adjustments */
-[data-theme="dark"] .cm-scrollbar-marker-error {
+[data-theme='dark'] .cm-scrollbar-marker-error {
   background-color: #ef4444;
 }
 
-[data-theme="dark"] .cm-scrollbar-marker-warning {
+[data-theme='dark'] .cm-scrollbar-marker-warning {
   background-color: #fbbf24;
 }

@@ -10,7 +10,11 @@ import { validateXml } from '../src/schema/xmlValidator';
 import { parseSchematron, validateSchematron } from '../src/schema/schematron';
 import { SETTLE_THRESHOLD, useSettledValue } from '../src/hooks/useSettledValue';
 import { teiToHtmlCached } from '../src/components/Preview/previewCache';
-import { flattenOutline, parseXmlToTreeTolerant, DEFAULT_EXPANDED_DEPTH } from '../src/components/Outline/outlineModel';
+import {
+  flattenOutline,
+  parseXmlToTreeTolerant,
+  DEFAULT_EXPANDED_DEPTH,
+} from '../src/components/Outline/outlineModel';
 
 /**
  * v0.7.1 (plan R5) — the pieces of the editor-experience work that can be
@@ -86,7 +90,12 @@ describe('lintDocument (item 5b: one parse per pass)', () => {
     `<schema xmlns="${ISO}"><pattern><rule context="p"><assert test="@n">p needs n</assert></rule></pattern></schema>`,
     'house',
   );
-  const docs = ['<r><p/><p n="1"/></r>', '<r><p></r>', '<r>\n  <p>\n</r>', '<?xml version="1.0"?>\n<r/>'];
+  const docs = [
+    '<r><p/><p n="1"/></r>',
+    '<r><p></r>',
+    '<r>\n  <p>\n</r>',
+    '<?xml version="1.0"?>\n<r/>',
+  ];
 
   it.each(docs)('gives exactly the diagnostics of the old composition: %s', (doc) => {
     const old = [...validateXml(doc, null), ...validateSchematron(doc, rules)];
@@ -102,7 +111,9 @@ describe('lintDocument (item 5b: one parse per pass)', () => {
 
 describe('useSettledValue (item 5: derived views on large documents)', () => {
   it('passes small documents straight through', () => {
-    const { result, rerender } = renderHook(({ v }) => useSettledValue(v, 'a'), { initialProps: { v: 'one' } });
+    const { result, rerender } = renderHook(({ v }) => useSettledValue(v, 'a'), {
+      initialProps: { v: 'one' },
+    });
     rerender({ v: 'two' });
     expect(result.current).toBe('two');
   });
@@ -110,7 +121,9 @@ describe('useSettledValue (item 5: derived views on large documents)', () => {
   it('a large document follows only after a pause', () => {
     vi.useFakeTimers();
     const big = 'x'.repeat(SETTLE_THRESHOLD);
-    const { result, rerender } = renderHook(({ v }) => useSettledValue(v, 'a', 300), { initialProps: { v: big } });
+    const { result, rerender } = renderHook(({ v }) => useSettledValue(v, 'a', 300), {
+      initialProps: { v: big },
+    });
     rerender({ v: big + '1' });
     rerender({ v: big + '12' });
     expect(result.current).toBe(big);
@@ -167,7 +180,13 @@ describe('flattenOutline (item 4: windowed outline rows)', () => {
 
   it('handles 20,000 siblings without recursion', () => {
     const leaf = (line: number) => ({ name: 'p', attributes: {}, children: [], line, column: 1 });
-    const many = { name: 'r', attributes: {}, children: Array.from({ length: 20000 }, (_, i) => leaf(i + 2)), line: 1, column: 1 };
+    const many = {
+      name: 'r',
+      attributes: {},
+      children: Array.from({ length: 20000 }, (_, i) => leaf(i + 2)),
+      line: 1,
+      column: 1,
+    };
     const rows = flattenOutline(many, new Map());
     expect(rows).toHaveLength(20001);
   });

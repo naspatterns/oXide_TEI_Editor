@@ -38,7 +38,15 @@ function renderWorkspace() {
 }
 
 const SAMPLE_RESULTS: BatchFileResult[] = [
-  { path: 'old/a.xml', fileName: 'a.xml', schemaId: 'tei_lite', errors: [], errorCount: 0, warningCount: 0, checkingLevel: 'full' },
+  {
+    path: 'old/a.xml',
+    fileName: 'a.xml',
+    schemaId: 'tei_lite',
+    errors: [],
+    errorCount: 0,
+    warningCount: 0,
+    checkingLevel: 'full',
+  },
 ];
 
 afterEach(() => {
@@ -148,7 +156,12 @@ describe('batch run lifecycle (v0.6.2 #7)', () => {
     act(() => result.current.cancelBatch());
     expect(run.signal.aborted).toBe(true);
     act(() => result.current.finishBatch(run.token, SAMPLE_RESULTS, { cancelled: true }));
-    expect(result.current.batch).toMatchObject({ running: false, cancelled: true, done: 1, total: 10 });
+    expect(result.current.batch).toMatchObject({
+      running: false,
+      cancelled: true,
+      done: 1,
+      total: 10,
+    });
     expect(result.current.batch.results).toHaveLength(1);
   });
 });
@@ -176,7 +189,9 @@ describe('workspace errors are not silent (v0.6.2 #8)', () => {
   });
 
   it('a refused folder permission is reported', async () => {
-    fsa.openDirectory.mockRejectedValue(new DOMException('The user did not grant permission.', 'NotAllowedError'));
+    fsa.openDirectory.mockRejectedValue(
+      new DOMException('The user did not grant permission.', 'NotAllowedError'),
+    );
     const { result, toast } = renderWithToast();
     await act(async () => {
       await result.current.openWorkspace();
@@ -199,7 +214,9 @@ describe('workspace errors are not silent (v0.6.2 #8)', () => {
       await result.current.openWorkspace();
     });
     expect(toast.warning).toHaveBeenCalledWith(
-      expect.stringMatching(/file tree is incomplete: 1 folder could not be read \(locked\); 1 folder is nested too deeply/),
+      expect.stringMatching(
+        /file tree is incomplete: 1 folder could not be read \(locked\); 1 folder is nested too deeply/,
+      ),
       12000,
     );
   });

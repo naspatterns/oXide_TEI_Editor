@@ -28,7 +28,7 @@ export const AIActions = memo(function AIActions({
     <div className="ai-quick-actions">
       <div className="quick-actions-label">Quick Actions:</div>
       <div className="quick-actions-buttons">
-        {quickActions.map(action => {
+        {quickActions.map((action) => {
           const isDisabled = disabled || (action.requiresSelection && !hasSelection);
 
           return (

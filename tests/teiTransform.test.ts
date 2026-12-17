@@ -113,7 +113,9 @@ describe('teiToHtml — <ref> XSS regressions (CRIT-1, CRIT-2, LOW-1)', () => {
   });
 
   it('rewrites data: target similarly', () => {
-    const html = teiToHtml(wrapTEI('<p><ref target="data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;">x</ref></p>'));
+    const html = teiToHtml(
+      wrapTEI('<p><ref target="data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;">x</ref></p>'),
+    );
     expect(html).toMatch(/href="#"/);
     expect(html).not.toMatch(/href="data:/i);
   });
@@ -141,7 +143,9 @@ describe('teiToHtml — <graphic> URL hardening (MED-1)', () => {
   });
 
   it('blocks data:text/html as a graphic url', () => {
-    const html = teiToHtml(wrapTEI('<p><graphic url="data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;"/></p>'));
+    const html = teiToHtml(
+      wrapTEI('<p><graphic url="data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;"/></p>'),
+    );
     expect(html).not.toContain('<img');
     expect(html).toContain('tei-graphic-blocked');
   });
@@ -155,9 +159,7 @@ describe('teiToHtml — <graphic> URL hardening (MED-1)', () => {
   });
 
   it('renders inline data:image/* URIs', () => {
-    const html = teiToHtml(
-      wrapTEI('<p><graphic url="data:image/png;base64,iVBORw0KGgo="/></p>'),
-    );
+    const html = teiToHtml(wrapTEI('<p><graphic url="data:image/png;base64,iVBORw0KGgo="/></p>'));
     expect(html).toContain('<img');
     expect(html).toContain('src="data:image/png;base64,iVBORw0KGgo="');
   });

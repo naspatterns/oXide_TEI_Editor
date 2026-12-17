@@ -278,15 +278,17 @@ function transformNode(node: Node): string {
 function transformChoice(el: Element): string {
   const children = Array.from(el.children);
   // Preference order: reg > corr > expan (normalized forms)
-  const preferred = children.find(c => c.localName === 'reg')
-    ?? children.find(c => c.localName === 'corr')
-    ?? children.find(c => c.localName === 'expan')
-    ?? children[0];
+  const preferred =
+    children.find((c) => c.localName === 'reg') ??
+    children.find((c) => c.localName === 'corr') ??
+    children.find((c) => c.localName === 'expan') ??
+    children[0];
 
-  const original = children.find(c => c.localName === 'orig')
-    ?? children.find(c => c.localName === 'sic')
-    ?? children.find(c => c.localName === 'abbr')
-    ?? children[children.length - 1];
+  const original =
+    children.find((c) => c.localName === 'orig') ??
+    children.find((c) => c.localName === 'sic') ??
+    children.find((c) => c.localName === 'abbr') ??
+    children[children.length - 1];
 
   if (!preferred) return '';
 
@@ -297,10 +299,7 @@ function transformChoice(el: Element): string {
 }
 
 function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function escapeAttr(text: string): string {
@@ -326,7 +325,12 @@ export function safeHref(target: string): string {
   if (!target) return '#';
   const trimmed = target.trim();
   if (!trimmed) return '#';
-  if (trimmed.startsWith('#') || trimmed.startsWith('/') || trimmed.startsWith('./') || trimmed.startsWith('../')) {
+  if (
+    trimmed.startsWith('#') ||
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('./') ||
+    trimmed.startsWith('../')
+  ) {
     return trimmed;
   }
   if (/^(?:https?|mailto):/i.test(trimmed)) {

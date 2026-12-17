@@ -58,7 +58,13 @@ export function useDocumentSave(): DocumentSave {
   }, []);
 
   const report = useCallback(
-    (docId: string, fileName: string, written: string, downloaded: boolean | undefined, verb: string) => {
+    (
+      docId: string,
+      fileName: string,
+      written: string,
+      downloaded: boolean | undefined,
+      verb: string,
+    ) => {
       if (downloaded) {
         // No File System Access API (Firefox/Safari): the only save is a
         // best-effort download that cannot be confirmed (audit #14).
@@ -80,7 +86,10 @@ export function useDocumentSave(): DocumentSave {
       if (!isUserCancelledError(error)) {
         // Real failure (revoked permission, locked/removed file, disk full):
         // the document stays dirty.
-        toast.error(`Save failed: ${error instanceof Error ? error.message : 'unknown error'}`, 8000);
+        toast.error(
+          `Save failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+          8000,
+        );
       }
     },
     [toast],

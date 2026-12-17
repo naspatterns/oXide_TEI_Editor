@@ -17,7 +17,12 @@ import {
   validateSchematron,
   isSchematronReady,
 } from '../src/schema/schematron';
-import { analyzeXPath, rewriteCurrent, substituteVariables, xpath1Literal } from '../src/schema/xpathAnalysis';
+import {
+  analyzeXPath,
+  rewriteCurrent,
+  substituteVariables,
+  xpath1Literal,
+} from '../src/schema/xpathAnalysis';
 import { rewriteUnprefixedNamesToLocalName } from '../src/schema/xpathLocalName';
 import { createNodeLocator } from '../src/schema/xmlTokenizer';
 import {
@@ -78,7 +83,9 @@ describe('analyzeXPath — where XPath 1.0 and 2.0 agree', () => {
     expect(xpath1Literal(-2)).toBe('(-2)');
     expect(xpath1Literal(Number.NaN)).toBe('(0 div 0)');
     expect(xpath1Literal(true)).toBe('true()');
-    expect(substituteVariables("$a = '$a' and $ab", new Map([['a', '1']]))).toBe("1 = '$a' and $ab");
+    expect(substituteVariables("$a = '$a' and $ab", new Map([['a', '1']]))).toBe(
+      "1 = '$a' and $ab",
+    );
     expect(rewriteCurrent('//p[@n = current()/@n]', 'c')).toBe('//p[@n = $c/@n]');
   });
 });
@@ -89,13 +96,15 @@ describe('rewriteUnprefixedNamesToLocalName', () => {
   });
 
   it('keeps XPath 2.0 keywords, variables and binding words', () => {
-    expect(rewriteUnprefixedNamesToLocalName("every $p in tokenize(p, ' ') satisfies $p eq 'x'")).toBe(
-      "every $p in tokenize(*[local-name()='p'], ' ') satisfies $p eq 'x'",
-    );
+    expect(
+      rewriteUnprefixedNamesToLocalName("every $p in tokenize(p, ' ') satisfies $p eq 'x'"),
+    ).toBe("every $p in tokenize(*[local-name()='p'], ' ') satisfies $p eq 'x'");
     expect(rewriteUnprefixedNamesToLocalName('if (a) then b else c')).toBe(
       "if (*[local-name()='a']) then *[local-name()='b'] else *[local-name()='c']",
     );
-    expect(rewriteUnprefixedNamesToLocalName('@n castable as xs:integer')).toBe('@n castable as xs:integer');
+    expect(rewriteUnprefixedNamesToLocalName('@n castable as xs:integer')).toBe(
+      '@n castable as xs:integer',
+    );
   });
 
   it('leaves attribute:: and namespace:: names, Q{} names and comments alone', () => {
@@ -127,23 +136,34 @@ describe('contextHeadNames (skip contexts that cannot match)', () => {
   it.each([
     ['tei:p', ['tei:p']],
     ["tei:desc[@type eq 'x']", ['tei:desc']],
-    ['(tei:constraintSpec|tei:constraintDecl)[@scheme]', ['tei:constraintSpec', 'tei:constraintDecl']],
+    [
+      '(tei:constraintSpec|tei:constraintDecl)[@scheme]',
+      ['tei:constraintSpec', 'tei:constraintDecl'],
+    ],
     ['tei:rt/@to | 장', ['tei:rt', '장']],
     ['tei:p//tei:hi', ['tei:p']],
   ])('%s → %j', (context, names) => {
     expect(contextHeadNames(context)).toEqual(names);
   });
 
-  it.each(['/*[count(//x) gt 1]', 'tei:*[@when]', 'text()', '@n', 'tei:p | text()', 'ancestor::x', 'tei:p except tei:q', 'id("a")'])(
-    '%s → no shortcut',
-    (context) => {
-      expect(contextHeadNames(context)).toBeNull();
-    },
-  );
+  it.each([
+    '/*[count(//x) gt 1]',
+    'tei:*[@when]',
+    'text()',
+    '@n',
+    'tei:p | text()',
+    'ancestor::x',
+    'tei:p except tei:q',
+    'id("a")',
+  ])('%s → no shortcut', (context) => {
+    expect(contextHeadNames(context)).toBeNull();
+  });
 
   it('skips only when no starting element occurs', () => {
     const rules = parseSchematron(
-      sch(`<pattern><rule context="(a|b)[@x]"><assert test="false()">hit</assert></rule></pattern>`),
+      sch(
+        `<pattern><rule context="(a|b)[@x]"><assert test="false()">hit</assert></rule></pattern>`,
+      ),
       'heads',
     );
     expect(validateSchematron('<r><c x="1"/></r>', rules)).toEqual([]);
@@ -166,7 +186,12 @@ describe('createNodeLocator', () => {
   });
 
   it('anchors an attribute on its name, on its own line', () => {
-    expect(locate(chapter.getAttributeNode('title')!)).toEqual({ line: 4, column: 7, endLine: 4, endColumn: 12 });
+    expect(locate(chapter.getAttributeNode('title')!)).toEqual({
+      line: 4,
+      column: 7,
+      endLine: 4,
+      endColumn: 12,
+    });
   });
 
   it('anchors a text node on its parent element and the document on the root', () => {
@@ -196,13 +221,17 @@ describe('lets, roles and first-matching rules', () => {
       sch('<pattern><rule context="a"><assert test="@x = $nope">x</assert></rule></pattern>'),
       'unbound',
     );
-    expect(rules.skips).toEqual([{ where: "pattern 1 › rule 'a'", reason: 'variable $nope is not defined', count: 1 }]);
+    expect(rules.skips).toEqual([
+      { where: "pattern 1 › rule 'a'", reason: 'variable $nope is not defined', count: 1 },
+    ]);
     expect(validateSchematron('<a/>', rules)).toEqual([]);
   });
 
   it('a rule without assertions still claims its nodes', () => {
     const rules = parseSchematron(
-      sch(`<pattern><rule context="p[@rend]"/><rule context="p"><assert test="false()">p</assert></rule></pattern>`),
+      sch(
+        `<pattern><rule context="p[@rend]"/><rule context="p"><assert test="false()">p</assert></rule></pattern>`,
+      ),
       'exempt',
     );
     expect(validateSchematron('<d><p rend="x"/></d>', rules)).toEqual([]);
@@ -218,7 +247,9 @@ describe('lets, roles and first-matching rules', () => {
       <pattern role="info"><rule context="a"><assert test="false()">pattern role</assert></rule></pattern>`),
       'roles',
     );
-    const sev = Object.fromEntries(validateSchematron('<a/>', rules).map((e) => [e.message, e.severity]));
+    const sev = Object.fromEntries(
+      validateSchematron('<a/>', rules).map((e) => [e.message, e.severity]),
+    );
     expect(sev).toEqual({
       '[Schematron] rule role': 'warning',
       '[Schematron] own role': 'error',
@@ -242,16 +273,25 @@ describe('XPath 2.0 rule sets (fontoxpath)', () => {
   const XSLT2 = ' queryBinding="xslt2"';
 
   it('loads the engine only for rule sets that need it', async () => {
-    const plain = parseSchematron(sch('<pattern><rule context="a"><assert test="@b">b</assert></rule></pattern>', XSLT2), 'p');
+    const plain = parseSchematron(
+      sch('<pattern><rule context="a"><assert test="@b">b</assert></rule></pattern>', XSLT2),
+      'p',
+    );
     expect(plain.needsXPath2).toBe(false);
     expect(isSchematronReady(plain)).toBe(true);
-    const two = parseSchematron(sch(`<pattern><rule context="a"><assert test="@b eq 'x'">b</assert></rule></pattern>`, XSLT2), 't');
+    const two = parseSchematron(
+      sch(`<pattern><rule context="a"><assert test="@b eq 'x'">b</assert></rule></pattern>`, XSLT2),
+      't',
+    );
     expect(two.needsXPath2).toBe(true);
   });
 
   it('never runs a 1.0-compilable test natively when 2.0 means something else', async () => {
     const rules = parseSchematron(
-      sch('<pattern><rule context="r"><assert test="@from &lt; @to">order</assert></rule></pattern>', XSLT2),
+      sch(
+        '<pattern><rule context="r"><assert test="@from &lt; @to">order</assert></rule></pattern>',
+        XSLT2,
+      ),
       'cmp',
     );
     expect(rules.patterns[0].rules[0].tests[0].expr?.engine).toBe('xpath2');
@@ -263,7 +303,10 @@ describe('XPath 2.0 rule sets (fontoxpath)', () => {
 
   it('a static error in the engine becomes a listed skip with its reason', async () => {
     const rules = parseSchematron(
-      sch('<pattern><rule context="a"><assert test="no-such-function(.)">x</assert></rule></pattern>', XSLT2),
+      sch(
+        '<pattern><rule context="a"><assert test="no-such-function(.)">x</assert></rule></pattern>',
+        XSLT2,
+      ),
       'static',
     );
     await prepareSchematron(rules);
@@ -276,7 +319,10 @@ describe('XPath 2.0 rule sets (fontoxpath)', () => {
 
   it('a dynamic error skips that check on that node — a notice, never a problem', async () => {
     const rules = parseSchematron(
-      sch('<pattern><rule context="a"><assert test="xs:integer(@n) gt 0">positive</assert></rule></pattern>', XSLT2),
+      sch(
+        '<pattern><rule context="a"><assert test="xs:integer(@n) gt 0">positive</assert></rule></pattern>',
+        XSLT2,
+      ),
       'dyn',
     );
     await prepareSchematron(rules);
@@ -292,10 +338,15 @@ describe('XPath 2.0 rule sets (fontoxpath)', () => {
     let fail = true;
     const real = await import('fontoxpath');
     __setXPath2ImporterForTests(() =>
-      fail ? Promise.reject(new Error('Failed to fetch dynamically imported module')) : Promise.resolve(real as FontoXPath),
+      fail
+        ? Promise.reject(new Error('Failed to fetch dynamically imported module'))
+        : Promise.resolve(real as FontoXPath),
     );
     const rules = parseSchematron(
-      sch(`<pattern><rule context="a"><assert test="@b eq 'x'">two</assert><assert test="@c">one</assert></rule></pattern>`, XSLT2),
+      sch(
+        `<pattern><rule context="a"><assert test="@b eq 'x'">two</assert><assert test="@c">one</assert></rule></pattern>`,
+        XSLT2,
+      ),
       'offline',
     );
     await prepareSchematron(rules);
@@ -304,23 +355,33 @@ describe('XPath 2.0 rule sets (fontoxpath)', () => {
     expect(down).toMatchObject({ active: 1, skipped: 1, engineStatus: 'failed' });
     expect(down.skips[0].reason).toContain('could not be loaded');
     // Only the native check runs; nothing is reported for the skipped one.
-    expect(validateSchematron('<a b="y"/>', rules).map((e) => e.message)).toEqual(['[Schematron] one']);
+    expect(validateSchematron('<a b="y"/>', rules).map((e) => e.message)).toEqual([
+      '[Schematron] one',
+    ]);
     // No automatic retry on every lint pass…
     expect(await loadXPath2Engine()).toBeNull();
     // …but an explicit retry works.
     fail = false;
     expect(await loadXPath2Engine({ retry: true })).not.toBeNull();
     await prepareSchematron(rules);
-    expect(summarizeSchematron(rules)).toMatchObject({ active: 2, skipped: 0, engineStatus: 'ready' });
-    expect(validateSchematron('<a b="y"/>', rules).map((e) => e.message).sort()).toEqual([
-      '[Schematron] one',
-      '[Schematron] two',
-    ]);
+    expect(summarizeSchematron(rules)).toMatchObject({
+      active: 2,
+      skipped: 0,
+      engineStatus: 'ready',
+    });
+    expect(
+      validateSchematron('<a b="y"/>', rules)
+        .map((e) => e.message)
+        .sort(),
+    ).toEqual(['[Schematron] one', '[Schematron] two']);
   });
 
   it('current() refers to the rule context node', async () => {
     const rules = parseSchematron(
-      sch(`<pattern><rule context="a"><report test="count(//a[@n = current()/@n]) gt 1">dup</report></rule></pattern>`, XSLT2),
+      sch(
+        `<pattern><rule context="a"><report test="count(//a[@n = current()/@n]) gt 1">dup</report></rule></pattern>`,
+        XSLT2,
+      ),
       'current',
     );
     await prepareSchematron(rules);

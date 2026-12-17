@@ -126,7 +126,7 @@
   font-weight: 500;
 }
 
-[data-theme="dark"] .tree-node-name {
+[data-theme='dark'] .tree-node-name {
   color: #89d185;
 }
 
@@ -136,7 +136,7 @@
   margin-left: 4px;
 }
 
-[data-theme="dark"] .tree-node-attr {
+[data-theme='dark'] .tree-node-attr {
   color: #c586c0;
 }
 
@@ -204,11 +204,11 @@
 }
 
 /* Dark mode adjustments */
-[data-theme="dark"] .tree-node-error {
+[data-theme='dark'] .tree-node-error {
   background: rgba(239, 68, 68, 0.15);
 }
 
-[data-theme="dark"] .tree-node-warning {
+[data-theme='dark'] .tree-node-warning {
   background: rgba(245, 158, 11, 0.15);
 }
 

@@ -29,12 +29,24 @@ function keysChanged(a: readonly unknown[] = [], b: readonly unknown[] = []): bo
 }
 
 /** The fallback, in the UI language (v0.8.0; a class cannot use hooks). */
-function ErrorFallback({ label, message, onRetry }: { label?: string; message: string; onRetry: () => void }) {
+function ErrorFallback({
+  label,
+  message,
+  onRetry,
+}: {
+  label?: string;
+  message: string;
+  onRetry: () => void;
+}) {
   const t = useT();
   return (
     <div className="error-boundary" role="alert">
-      <div className="error-boundary-icon" aria-hidden="true">⚠</div>
-      <p className="error-boundary-title">{label ? t('errorBoundary.title', label) : t('errorBoundary.titleNoLabel')}</p>
+      <div className="error-boundary-icon" aria-hidden="true">
+        ⚠
+      </div>
+      <p className="error-boundary-title">
+        {label ? t('errorBoundary.title', label) : t('errorBoundary.titleNoLabel')}
+      </p>
       <p className="error-boundary-detail">{t('errorBoundary.detail')}</p>
       {message && <pre className="error-boundary-message">{message}</pre>}
       <button type="button" className="error-boundary-retry" onClick={onRetry}>
@@ -86,7 +98,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   render(): ReactNode {
     const { error } = this.state;
     if (error) {
-      return <ErrorFallback label={this.props.label} message={error.message} onRetry={this.handleRetry} />;
+      return (
+        <ErrorFallback
+          label={this.props.label}
+          message={error.message}
+          onRetry={this.handleRetry}
+        />
+      );
     }
     return this.props.children;
   }

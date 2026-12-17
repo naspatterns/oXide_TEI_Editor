@@ -31,11 +31,7 @@ export interface IAIProvider {
    * @param options Optional parameters
    * @returns Response text
    */
-  chat(
-    messages: AIMessage[],
-    context: XMLContext,
-    options?: ChatOptions,
-  ): Promise<string>;
+  chat(messages: AIMessage[], context: XMLContext, options?: ChatOptions): Promise<string>;
 
   /** Check if provider is available/configured */
   isAvailable(): boolean;

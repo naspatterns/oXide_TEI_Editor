@@ -35,12 +35,15 @@ export function MainLayout({
   const containerRef = useRef<HTMLDivElement>(null);
   const dragging = useRef<'left' | 'right' | null>(null);
 
-  const handleMouseDown = useCallback((side: 'left' | 'right') => (e: React.MouseEvent) => {
-    e.preventDefault();
-    dragging.current = side;
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-  }, []);
+  const handleMouseDown = useCallback(
+    (side: 'left' | 'right') => (e: React.MouseEvent) => {
+      e.preventDefault();
+      dragging.current = side;
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+    },
+    [],
+  );
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
@@ -51,11 +54,17 @@ export function MainLayout({
 
       if (dragging.current === 'left') {
         // Left resizer: measure from left edge
-        const newLeftWidth = Math.max(minPanelWidth, Math.min(containerWidth * 0.4, e.clientX - rect.left));
+        const newLeftWidth = Math.max(
+          minPanelWidth,
+          Math.min(containerWidth * 0.4, e.clientX - rect.left),
+        );
         setLeftWidth(newLeftWidth);
       } else {
         // Right resizer: measure from right edge
-        const newRightWidth = Math.max(minPanelWidth, Math.min(containerWidth * 0.4, rect.right - e.clientX));
+        const newRightWidth = Math.max(
+          minPanelWidth,
+          Math.min(containerWidth * 0.4, rect.right - e.clientX),
+        );
         setRightWidth(newRightWidth);
       }
     };
@@ -92,9 +101,7 @@ export function MainLayout({
       )}
 
       {/* Center Panel (Editor) */}
-      <div className="main-layout-panel main-layout-center">
-        {center}
-      </div>
+      <div className="main-layout-panel main-layout-center">{center}</div>
 
       {/* Right Panel (Outline) */}
       {showRight && (

@@ -26,7 +26,9 @@ describe('validationErrorsEqual', () => {
   });
 
   it('is true for structurally identical arrays', () => {
-    expect(validationErrorsEqual([e({ line: 3 }), e({ line: 5 })], [e({ line: 3 }), e({ line: 5 })])).toBe(true);
+    expect(
+      validationErrorsEqual([e({ line: 3 }), e({ line: 5 })], [e({ line: 3 }), e({ line: 5 })]),
+    ).toBe(true);
   });
 
   it('is false when the length differs', () => {
@@ -37,7 +39,9 @@ describe('validationErrorsEqual', () => {
   it('is false when any compared field differs', () => {
     expect(validationErrorsEqual([e({ line: 1 })], [e({ line: 2 })])).toBe(false);
     expect(validationErrorsEqual([e({ column: 1 })], [e({ column: 2 })])).toBe(false);
-    expect(validationErrorsEqual([e({ severity: 'error' })], [e({ severity: 'warning' })])).toBe(false);
+    expect(validationErrorsEqual([e({ severity: 'error' })], [e({ severity: 'warning' })])).toBe(
+      false,
+    );
     expect(validationErrorsEqual([e({ message: 'a' })], [e({ message: 'b' })])).toBe(false);
     expect(validationErrorsEqual([e({ endLine: 2 })], [e({ endLine: 3 })])).toBe(false);
     expect(validationErrorsEqual([e({ endColumn: 4 })], [e({ endColumn: 5 })])).toBe(false);

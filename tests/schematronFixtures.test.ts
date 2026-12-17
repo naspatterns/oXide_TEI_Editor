@@ -35,12 +35,15 @@ interface Expected {
 }
 
 const ROOT = join(__dirname, 'fixtures/schematron');
-const CASES = readdirSync(ROOT).filter((d) => existsSync(join(ROOT, d, 'expected.json'))).sort();
+const CASES = readdirSync(ROOT)
+  .filter((d) => existsSync(join(ROOT, d, 'expected.json')))
+  .sort();
 
 function load(name: string) {
   const dir = join(ROOT, name);
   const files: Record<string, string> = {};
-  for (const f of readdirSync(dir)) if (f.endsWith('.sch') && f !== 'rules.sch') files[f] = readFileSync(join(dir, f), 'utf8');
+  for (const f of readdirSync(dir))
+    if (f.endsWith('.sch') && f !== 'rules.sch') files[f] = readFileSync(join(dir, f), 'utf8');
   const expected = JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8')) as Expected;
   const rules = parseSchematron(readFileSync(join(dir, 'rules.sch'), 'utf8'), name, { files });
   const doc = (which: 'valid' | 'invalid') => readFileSync(join(dir, `${which}.xml`), 'utf8');
@@ -50,7 +53,13 @@ function load(name: string) {
 const problems = (errors: ValidationError[]) =>
   errors
     .filter((e) => !e.notice)
-    .map(({ line, column, endColumn, severity, message }) => ({ line, column, endColumn, severity, message }));
+    .map(({ line, column, endColumn, severity, message }) => ({
+      line,
+      column,
+      endColumn,
+      severity,
+      message,
+    }));
 const notValidated = (errors: ValidationError[]) =>
   errors.filter((e) => e.notice === 'skipped').reduce((n, e) => n + (e.checks ?? 1), 0);
 
@@ -75,7 +84,9 @@ describe('Schematron fixture set', () => {
       expect(problems(valid)).toEqual([]);
       expect(problems(valid)).toEqual(expected.valid);
       expect(problems(invalid)).toEqual(expected.jsdomInvalid ?? expected.invalid);
-      expect({ valid: notValidated(valid), invalid: notValidated(invalid) }).toEqual(expected.notValidated);
+      expect({ valid: notValidated(valid), invalid: notValidated(invalid) }).toEqual(
+        expected.notValidated,
+      );
     });
   }
 });

@@ -7,9 +7,9 @@ import { buildPrecacheList, applySwBuildData } from './vite-sw';
 
 // Read package.json synchronously so the version is available at config-load
 // time. Avoids JSON-import attribute incompatibilities across Node versions.
-const pkg = JSON.parse(
-  readFileSync(resolve(__dirname, 'package.json'), 'utf8'),
-) as { version: string };
+const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')) as {
+  version: string;
+};
 
 // Per-build stamp `<version>-<base36 time>`: the service worker's cache name
 // (`oxide-tei-v<stamp>`) AND, via `__BUILD_STAMP__`, what the page reports to
@@ -57,7 +57,7 @@ export default defineConfig({
     __BUILD_STAMP__: JSON.stringify(BUILD_STAMP),
   },
   esbuild: {
-    drop: ['console', 'debugger'],  // Remove console.* and debugger in production
+    drop: ['console', 'debugger'], // Remove console.* and debugger in production
   },
   build: {
     rollupOptions: {

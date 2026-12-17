@@ -1,4 +1,13 @@
-import { memo, useMemo, useState, useCallback, useDeferredValue, useEffect, useId, useRef } from 'react';
+import {
+  memo,
+  useMemo,
+  useState,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useId,
+  useRef,
+} from 'react';
 import { useEditor } from '../../store/useEditor';
 import {
   type OutlineRow,
@@ -43,10 +52,8 @@ const TreeRow = memo(function TreeRow({
   const { node, depth, hasChildren, expanded } = row;
 
   // Get display info
-  const attrPreview = node.attributes['xml:id']
-    || node.attributes['n']
-    || node.attributes['type']
-    || '';
+  const attrPreview =
+    node.attributes['xml:id'] || node.attributes['n'] || node.attributes['type'] || '';
 
   // Compute node class based on error/warning state
   const nodeClass = [
@@ -54,7 +61,9 @@ const TreeRow = memo(function TreeRow({
     node.hasError ? 'tree-node-error' : '',
     node.hasWarning ? 'tree-node-warning' : '',
     active ? 'tree-node-active' : '',
-  ].filter(Boolean).join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   // Tooltip text (include error messages if present)
   const tooltipText = node.errorMessages?.length
@@ -69,7 +78,14 @@ const TreeRow = memo(function TreeRow({
       aria-expanded={hasChildren ? expanded : undefined}
       aria-selected={active}
       className={nodeClass}
-      style={{ position: 'absolute', top, height, left: 0, right: 0, paddingLeft: `${depth * 16 + 4}px` }}
+      style={{
+        position: 'absolute',
+        top,
+        height,
+        left: 0,
+        right: 0,
+        paddingLeft: `${depth * 16 + 4}px`,
+      }}
       onClick={() => onActivate(index)}
       title={tooltipText}
       data-line={node.line}
@@ -95,12 +111,8 @@ const TreeRow = memo(function TreeRow({
         <span className="tree-toggle-placeholder" />
       )}
       <span className="tree-node-name">&lt;{node.name}&gt;</span>
-      {attrPreview && (
-        <span className="tree-node-attr">{attrPreview}</span>
-      )}
-      {node.textContent && (
-        <span className="tree-node-text">{node.textContent}</span>
-      )}
+      {attrPreview && <span className="tree-node-attr">{attrPreview}</span>}
+      {node.textContent && <span className="tree-node-text">{node.textContent}</span>}
     </div>
   );
 });
@@ -125,7 +137,10 @@ export function OutlinePanel() {
     () => ({
       // Schematron checks that could not run are not places in the text (v0.7.0).
       tree: parsed.root
-        ? annotateTreeWithErrors(parsed.root, deferredErrors.filter((e) => e.notice !== 'skipped'))
+        ? annotateTreeWithErrors(
+            parsed.root,
+            deferredErrors.filter((e) => e.notice !== 'skipped'),
+          )
         : null,
       parseIssues: parsed.parseErrors,
     }),
@@ -152,7 +167,10 @@ export function OutlinePanel() {
     return () => observer.disconnect();
   }, [measure, tree]);
   const first = Math.max(0, Math.floor(viewport.top / rowHeight) - OVERSCAN);
-  const last = Math.min(rows.length, Math.ceil((viewport.top + viewport.height) / rowHeight) + OVERSCAN);
+  const last = Math.min(
+    rows.length,
+    Math.ceil((viewport.top + viewport.height) / rowHeight) + OVERSCAN,
+  );
 
   // ── Keyboard: the tree is one tab stop; arrows move the active row
   // (aria-activedescendant, so a row need not be rendered to be "focused").
@@ -195,7 +213,8 @@ export function OutlinePanel() {
       if (!el) return;
       const top = target * rowHeight;
       if (top < el.scrollTop) el.scrollTop = top;
-      else if (top + rowHeight > el.scrollTop + el.clientHeight) el.scrollTop = top + rowHeight - el.clientHeight;
+      else if (top + rowHeight > el.scrollTop + el.clientHeight)
+        el.scrollTop = top + rowHeight - el.clientHeight;
     },
     [rows.length, rowHeight],
   );
@@ -206,12 +225,24 @@ export function OutlinePanel() {
       if (!row) return;
       const page = Math.max(1, Math.floor(viewport.height / rowHeight) - 1);
       switch (e.key) {
-        case 'ArrowDown': moveTo(current + 1); break;
-        case 'ArrowUp': moveTo(current - 1); break;
-        case 'PageDown': moveTo(current + page); break;
-        case 'PageUp': moveTo(current - page); break;
-        case 'Home': moveTo(0); break;
-        case 'End': moveTo(rows.length - 1); break;
+        case 'ArrowDown':
+          moveTo(current + 1);
+          break;
+        case 'ArrowUp':
+          moveTo(current - 1);
+          break;
+        case 'PageDown':
+          moveTo(current + page);
+          break;
+        case 'PageUp':
+          moveTo(current - page);
+          break;
+        case 'Home':
+          moveTo(0);
+          break;
+        case 'End':
+          moveTo(rows.length - 1);
+          break;
         case 'ArrowRight':
           if (row.hasChildren && !row.expanded) toggle(current);
           else if (row.expanded) moveTo(current + 1);
@@ -232,13 +263,22 @@ export function OutlinePanel() {
     [rows, current, viewport.height, rowHeight, moveTo, toggle, reveal],
   );
 
-  const adjustOutlineFont = useCallback((delta: number) => {
-    const newSize = Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, state.outlineFontSize + delta));
-    setOutlineFontSize(newSize);
-  }, [state.outlineFontSize, setOutlineFontSize]);
+  const adjustOutlineFont = useCallback(
+    (delta: number) => {
+      const newSize = Math.max(
+        MIN_FONT_SIZE,
+        Math.min(MAX_FONT_SIZE, state.outlineFontSize + delta),
+      );
+      setOutlineFontSize(newSize);
+    },
+    [state.outlineFontSize, setOutlineFontSize],
+  );
 
   return (
-    <div className="outline-panel" style={{ '--outline-font-size': `${state.outlineFontSize}px` } as React.CSSProperties}>
+    <div
+      className="outline-panel"
+      style={{ '--outline-font-size': `${state.outlineFontSize}px` } as React.CSSProperties}
+    >
       <div className="outline-header">
         <span className="outline-title">Outline</span>
         <div className="outline-font-control">
@@ -289,9 +329,7 @@ export function OutlinePanel() {
         ) : parseIssues.length > 0 ? (
           // Show parse issues list when no tree is available
           <div className="outline-parse-issues">
-            <div className="parse-issues-header">
-              ⚠ Parse Issues ({parseIssues.length})
-            </div>
+            <div className="parse-issues-header">⚠ Parse Issues ({parseIssues.length})</div>
             {parseIssues.slice(0, 10).map((issue, i) => (
               <div
                 key={i}
@@ -304,9 +342,7 @@ export function OutlinePanel() {
               </div>
             ))}
             {parseIssues.length > 10 && (
-              <div className="parse-issues-more">
-                +{parseIssues.length - 10} more issues...
-              </div>
+              <div className="parse-issues-more">+{parseIssues.length - 10} more issues...</div>
             )}
           </div>
         ) : (

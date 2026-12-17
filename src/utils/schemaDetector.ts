@@ -241,10 +241,14 @@ export function resolveSchemaIdFromDeclarations(declarations: SchemaDeclaration[
 }
 
 /** The first declared RELAX NG schema that is not a built-in one, if any. */
-export function findCustomSchemaDeclaration(declarations: SchemaDeclaration[]): SchemaDeclaration | null {
+export function findCustomSchemaDeclaration(
+  declarations: SchemaDeclaration[],
+): SchemaDeclaration | null {
   const id = resolveSchemaIdFromDeclarations(declarations);
   if (!isCustomSchemaId(id)) return null;
-  return declarations.find((d) => d.format === 'rng' && customSchemaIdForFileName(d.href) === id) ?? null;
+  return (
+    declarations.find((d) => d.format === 'rng' && customSchemaIdForFileName(d.href) === id) ?? null
+  );
 }
 
 /** Convenience: detect + resolve in one call from raw document content. */
@@ -302,7 +306,7 @@ export function analyzeSchemaDeclarations(declarations: SchemaDeclaration[]): {
  * Build a user-friendly alert message for schema issues
  */
 export function buildSchemaAlertMessage(
-  analysis: ReturnType<typeof analyzeSchemaDeclarations>
+  analysis: ReturnType<typeof analyzeSchemaDeclarations>,
 ): string | null {
   // A local/custom .rng reference is not a problem to warn about here — the
   // schema intake resolves it (workspace lookup, or a "load it" prompt).
@@ -350,7 +354,9 @@ export function relativeWorkspaceHref(fromDocPath: string, toPath: string): stri
   let common = 0;
   while (common < from.length && common < to.length - 1 && from[common] === to[common]) common++;
   const up = from.slice(common).map(() => '..');
-  return [...up, ...to.slice(common)].map((seg) => (seg === '..' ? seg : encodeURIComponent(seg))).join('/');
+  return [...up, ...to.slice(common)]
+    .map((seg) => (seg === '..' ? seg : encodeURIComponent(seg)))
+    .join('/');
 }
 
 function escapePseudoAttribute(value: string): string {
@@ -364,9 +370,14 @@ function escapePseudoAttribute(value: string): string {
  * declaration (or at the very start). One minimal change, so the editor can
  * apply it as a single undoable step.
  */
-export function xmlModelDeclarationEdit(content: string, href: string): { from: number; to: number; insert: string } {
+export function xmlModelDeclarationEdit(
+  content: string,
+  href: string,
+): { from: number; to: number; insert: string } {
   const pi = `<?xml-model href="${escapePseudoAttribute(href)}" type="application/xml" schematypens="${RELAX_NG_NS}"?>`;
-  const existing = detectSchemaDeclarations(content).find((d) => d.type === 'xml-model' && d.format === 'rng');
+  const existing = detectSchemaDeclarations(content).find(
+    (d) => d.type === 'xml-model' && d.format === 'rng',
+  );
   if (existing) return { from: existing.from, to: existing.to, insert: pi };
   const start = content.charCodeAt(0) === 0xfeff ? 1 : 0;
   const xmlDecl = /^<\?xml\s[^?]*\?>/.exec(content.slice(start));
@@ -381,9 +392,14 @@ export function xmlModelDeclarationEdit(content: string, href: string): { from: 
  * Schema id + where it came from, for a document's text (v0.6.3): a declared
  * RELAX NG schema, or TEI Lite ASSUMED because nothing is declared.
  */
-export function detectSchemaAssignment(xmlContent: string): { schemaId: string; schemaSource: 'declared' | 'default' } {
+export function detectSchemaAssignment(xmlContent: string): {
+  schemaId: string;
+  schemaSource: 'declared' | 'default';
+} {
   const id = detectSchemaIdFromContent(xmlContent);
-  return id ? { schemaId: id, schemaSource: 'declared' } : { schemaId: 'tei_lite', schemaSource: 'default' };
+  return id
+    ? { schemaId: id, schemaSource: 'declared' }
+    : { schemaId: 'tei_lite', schemaSource: 'default' };
 }
 
 /**

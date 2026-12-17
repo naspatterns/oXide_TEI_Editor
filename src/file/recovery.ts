@@ -16,7 +16,9 @@ export function autosavedDocumentOf(doc: {
   return {
     fileName: doc.fileName,
     content: doc.content,
-    ...(doc.schemaSource === 'user' && doc.schemaId ? { schemaId: doc.schemaId, schemaSource: 'user' as const } : {}),
+    ...(doc.schemaSource === 'user' && doc.schemaId
+      ? { schemaId: doc.schemaId, schemaSource: 'user' as const }
+      : {}),
   };
 }
 
@@ -26,7 +28,12 @@ export function recoveredDocument(saved: AutosavedDocument): OpenDocument {
     saved.schemaSource === 'user' && saved.schemaId
       ? { schemaId: saved.schemaId, schemaSource: 'user' as const }
       : detectSchemaAssignment(saved.content);
-  const doc = createNewDocument(saved.fileName ?? 'Recovered.xml', saved.content, schemaId, schemaSource);
+  const doc = createNewDocument(
+    saved.fileName ?? 'Recovered.xml',
+    saved.content,
+    schemaId,
+    schemaSource,
+  );
   doc.isDirty = true;
   return doc;
 }

@@ -2,7 +2,11 @@ import type { CompletionContext, CompletionResult, Completion } from '@codemirro
 import { snippetCompletion } from '@codemirror/autocomplete';
 import type { SchemaInfo, ElementSpec } from '../../types/schema';
 import { getRequiredChildren } from '../../schema/xmlValidator';
-import { getOpenElementStackWithChildren, scanAttributeNames, type OpenElementFrame } from '../../schema/xmlTokenizer';
+import {
+  getOpenElementStackWithChildren,
+  scanAttributeNames,
+  type OpenElementFrame,
+} from '../../schema/xmlTokenizer';
 import { getAttribute, getAttributes, getElement } from '../../schema/schemaQuery';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -70,7 +74,13 @@ export function createSchemaCompletionSource(schema: SchemaInfo | null) {
     if (elementMatch) {
       const top = getStack()[getStack().length - 1];
       const parentSpec = top ? getElement(schema, top.name) : null;
-      return completeElementName(schema, elementMatch[1], pos - elementMatch[1].length, parentSpec, top?.children ?? []);
+      return completeElementName(
+        schema,
+        elementMatch[1],
+        pos - elementMatch[1].length,
+        parentSpec,
+        top?.children ?? [],
+      );
     }
 
     // 요소 시작: '<' 직후 (닫는 태그 제외)
@@ -83,14 +93,26 @@ export function createSchemaCompletionSource(schema: SchemaInfo | null) {
     // 속성값 자동완성: attr="value 입력 중 (속성명보다 먼저 체크)
     const valueMatch = textBefore.match(ATTR_VALUE_REGEX);
     if (valueMatch) {
-      return completeAttributeValue(schema, valueMatch[1], valueMatch[2], valueMatch[3], pos - valueMatch[3].length);
+      return completeAttributeValue(
+        schema,
+        valueMatch[1],
+        valueMatch[2],
+        valueMatch[3],
+        pos - valueMatch[3].length,
+      );
     }
 
     // 속성명 자동완성: 여는 태그 내에서 속성명 타이핑 중
     const attrMatch = textBefore.match(ATTR_NAME_REGEX);
     if (attrMatch) {
       const usedAttrs = getUsedAttributes(textBefore);
-      return completeAttributeName(schema, attrMatch[1], attrMatch[2], pos - attrMatch[2].length, usedAttrs);
+      return completeAttributeName(
+        schema,
+        attrMatch[1],
+        attrMatch[2],
+        pos - attrMatch[2].length,
+        usedAttrs,
+      );
     }
 
     // 태그 내 스페이스: 첫 스페이스 또는 속성 후 스페이스
@@ -104,11 +126,19 @@ export function createSchemaCompletionSource(schema: SchemaInfo | null) {
     // 닫는 태그 자동완성: '</' 뒤에서 타이핑 중
     const closingMatch = textBefore.match(CLOSING_TAG_REGEX);
     if (closingMatch) {
-      return completeClosingTag(closingMatch[1], pos - closingMatch[1].length, getStack().map(f => f.name));
+      return completeClosingTag(
+        closingMatch[1],
+        pos - closingMatch[1].length,
+        getStack().map((f) => f.name),
+      );
     }
 
     if (textBefore.endsWith('</')) {
-      return completeClosingTag('', pos, getStack().map(f => f.name));
+      return completeClosingTag(
+        '',
+        pos,
+        getStack().map((f) => f.name),
+      );
     }
 
     return null;
@@ -140,12 +170,16 @@ function getUsedAttributes(text: string): Set<string> {
  * @param boost - Priority boost for ordering
  * @param isRequired - Whether this element is required in the parent context
  */
-function makeElementCompletion(el: ElementSpec, boost: number, isRequired: boolean = false): Completion {
+function makeElementCompletion(
+  el: ElementSpec,
+  boost: number,
+  isRequired: boolean = false,
+): Completion {
   // Check if this is an empty element (no children defined = self-closing)
   const isEmpty = !el.children || el.children.length === 0;
 
   // Find required attributes
-  const requiredAttrs = el.attributes?.filter(a => a.required) ?? [];
+  const requiredAttrs = el.attributes?.filter((a) => a.required) ?? [];
 
   // Build attribute snippet part with tab stops
   // Each required attr gets a tab stop: attr1="${1}" attr2="${2}" ...
@@ -222,8 +256,8 @@ function completeElementName(
   // Use context-aware filtering: only suggest children valid in the parent
   if (parentSpec?.children && parentSpec.children.length > 0) {
     const allowedInfo = getAllowedNextChildren(parentSpec, existingChildren);
-    const allowedSet = new Set(allowedInfo.map(a => a.name));
-    const requiredSet = new Set(allowedInfo.filter(a => a.required).map(a => a.name));
+    const allowedSet = new Set(allowedInfo.map((a) => a.name));
+    const requiredSet = new Set(allowedInfo.filter((a) => a.required).map((a) => a.name));
 
     const allowed = schema.elements.filter((el) => allowedSet.has(el.name));
     // ✅ others 제거됨 - 허용되지 않는 요소는 제안하지 않음
@@ -267,12 +301,16 @@ function completeAttributeName(
   const options: Completion[] = attrs
     .filter((a) => !usedAttrs.has(a.name))
     .filter((a) => a.name.toLowerCase().startsWith(partial.toLowerCase()))
-    .map((a) => snippetCompletion(`${a.name}="\${1}"`, {
-      label: a.name,
-      type: 'property',
-      detail: a.required ? '(required) ' + (a.documentation?.substring(0, 40) ?? '') : a.documentation?.substring(0, 60),
-      boost: a.required ? 10 : 0,
-    }));
+    .map((a) =>
+      snippetCompletion(`${a.name}="\${1}"`, {
+        label: a.name,
+        type: 'property',
+        detail: a.required
+          ? '(required) ' + (a.documentation?.substring(0, 40) ?? '')
+          : a.documentation?.substring(0, 60),
+        boost: a.required ? 10 : 0,
+      }),
+    );
 
   // validFor must allow empty string (when cursor is right after space)
   // Using /^[\w.:_-]*$/ allows zero or more word characters
@@ -330,10 +368,24 @@ function completeClosingTag(
  */
 function getElementBoost(name: string): number {
   const boosts: Record<string, number> = {
-    p: 50, div: 45, head: 40, hi: 35, note: 30,
-    persName: 28, placeName: 26, date: 24, ref: 22,
-    l: 20, lg: 18, sp: 16, speaker: 14,
-    list: 12, item: 10, table: 8, row: 6, cell: 4,
+    p: 50,
+    div: 45,
+    head: 40,
+    hi: 35,
+    note: 30,
+    persName: 28,
+    placeName: 26,
+    date: 24,
+    ref: 22,
+    l: 20,
+    lg: 18,
+    sp: 16,
+    speaker: 14,
+    list: 12,
+    item: 10,
+    table: 8,
+    row: 6,
+    cell: 4,
   };
   return boosts[name] ?? 0;
 }

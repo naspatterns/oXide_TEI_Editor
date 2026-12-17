@@ -13,12 +13,17 @@ const OTHER = MAC ? 'Control' : 'Meta';
 
 type View = import('@codemirror/view').EditorView;
 const docText = (page: Page) =>
-  page.evaluate(() => (document.querySelector('.cm-content') as unknown as { cmTile: { view: View } }).cmTile.view.state.doc.toString());
+  page.evaluate(() =>
+    (
+      document.querySelector('.cm-content') as unknown as { cmTile: { view: View } }
+    ).cmTile.view.state.doc.toString(),
+  );
 
 async function caret(page: Page, line: number, column: number) {
   await page.evaluate(
     ([l, c]) => {
-      const v = (document.querySelector('.cm-content') as unknown as { cmTile: { view: View } }).cmTile.view;
+      const v = (document.querySelector('.cm-content') as unknown as { cmTile: { view: View } })
+        .cmTile.view;
       v.dispatch({ selection: { anchor: v.state.doc.line(l).from + c - 1 } });
       v.focus();
     },
@@ -26,7 +31,8 @@ async function caret(page: Page, line: number, column: number) {
   );
 }
 
-const palette = (page: Page) => page.getByRole('combobox', { name: 'Command search' }).or(page.getByLabel('Command search'));
+const palette = (page: Page) =>
+  page.getByRole('combobox', { name: 'Command search' }).or(page.getByLabel('Command search'));
 const explorer = (page: Page) => page.locator('.main-layout-left');
 
 test.describe('shortcuts', () => {
@@ -66,19 +72,27 @@ test.describe('shortcuts', () => {
   test('Mod+Shift+K deletes the line and does NOT open the command palette', async ({ page }) => {
     const before = await docText(page);
     await page.keyboard.press(`${MOD}+Shift+k`);
-    await expect.poll(async () => (await docText(page)).split('\n').length).toBe(before.split('\n').length - 1);
+    await expect
+      .poll(async () => (await docText(page)).split('\n').length)
+      .toBe(before.split('\n').length - 1);
     await page.waitForTimeout(200);
     await expect(palette(page)).toHaveCount(0);
   });
 
   test("Mod+Shift+M opens the grouped problems list, not CodeMirror's panel", async ({ page }) => {
-    await openDocument(page, 'bad.xml', teiDoc(Array.from({ length: 6 }, () => '<p><foo/></p>').join('\n')));
+    await openDocument(
+      page,
+      'bad.xml',
+      teiDoc(Array.from({ length: 6 }, () => '<p><foo/></p>').join('\n')),
+    );
     await expect(statusBar(page)).toContainText('6 errors');
     await caret(page, 5, 4);
     await page.keyboard.press(`${MOD}+Shift+m`);
     const dialog = page.getByRole('dialog', { name: /Problems \(6/ });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('button', { name: /Unknown element <foo>.*6 occurrences/ })).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: /Unknown element <foo>.*6 occurrences/ }),
+    ).toBeVisible();
     await expect(page.locator('.cm-panel-lint')).toHaveCount(0);
     // F8 still goes to the next problem.
     await page.keyboard.press('Escape');
@@ -96,7 +110,11 @@ test.describe('shortcuts', () => {
         Object.defineProperty(navigator, 'platform', { get: () => 'Linux x86_64' });
       });
       await gotoApp(page);
-      await openDocument(page, 'bad.xml', teiDoc(Array.from({ length: 6 }, () => '<p><foo/></p>').join('\n')));
+      await openDocument(
+        page,
+        'bad.xml',
+        teiDoc(Array.from({ length: 6 }, () => '<p><foo/></p>').join('\n')),
+      );
       await expect(statusBar(page)).toContainText('6 errors');
       await caret(page, 5, 4);
       await page.keyboard.press(`Control+Shift+${key}`);
@@ -105,7 +123,9 @@ test.describe('shortcuts', () => {
     });
   }
 
-  test('shortcuts work with focus outside the editor, and not while a dialog is open', async ({ page }) => {
+  test('shortcuts work with focus outside the editor, and not while a dialog is open', async ({
+    page,
+  }) => {
     await page.getByRole('status', { name: 'Editor status' }).click();
     await page.keyboard.press(`${MOD}+b`);
     await expect(explorer(page)).toHaveCount(0);
@@ -138,7 +158,9 @@ test('a new tab says "Checking…", never "Valid", before its first check', asyn
   });
   await openDocument(page, 'invalid.xml', teiDoc('<p><foo/></p>'));
   await expect(statusBar(page)).toContainText('1 error');
-  const verdicts = (await page.evaluate(() => (window as unknown as { verdicts: string[] }).verdicts)) as string[];
+  const verdicts = (await page.evaluate(
+    () => (window as unknown as { verdicts: string[] }).verdicts,
+  )) as string[];
   expect(verdicts).not.toContain('Valid');
   expect(verdicts).toContain('Checking…');
 });
@@ -148,7 +170,9 @@ test('Outline: inline siblings are placed on their own line and column', async (
   await openDocument(
     page,
     'inline.xml',
-    teiDoc('\n<p>One <hi>a</hi> and <hi>b</hi> and <persName>X</persName>.</p>\n<p>Two <hi>c</hi></p>'),
+    teiDoc(
+      '\n<p>One <hi>a</hi> and <hi>b</hi> and <persName>X</persName>.</p>\n<p>Two <hi>c</hi></p>',
+    ),
   );
   // Line 6 holds the inline siblings (lines 1-4 are prolog + header).
   const rows = page.getByRole('treeitem');
@@ -198,7 +222,10 @@ test.describe('Problems panel navigation', () => {
           await root.removeEntry(name, { recursive: true });
         }
         const project = await root.getDirectoryHandle('nav', { create: true });
-        for (const [name, text] of [['a.xml', a], ['b.xml', b]] as const) {
+        for (const [name, text] of [
+          ['a.xml', a],
+          ['b.xml', b],
+        ] as const) {
           const w = await (await project.getFileHandle(name, { create: true })).createWritable();
           await w.write(text);
           await w.close();
@@ -213,7 +240,9 @@ test.describe('Problems panel navigation', () => {
     await page.getByRole('button', { name: 'Validate workspace' }).click();
   });
 
-  test('a click opens the right file at the right line and column, twice in a row', async ({ page }) => {
+  test('a click opens the right file at the right line and column, twice in a row', async ({
+    page,
+  }) => {
     const panel = page.locator('.problems-panel');
     const bar = panel.getByRole('button', { name: /bar/ }).first();
     await expect(bar).toBeVisible({ timeout: 20000 });
@@ -226,7 +255,10 @@ test.describe('Problems panel navigation', () => {
     const barPlace = await where(bar);
     expect(barPlace).toMatch(/^Ln 8, Col (1[0-9])$/);
     await bar.click();
-    await expect(page.getByRole('tab', { name: /^b\.xml/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: /^b\.xml/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await expect(statusBar(page)).toContainText(barPlace);
     // Move away in the same document, then click the same diagnostic again.
     await caret(page, 1, 1);
@@ -237,7 +269,10 @@ test.describe('Problems panel navigation', () => {
     const foo = panel.getByRole('button', { name: /foo/ }).first();
     const fooPlace = await where(foo);
     await foo.click();
-    await expect(page.getByRole('tab', { name: /^a\.xml/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: /^a\.xml/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await expect(statusBar(page)).toContainText(fooPlace);
   });
 });

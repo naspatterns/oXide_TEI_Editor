@@ -5,10 +5,10 @@ the validator behaves as coded. Ground truth comes from a real RELAX NG
 validator (`xmllint --relaxng`, libxml2) and the official TEI schemas in
 `src/schema/official/`.
 
-| Metric | Meaning | Gate |
-|---|---|---|
-| Precision | a valid document yields **0** diagnostics | hard failure |
-| Recall | an injected error yields ≥ 1 diagnostic | ratchet (`detected` in `fixtures.ts`) |
+| Metric    | Meaning                                   | Gate                                  |
+| --------- | ----------------------------------------- | ------------------------------------- |
+| Precision | a valid document yields **0** diagnostics | hard failure                          |
+| Recall    | an injected error yields ≥ 1 diagnostic   | ratchet (`detected` in `fixtures.ts`) |
 
 Current recall: 16 of 16 injected errors, through the grammar-based engine
 (`src/schema/relaxng/`, v0.4.0). The heuristic fallback (used when a schema

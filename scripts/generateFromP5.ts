@@ -155,7 +155,7 @@ interface ElementDef {
   localAttrs: AttrSpec[];
   children: string[];
   contentModelType?: 'sequence' | 'choice' | 'interleave' | 'mixed' | 'empty';
-  contentModel?: ContentModel;  // NEW: Full content model structure
+  contentModel?: ContentModel; // NEW: Full content model structure
 }
 
 // Import ContentModel types for output generation
@@ -190,20 +190,22 @@ async function downloadP5Subset(): Promise<string> {
     console.log(`Downloading p5subset.json from ${P5_SUBSET_URL}...`);
 
     const fetch = (url: string) => {
-      https.get(url, (res) => {
-        if (res.statusCode === 301 || res.statusCode === 302) {
-          const redirectUrl = res.headers.location;
-          if (redirectUrl) {
-            fetch(redirectUrl);
-            return;
+      https
+        .get(url, (res) => {
+          if (res.statusCode === 301 || res.statusCode === 302) {
+            const redirectUrl = res.headers.location;
+            if (redirectUrl) {
+              fetch(redirectUrl);
+              return;
+            }
           }
-        }
 
-        let data = '';
-        res.on('data', chunk => data += chunk);
-        res.on('end', () => resolve(data));
-        res.on('error', reject);
-      }).on('error', reject);
+          let data = '';
+          res.on('data', (chunk) => (data += chunk));
+          res.on('end', () => resolve(data));
+          res.on('error', reject);
+        })
+        .on('error', reject);
     };
 
     fetch(P5_SUBSET_URL);
@@ -255,7 +257,7 @@ function extractAttrSpec(attDef: P5AttDef): AttrSpec {
 
   // Extract enumerated values
   if (attDef.valList?.valItem) {
-    spec.values = attDef.valList.valItem.map(v => v.ident);
+    spec.values = attDef.valList.valItem.map((v) => v.ident);
     // Only type="closed" is an enumeration. "semi" (suggested values) and
     // "open" accept any other value too — flagging those was a false positive
     // on e.g. every <q type="…"> not in the suggestion list.
@@ -284,7 +286,7 @@ function extractChildrenFromContent(
   macros: Map<string, P5MacroSpec>,
   modelClasses: Map<string, P5ClassSpec>,
   elementsByModel: Map<string, string[]>,
-  visited: Set<string> = new Set()
+  visited: Set<string> = new Set(),
 ): string[] {
   if (!content || content.length === 0) return [];
 
@@ -313,9 +315,15 @@ function extractChildrenFromContent(
           visited.add(item.key);
           const macro = macros.get(item.key);
           if (macro?.content) {
-            children.push(...extractChildrenFromContent(
-              macro.content, macros, modelClasses, elementsByModel, visited
-            ));
+            children.push(
+              ...extractChildrenFromContent(
+                macro.content,
+                macros,
+                modelClasses,
+                elementsByModel,
+                visited,
+              ),
+            );
           }
         }
         break;
@@ -324,9 +332,15 @@ function extractChildrenFromContent(
       case 'alternate':
       case 'interleave':
         if (item.content) {
-          children.push(...extractChildrenFromContent(
-            item.content, macros, modelClasses, elementsByModel, visited
-          ));
+          children.push(
+            ...extractChildrenFromContent(
+              item.content,
+              macros,
+              modelClasses,
+              elementsByModel,
+              visited,
+            ),
+          );
         }
         break;
     }
@@ -370,7 +384,7 @@ function extractFullContentModel(
   macros: Map<string, P5MacroSpec>,
   modelClasses: Map<string, P5ClassSpec>,
   elementsByModel: Map<string, string[]>,
-  visited: Set<string> = new Set()
+  visited: Set<string> = new Set(),
 ): ContentModel | undefined {
   if (!content || content.length === 0) {
     return { type: 'empty', minOccurs: 0, maxOccurs: 1 };
@@ -408,17 +422,20 @@ function convertP5ContentToModel(
   macros: Map<string, P5MacroSpec>,
   modelClasses: Map<string, P5ClassSpec>,
   elementsByModel: Map<string, string[]>,
-  visited: Set<string>
+  visited: Set<string>,
 ): ContentModel | undefined {
   const minOccurs = item.minOccurs ? parseInt(item.minOccurs, 10) : 1;
-  const maxOccurs = item.maxOccurs === 'unbounded' ? Infinity :
-                    item.maxOccurs ? parseInt(item.maxOccurs, 10) : 1;
+  const maxOccurs =
+    item.maxOccurs === 'unbounded' ? Infinity : item.maxOccurs ? parseInt(item.maxOccurs, 10) : 1;
 
   switch (item.type) {
     case 'sequence':
       return {
         type: 'sequence',
-        items: item.content?.map(c => convertP5ContentToItem(c, macros, modelClasses, elementsByModel, visited)).filter((x): x is ContentItem => x !== undefined) ?? [],
+        items:
+          item.content
+            ?.map((c) => convertP5ContentToItem(c, macros, modelClasses, elementsByModel, visited))
+            .filter((x): x is ContentItem => x !== undefined) ?? [],
         minOccurs,
         maxOccurs,
       };
@@ -426,7 +443,10 @@ function convertP5ContentToModel(
     case 'alternate':
       return {
         type: 'choice',
-        items: item.content?.map(c => convertP5ContentToItem(c, macros, modelClasses, elementsByModel, visited)).filter((x): x is ContentItem => x !== undefined) ?? [],
+        items:
+          item.content
+            ?.map((c) => convertP5ContentToItem(c, macros, modelClasses, elementsByModel, visited))
+            .filter((x): x is ContentItem => x !== undefined) ?? [],
         minOccurs,
         maxOccurs,
       };
@@ -434,7 +454,10 @@ function convertP5ContentToModel(
     case 'interleave':
       return {
         type: 'interleave',
-        items: item.content?.map(c => convertP5ContentToItem(c, macros, modelClasses, elementsByModel, visited)).filter((x): x is ContentItem => x !== undefined) ?? [],
+        items:
+          item.content
+            ?.map((c) => convertP5ContentToItem(c, macros, modelClasses, elementsByModel, visited))
+            .filter((x): x is ContentItem => x !== undefined) ?? [],
         minOccurs,
         maxOccurs,
       };
@@ -463,7 +486,12 @@ function convertP5ContentToModel(
         if (members && members.length > 0) {
           return {
             type: 'choice',
-            items: members.map(m => ({ kind: 'element' as const, name: m, minOccurs: 1, maxOccurs: 1 })),
+            items: members.map((m) => ({
+              kind: 'element' as const,
+              name: m,
+              minOccurs: 1,
+              maxOccurs: 1,
+            })),
             minOccurs,
             maxOccurs,
           };
@@ -477,7 +505,13 @@ function convertP5ContentToModel(
         visited.add(item.key);
         const macro = macros.get(item.key);
         if (macro?.content) {
-          const expanded = extractFullContentModel(macro.content, macros, modelClasses, elementsByModel, new Set(visited));
+          const expanded = extractFullContentModel(
+            macro.content,
+            macros,
+            modelClasses,
+            elementsByModel,
+            new Set(visited),
+          );
           if (expanded) {
             return {
               ...expanded,
@@ -502,11 +536,11 @@ function convertP5ContentToItem(
   macros: Map<string, P5MacroSpec>,
   modelClasses: Map<string, P5ClassSpec>,
   elementsByModel: Map<string, string[]>,
-  visited: Set<string>
+  visited: Set<string>,
 ): ContentItem | undefined {
   const minOccurs = item.minOccurs ? parseInt(item.minOccurs, 10) : 1;
-  const maxOccurs = item.maxOccurs === 'unbounded' ? Infinity :
-                    item.maxOccurs ? parseInt(item.maxOccurs, 10) : 1;
+  const maxOccurs =
+    item.maxOccurs === 'unbounded' ? Infinity : item.maxOccurs ? parseInt(item.maxOccurs, 10) : 1;
 
   switch (item.type) {
     case 'elementRef':
@@ -521,7 +555,12 @@ function convertP5ContentToItem(
             kind: 'group',
             content: {
               type: 'choice',
-              items: members.map(m => ({ kind: 'element' as const, name: m, minOccurs: 1, maxOccurs: 1 })),
+              items: members.map((m) => ({
+                kind: 'element' as const,
+                name: m,
+                minOccurs: 1,
+                maxOccurs: 1,
+              })),
               minOccurs: 1,
               maxOccurs: 1,
             },
@@ -538,7 +577,13 @@ function convertP5ContentToItem(
         visited.add(item.key);
         const macro = macros.get(item.key);
         if (macro?.content) {
-          const expanded = extractFullContentModel(macro.content, macros, modelClasses, elementsByModel, new Set(visited));
+          const expanded = extractFullContentModel(
+            macro.content,
+            macros,
+            modelClasses,
+            elementsByModel,
+            new Set(visited),
+          );
           if (expanded) {
             return { kind: 'group', content: expanded, minOccurs, maxOccurs };
           }
@@ -648,13 +693,14 @@ function parseP5(p5: P5Subset): {
       modelClasses: elSpec.classes?.model ?? [],
       localAttrs: (elSpec.attributes ?? []).map(extractAttrSpec),
       children: extractChildrenFromContent(
-        elSpec.content, macros, modelClasses, elementsByModelDeep
+        elSpec.content,
+        macros,
+        modelClasses,
+        elementsByModelDeep,
       ).sort(),
       contentModelType: getContentModelType(elSpec.content),
       // NEW: Extract full content model structure
-      contentModel: extractFullContentModel(
-        elSpec.content, macros, modelClasses, elementsByModel
-      ),
+      contentModel: extractFullContentModel(elSpec.content, macros, modelClasses, elementsByModel),
     };
     elements.push(element);
   }
@@ -688,7 +734,7 @@ function serializeContentModel(model: ContentModel): string | null {
   parts.push(`type: '${model.type}'`);
 
   if (model.items && model.items.length > 0) {
-    const itemStrs = model.items.map(item => serializeContentItem(item)).filter(Boolean);
+    const itemStrs = model.items.map((item) => serializeContentItem(item)).filter(Boolean);
     if (itemStrs.length > 0) {
       parts.push(`items: [${itemStrs.join(', ')}]`);
     }
@@ -732,7 +778,7 @@ function generateAttrSpecCode(attr: AttrSpec): string {
   }
 
   if (attr.values && attr.values.length > 0 && attr.values.length <= 20) {
-    parts.push(`values: [${attr.values.map(v => `'${escapeString(v)}'`).join(', ')}]`);
+    parts.push(`values: [${attr.values.map((v) => `'${escapeString(v)}'`).join(', ')}]`);
     if (attr.valuesOpen) {
       parts.push('valuesOpen: true');
     }
@@ -749,10 +795,7 @@ function generateAttrSpecCode(attr: AttrSpec): string {
   return `{ ${parts.join(', ')} }`;
 }
 
-function generateTypeScript(
-  elements: ElementDef[],
-  attrClasses: AttrClassDef[],
-): string {
+function generateTypeScript(elements: ElementDef[], attrClasses: AttrClassDef[]): string {
   const lines: string[] = [];
 
   lines.push(`/**
@@ -796,7 +839,7 @@ import type { AttrSpec, ContentModel } from '../types/schema';
 
   for (const cls of attrClasses.sort((a, b) => a.name.localeCompare(b.name))) {
     if (cls.inherits.length === 0) continue;
-    lines.push(`  '${cls.name}': [${cls.inherits.map(i => `'${i}'`).join(', ')}],`);
+    lines.push(`  '${cls.name}': [${cls.inherits.map((i) => `'${i}'`).join(', ')}],`);
   }
 
   lines.push('};');
@@ -811,7 +854,7 @@ import type { AttrSpec, ContentModel } from '../types/schema';
 
   for (const el of elements.sort((a, b) => a.name.localeCompare(b.name))) {
     if (el.attrClasses.length > 0) {
-      lines.push(`  '${el.name}': [${el.attrClasses.map(c => `'${c}'`).join(', ')}],`);
+      lines.push(`  '${el.name}': [${el.attrClasses.map((c) => `'${c}'`).join(', ')}],`);
     }
   }
 
@@ -847,11 +890,11 @@ import type { AttrSpec, ContentModel } from '../types/schema';
         lines.push('    children: [');
         for (let i = 0; i < el.children.length; i += 10) {
           const chunk = el.children.slice(i, i + 10);
-          lines.push(`      ${chunk.map(c => `'${c}'`).join(', ')},`);
+          lines.push(`      ${chunk.map((c) => `'${c}'`).join(', ')},`);
         }
         lines.push('    ],');
       } else {
-        lines.push(`    children: [${el.children.map(c => `'${c}'`).join(', ')}],`);
+        lines.push(`    children: [${el.children.map((c) => `'${c}'`).join(', ')}],`);
       }
     } else {
       lines.push('    children: [],');
@@ -1006,7 +1049,7 @@ async function main() {
     console.log(`  - ${totalAttrs} total attribute definitions in classes`);
 
     // Count elements with content
-    const withContent = elements.filter(e => e.children.length > 0);
+    const withContent = elements.filter((e) => e.children.length > 0);
     console.log(`  - ${withContent.length} elements with content model`);
 
     // Generate output
@@ -1033,7 +1076,6 @@ async function main() {
     for (let i = 0; i < Math.min(10, byAttrs.length); i++) {
       console.log(`  ${byAttrs[i].name}: ${byAttrs[i].attrs.length} attributes`);
     }
-
   } catch (error) {
     console.error('Error:', error);
     process.exit(1);

@@ -26,7 +26,7 @@ function resolve(xml: string) {
 
 /** The i-th (0-based) element with the given local name, in document order. */
 function nth(doc: Document, local: string, i: number): Element {
-  return Array.from(doc.getElementsByTagName('*')).filter(e => e.localName === local)[i];
+  return Array.from(doc.getElementsByTagName('*')).filter((e) => e.localName === local)[i];
 }
 
 describe('createElementLineResolver (#19/#20)', () => {
@@ -77,7 +77,9 @@ describe('createElementLineResolver (#19/#20)', () => {
     ].join('\n');
     const { doc, lineOf } = resolve(xml);
     // Only two REAL <rs> elements — each maps to its own line, unshifted.
-    expect(Array.from(doc.getElementsByTagName('*')).filter(e => e.localName === 'rs')).toHaveLength(2);
+    expect(
+      Array.from(doc.getElementsByTagName('*')).filter((e) => e.localName === 'rs'),
+    ).toHaveLength(2);
     expect(lineOf(nth(doc, 'rs', 0))).toBe(3);
     expect(lineOf(nth(doc, 'rs', 1))).toBe(4);
   });
@@ -122,7 +124,7 @@ describe('createElementLineResolver (#19/#20)', () => {
     const { doc, lineOf } = resolve(xml);
     // Simulate the match set of //rs[@type='a'] = rs#0, rs#2 — a SUBSET.
     const typeA = Array.from(doc.getElementsByTagName('*')).filter(
-      e => e.localName === 'rs' && e.getAttribute('type') === 'a',
+      (e) => e.localName === 'rs' && e.getAttribute('type') === 'a',
     );
     // The old code indexed matched-subset positions [0,1] into ALL rs lines
     // [2,3,4,5] → [2,3] (second line wrong). Each element resolves to its own.
@@ -161,7 +163,9 @@ describe('createElementLineResolver (#19/#20)', () => {
     ].join('\n');
     const { doc, lineOf } = resolve(xml);
     // The entity's <rs> is unreferenced replacement text, not a DOM element.
-    expect(Array.from(doc.getElementsByTagName('*')).filter(e => e.localName === 'rs')).toHaveLength(2);
+    expect(
+      Array.from(doc.getElementsByTagName('*')).filter((e) => e.localName === 'rs'),
+    ).toHaveLength(2);
     expect(lineOf(nth(doc, 'rs', 0))).toBe(7);
     expect(lineOf(nth(doc, 'rs', 1))).toBe(8);
   });
@@ -212,8 +216,8 @@ describe('evaluateXPath', () => {
     // jsdom can evaluate a prefixed path with the ns resolver (only local-name()
     // is unsupported). If this environment can't, the assertion below surfaces it.
     expect(error).toBeNull();
-    expect(matches.map(m => m.textContent)).toEqual(['a', 'b', 'c']);
-    expect(matches.map(m => m.line)).toEqual([4, 5, 6]);
+    expect(matches.map((m) => m.textContent)).toEqual(['a', 'b', 'c']);
+    expect(matches.map((m) => m.line)).toEqual([4, 5, 6]);
   });
 
   it('attributes correct lines for a FILTERED prefixed query — subset (#19)', () => {
@@ -229,10 +233,10 @@ describe('evaluateXPath', () => {
     ].join('\n');
     const { matches, error } = evaluateXPath(xml, "//tei:rs[@type='a']");
     expect(error).toBeNull();
-    expect(matches.map(m => m.textContent)).toEqual(['zero', 'two']);
+    expect(matches.map((m) => m.textContent)).toEqual(['zero', 'two']);
     // The matched subset is rs#0 + rs#2. Lines must be [4, 6] — the old code
     // indexed subset positions [0,1] into all-rs lines → [4, 5] (2nd wrong).
-    expect(matches.map(m => m.line)).toEqual([4, 6]);
+    expect(matches.map((m) => m.line)).toEqual([4, 6]);
   });
   it('gives the column too, so a click lands on the match (v0.7.1)', () => {
     const xml = [
@@ -242,9 +246,12 @@ describe('evaluateXPath', () => {
     ].join('\n');
     const els = evaluateXPath(xml, '//tei:hi');
     expect(els.error).toBeNull();
-    expect(els.matches.map(m => [m.line, m.column])).toEqual([[2, 10], [2, 33]]);
+    expect(els.matches.map((m) => [m.line, m.column])).toEqual([
+      [2, 10],
+      [2, 33],
+    ]);
     // An attribute match points at the attribute itself, on its own line.
     const atts = evaluateXPath(xml, '//tei:hi/@rend');
-    expect(atts.matches.map(m => [m.line, m.column])).toEqual([[3, 7]]);
+    expect(atts.matches.map((m) => [m.line, m.column])).toEqual([[3, 7]]);
   });
 });

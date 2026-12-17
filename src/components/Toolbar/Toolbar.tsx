@@ -78,88 +78,123 @@ export function Toolbar({
     setWrapDialogOpen(true);
   }, [getSelection]);
 
-  const handleWrap = useCallback((tagName: string) => {
-    wrapSelection(tagName);
-    setWrapDialogOpen(false);
-    setSelectedText('');
-  }, [wrapSelection]);
+  const handleWrap = useCallback(
+    (tagName: string) => {
+      wrapSelection(tagName);
+      setWrapDialogOpen(false);
+      setSelectedText('');
+    },
+    [wrapSelection],
+  );
 
-  const menus = useMemo<MenuDefinition[]>(() => [
-    {
-      label: 'File',
-      items: [
-        { label: 'New Document', shortcut: shortcutLabel('newDocument'), action: onNewDocument },
-        { label: 'New Empty Tab', shortcut: shortcutLabel('newEmptyTab'), action: onNewEmptyTab },
-        { divider: true, label: '' },
-        { label: 'Open File', shortcut: shortcutLabel('openFile'), action: onOpenFile },
-        { divider: true, label: '' },
-        { label: 'Save', shortcut: shortcutLabel('save'), action: onSave },
-        { label: 'Save As...', shortcut: shortcutLabel('saveAs'), action: onSaveAs },
-        { divider: true, label: '' },
-        { label: 'Close Tab', shortcut: shortcutLabel('closeTab'), action: onCloseTab },
-      ],
-    },
-    {
-      label: 'Edit',
-      items: [
-        { label: 'Undo', shortcut: 'Ctrl+Z', action: onUndo },
-        // The keys the editor really binds (v0.6.3): Ctrl+Y / ⇧⌘Z.
-        { label: 'Redo', shortcut: IS_MAC ? 'Cmd+Shift+Z' : 'Ctrl+Y', action: onRedo },
-        { divider: true, label: '' },
-        { label: 'Find', shortcut: 'Ctrl+F', action: onFind },
-        // No key of its own: Ctrl+F opens the same panel (with Replace).
-        { label: 'Replace', action: onReplace },
-      ],
-    },
-    {
-      label: 'View',
-      items: [
-        { label: 'Toggle File Explorer', shortcut: shortcutLabel('toggleExplorer'), action: onToggleExplorer },
-        { divider: true, label: '' },
-        { label: 'Code View', action: () => setViewMode('editor') },
-        { label: 'Split View', action: () => setViewMode('split') },
-        { label: 'Preview', action: () => setViewMode('preview') },
-        { divider: true, label: '' },
-        { label: 'Toggle Dark/Light Theme', action: onToggleTheme },
-        {
-          label: 'Check References (#id pointers, URIs)',
-          checked: referenceChecks,
-          action: () => setPreference('referenceChecks', !referenceChecks),
-        },
-        { divider: true, label: '' },
-        ...LOCALES.map((l) => ({
-          label: `${t('settings.language')}: ${LOCALE_NAMES[l]}`,
-          checked: locale === l,
-          radio: true,
-          action: () => setLocale(l),
-        })),
-        { divider: true, label: '' },
-        { label: 'Command Palette', shortcut: shortcutLabel('commandPalette'), action: onCommandPalette },
-      ],
-    },
-    {
-      label: 'Insert',
-      items: [
-        { label: 'Special Character…', shortcut: shortcutLabel('specialCharacters'), action: onSpecialCharacters },
-        { label: 'Snippet…', action: onSnippets },
-      ],
-    },
-    {
-      label: 'Help',
-      items: [
-        { label: 'Keyboard Shortcuts', action: onKeyboardShortcuts },
-        { label: 'Report a Problem…', action: onReportProblem },
-        { divider: true, label: '' },
-        { label: 'About oXide TEI Editor', action: onAbout },
-      ],
-    },
-  ], [
-    onNewDocument, onNewEmptyTab, onOpenFile, onSave, onSaveAs, onCloseTab,
-    onUndo, onRedo, onFind, onReplace,
-    onToggleExplorer, onToggleTheme, onCommandPalette,
-    onKeyboardShortcuts, onReportProblem, onAbout, setViewMode,
-    onSpecialCharacters, onSnippets, referenceChecks, locale, t,
-  ]);
+  const menus = useMemo<MenuDefinition[]>(
+    () => [
+      {
+        label: 'File',
+        items: [
+          { label: 'New Document', shortcut: shortcutLabel('newDocument'), action: onNewDocument },
+          { label: 'New Empty Tab', shortcut: shortcutLabel('newEmptyTab'), action: onNewEmptyTab },
+          { divider: true, label: '' },
+          { label: 'Open File', shortcut: shortcutLabel('openFile'), action: onOpenFile },
+          { divider: true, label: '' },
+          { label: 'Save', shortcut: shortcutLabel('save'), action: onSave },
+          { label: 'Save As...', shortcut: shortcutLabel('saveAs'), action: onSaveAs },
+          { divider: true, label: '' },
+          { label: 'Close Tab', shortcut: shortcutLabel('closeTab'), action: onCloseTab },
+        ],
+      },
+      {
+        label: 'Edit',
+        items: [
+          { label: 'Undo', shortcut: 'Ctrl+Z', action: onUndo },
+          // The keys the editor really binds (v0.6.3): Ctrl+Y / ⇧⌘Z.
+          { label: 'Redo', shortcut: IS_MAC ? 'Cmd+Shift+Z' : 'Ctrl+Y', action: onRedo },
+          { divider: true, label: '' },
+          { label: 'Find', shortcut: 'Ctrl+F', action: onFind },
+          // No key of its own: Ctrl+F opens the same panel (with Replace).
+          { label: 'Replace', action: onReplace },
+        ],
+      },
+      {
+        label: 'View',
+        items: [
+          {
+            label: 'Toggle File Explorer',
+            shortcut: shortcutLabel('toggleExplorer'),
+            action: onToggleExplorer,
+          },
+          { divider: true, label: '' },
+          { label: 'Code View', action: () => setViewMode('editor') },
+          { label: 'Split View', action: () => setViewMode('split') },
+          { label: 'Preview', action: () => setViewMode('preview') },
+          { divider: true, label: '' },
+          { label: 'Toggle Dark/Light Theme', action: onToggleTheme },
+          {
+            label: 'Check References (#id pointers, URIs)',
+            checked: referenceChecks,
+            action: () => setPreference('referenceChecks', !referenceChecks),
+          },
+          { divider: true, label: '' },
+          ...LOCALES.map((l) => ({
+            label: `${t('settings.language')}: ${LOCALE_NAMES[l]}`,
+            checked: locale === l,
+            radio: true,
+            action: () => setLocale(l),
+          })),
+          { divider: true, label: '' },
+          {
+            label: 'Command Palette',
+            shortcut: shortcutLabel('commandPalette'),
+            action: onCommandPalette,
+          },
+        ],
+      },
+      {
+        label: 'Insert',
+        items: [
+          {
+            label: 'Special Character…',
+            shortcut: shortcutLabel('specialCharacters'),
+            action: onSpecialCharacters,
+          },
+          { label: 'Snippet…', action: onSnippets },
+        ],
+      },
+      {
+        label: 'Help',
+        items: [
+          { label: 'Keyboard Shortcuts', action: onKeyboardShortcuts },
+          { label: 'Report a Problem…', action: onReportProblem },
+          { divider: true, label: '' },
+          { label: 'About oXide TEI Editor', action: onAbout },
+        ],
+      },
+    ],
+    [
+      onNewDocument,
+      onNewEmptyTab,
+      onOpenFile,
+      onSave,
+      onSaveAs,
+      onCloseTab,
+      onUndo,
+      onRedo,
+      onFind,
+      onReplace,
+      onToggleExplorer,
+      onToggleTheme,
+      onCommandPalette,
+      onKeyboardShortcuts,
+      onReportProblem,
+      onAbout,
+      setViewMode,
+      onSpecialCharacters,
+      onSnippets,
+      referenceChecks,
+      locale,
+      t,
+    ],
+  );
 
   return (
     <>
@@ -183,13 +218,11 @@ export function Toolbar({
         <div className="toolbar-separator" />
         <div className="toolbar-group">
           <Tooltip content="Wrap selection with tag" shortcut="Select text first">
-            <button onClick={handleWrapClick}>
-              Wrap
-            </button>
+            <button onClick={handleWrapClick}>Wrap</button>
           </Tooltip>
           <Tooltip content="Search for tags" shortcut="Ctrl+Shift+F">
             <button
-              onClick={() => setSearchOpen(prev => !prev)}
+              onClick={() => setSearchOpen((prev) => !prev)}
               className={searchOpen ? 'toolbar-btn-active' : ''}
             >
               Search
@@ -202,10 +235,7 @@ export function Toolbar({
       <div className="toolbar-section toolbar-right">
         <div className="toolbar-group">
           {(['editor', 'split', 'preview'] as ViewMode[]).map((mode) => (
-            <Tooltip
-              key={mode}
-              content={`${mode.charAt(0).toUpperCase() + mode.slice(1)} view`}
-            >
+            <Tooltip key={mode} content={`${mode.charAt(0).toUpperCase() + mode.slice(1)} view`}>
               <button
                 className={state.viewMode === mode ? 'toolbar-btn-active' : ''}
                 onClick={() => setViewMode(mode)}
@@ -226,10 +256,7 @@ export function Toolbar({
       />
 
       {/* Search Panel */}
-      <SearchPanel
-        open={searchOpen}
-        onClose={() => setSearchOpen(false)}
-      />
+      <SearchPanel open={searchOpen} onClose={() => setSearchOpen(false)} />
     </>
   );
 }

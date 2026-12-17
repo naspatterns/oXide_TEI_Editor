@@ -63,13 +63,17 @@ describe('parseSchematron', () => {
       <report test="1" role="error">e</report>
     </rule></pattern></schema>`;
     const tests = parseSchematron(sch, 'r').patterns[0].rules[0].tests;
-    expect(tests.map(t => t.severity)).toEqual(['warning', 'error', 'error']);
+    expect(tests.map((t) => t.severity)).toEqual(['warning', 'error', 'error']);
   });
 
   it('rejects non-XML, non-schematron, and empty schemas', () => {
     expect(() => parseSchematron('<not xml', 'x')).toThrow(/well-formed/);
-    expect(() => parseSchematron('<grammar xmlns="http://relaxng.org/ns/structure/1.0"/>', 'x')).toThrow(/expected Schematron/);
-    expect(() => parseSchematron(`<schema xmlns="${ISO_NS}"><title>t</title></schema>`, 'x')).toThrow(/No <rule>/);
+    expect(() =>
+      parseSchematron('<grammar xmlns="http://relaxng.org/ns/structure/1.0"/>', 'x'),
+    ).toThrow(/expected Schematron/);
+    expect(() =>
+      parseSchematron(`<schema xmlns="${ISO_NS}"><title>t</title></schema>`, 'x'),
+    ).toThrow(/No <rule>/);
   });
 
   it('skips abstract patterns and rules', () => {
@@ -80,7 +84,7 @@ describe('parseSchematron', () => {
     </schema>`;
     const s = parseSchematron(sch, 'a');
     expect(s.patterns).toHaveLength(1);
-    expect(s.patterns[0].rules.map(r => r.context)).toEqual(['c']);
+    expect(s.patterns[0].rules.map((r) => r.context)).toEqual(['c']);
   });
 });
 
@@ -104,7 +108,7 @@ const BOOK_XML = `<book>
 describe('validateSchematron (no-namespace documents)', () => {
   it('fires asserts on violating nodes with correct line attribution', () => {
     const errors = validateSchematron(BOOK_XML, parseSchematron(BOOK_SCH, 'book'));
-    const asserts = errors.filter(e => e.severity === 'error');
+    const asserts = errors.filter((e) => e.severity === 'error');
     expect(asserts).toHaveLength(1);
     expect(asserts[0].line).toBe(3); // the second <chapter> — not the first or last
     // ISO <name/> is the node name itself (v0.7.0; v0.3.0 added brackets).
@@ -113,7 +117,7 @@ describe('validateSchematron (no-namespace documents)', () => {
 
   it('fires reports when the test is TRUE, as warnings', () => {
     const errors = validateSchematron(BOOK_XML, parseSchematron(BOOK_SCH, 'book'));
-    const reports = errors.filter(e => e.severity === 'warning');
+    const reports = errors.filter((e) => e.severity === 'warning');
     expect(reports).toHaveLength(1);
     expect(reports[0].line).toBe(4);
     expect(reports[0].message).toContain('Draft chapter.');
@@ -178,7 +182,7 @@ describe('validateSchematron (no-namespace documents)', () => {
     // Before the fix "//chapter | appendix" left the second branch relative to
     // the root, so <appendix> was silently never checked — only 1 error fired.
     expect(errors).toHaveLength(2);
-    expect(errors.map(e => e.line).sort()).toEqual([2, 3]);
+    expect(errors.map((e) => e.line).sort()).toEqual([2, 3]);
   });
 
   it('evaluates an attribute context instead of a false clean (#28, v0.7.0)', () => {

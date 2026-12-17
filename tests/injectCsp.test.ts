@@ -8,12 +8,7 @@
  * fail-open. applyCsp now throws in that case so the build fails loudly.
  */
 import { describe, it, expect } from 'vitest';
-import {
-  applyCsp,
-  buildCspContent,
-  CSP_ANCHOR,
-  CSP_DIRECTIVES,
-} from '../vite-csp';
+import { applyCsp, buildCspContent, CSP_ANCHOR, CSP_DIRECTIVES } from '../vite-csp';
 
 const htmlWithAnchor = [
   '<head>',
@@ -28,9 +23,7 @@ describe('applyCsp — CSP injection (#2)', () => {
     expect(out).toContain('http-equiv="Content-Security-Policy"');
     expect(out).toContain(buildCspContent());
     // CSP meta must appear before the anchor it was inserted ahead of
-    expect(out.indexOf('Content-Security-Policy')).toBeLessThan(
-      out.indexOf(CSP_ANCHOR),
-    );
+    expect(out.indexOf('Content-Security-Policy')).toBeLessThan(out.indexOf(CSP_ANCHOR));
   });
 
   it('THROWS instead of shipping no CSP when the anchor is missing (#2)', () => {

@@ -1,4 +1,13 @@
-import { useState, useRef, useEffect, useCallback, ReactNode, cloneElement, isValidElement, ReactElement } from 'react';
+import {
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  ReactNode,
+  cloneElement,
+  isValidElement,
+  ReactElement,
+} from 'react';
 import { createPortal } from 'react-dom';
 import './Tooltip.css';
 
@@ -168,42 +177,5 @@ export function Tooltip({
           document.body,
         )}
     </>
-  );
-}
-
-// ═══════════════════════════════════════════════════════════
-// Simple Tooltip (no children wrapper needed, just positioning)
-// Use for programmatic tooltip positioning
-// ═══════════════════════════════════════════════════════════
-
-interface TooltipPortalProps {
-  content: ReactNode;
-  shortcut?: string;
-  x: number;
-  y: number;
-  position?: TooltipPosition;
-  visible: boolean;
-}
-
-export function TooltipPortal({
-  content,
-  shortcut,
-  x,
-  y,
-  position = 'bottom',
-  visible,
-}: TooltipPortalProps) {
-  if (!visible) return null;
-
-  return createPortal(
-    <div
-      className={`tooltip tooltip-${position}`}
-      style={{ left: x, top: y }}
-      role="tooltip"
-    >
-      <span className="tooltip-content">{content}</span>
-      {shortcut && <kbd className="tooltip-shortcut">{shortcut}</kbd>}
-    </div>,
-    document.body,
   );
 }

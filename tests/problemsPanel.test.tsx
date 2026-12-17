@@ -29,13 +29,18 @@ const toast = vi.hoisted(() => ({ error: vi.fn(), warning: vi.fn() }));
 vi.mock('../src/store/useWorkspace', () => ({ useWorkspace: () => ws }));
 vi.mock('../src/store/useEditor', () => ({ useEditor: () => ed }));
 vi.mock('../src/hooks/useBatchValidation', () => ({ useBatchValidation: () => runBatch }));
-vi.mock('../src/components/SchemaIntake/useSchemaIntake', () => ({ useSchemaIntake: () => intake }));
+vi.mock('../src/components/SchemaIntake/useSchemaIntake', () => ({
+  useSchemaIntake: () => intake,
+}));
 vi.mock('../src/components/Toast/useToast', () => ({ useToast: () => toast }));
 
 // v0.7.0: the Schematron counts come from useSchematronStatus (needs the
 // editor + schema providers); no rule set applies in these tests.
 vi.mock('../src/hooks/useSchematronStatus', () => ({
-  useSchematronStatus: () => ({ ruleSets: [], engine: { status: 'idle', version: 0, error: null } }),
+  useSchematronStatus: () => ({
+    ruleSets: [],
+    engine: { status: 'idle', version: 0, error: null },
+  }),
   useXPath2Engine: () => ({ status: 'idle', version: 0, error: null }),
 }));
 
@@ -84,8 +89,24 @@ describe('ProblemsPanel render states (#U6)', () => {
     ws.state = { rootHandle: {} };
     ws.batch = {
       results: [
-        { path: 'a.xml', fileName: 'a.xml', schemaId: 'tei_lite', errors: [], errorCount: 0, warningCount: 0, checkingLevel: 'full' },
-        { path: 'b.xml', fileName: 'b.xml', schemaId: 'tei_lite', errors: [], errorCount: 0, warningCount: 0, checkingLevel: 'full' },
+        {
+          path: 'a.xml',
+          fileName: 'a.xml',
+          schemaId: 'tei_lite',
+          errors: [],
+          errorCount: 0,
+          warningCount: 0,
+          checkingLevel: 'full',
+        },
+        {
+          path: 'b.xml',
+          fileName: 'b.xml',
+          schemaId: 'tei_lite',
+          errors: [],
+          errorCount: 0,
+          warningCount: 0,
+          checkingLevel: 'full',
+        },
       ],
       running: false,
       done: 2,
@@ -188,10 +209,23 @@ describe('ProblemsPanel grouping (v0.5.2)', () => {
     const handle = { kind: 'file' };
     ws.findFileNode.mockReturnValue({ type: 'file', name: 'poem.xml', handle });
     intake.openFileHandle.mockResolvedValue('opened');
-    const errors = [3, 7, 11].map((line) => ({ line, column: 1, message: 'Unknown element <foo>', severity: 'error' }));
+    const errors = [3, 7, 11].map((line) => ({
+      line,
+      column: 1,
+      message: 'Unknown element <foo>',
+      severity: 'error',
+    }));
     ws.batch = {
       results: [
-        { path: 'poem.xml', fileName: 'poem.xml', schemaId: 'tei_all', errorCount: 3, warningCount: 0, checkingLevel: 'full', errors },
+        {
+          path: 'poem.xml',
+          fileName: 'poem.xml',
+          schemaId: 'tei_all',
+          errorCount: 3,
+          warningCount: 0,
+          checkingLevel: 'full',
+          errors,
+        },
       ],
       running: false,
       done: 1,
@@ -224,15 +258,34 @@ describe('ProblemsPanel v0.8.0 reference warnings', () => {
     };
     ws.batch = {
       results: [
-        { path: 'a.xml', fileName: 'a.xml', schemaId: 'tei_lite', errors: [warning], errorCount: 0, warningCount: 0, referenceWarningCount: 1, checkingLevel: 'full' },
-        { path: 'b.xml', fileName: 'b.xml', schemaId: 'tei_lite', errors: [], errorCount: 0, warningCount: 0, checkingLevel: 'full' },
+        {
+          path: 'a.xml',
+          fileName: 'a.xml',
+          schemaId: 'tei_lite',
+          errors: [warning],
+          errorCount: 0,
+          warningCount: 0,
+          referenceWarningCount: 1,
+          checkingLevel: 'full',
+        },
+        {
+          path: 'b.xml',
+          fileName: 'b.xml',
+          schemaId: 'tei_lite',
+          errors: [],
+          errorCount: 0,
+          warningCount: 0,
+          checkingLevel: 'full',
+        },
       ],
       running: false,
       done: 2,
       total: 2,
     };
     render(<ProblemsPanel />);
-    expect(screen.getByText(/✓ All files valid/)).toHaveTextContent('✓ All files valid (reference warnings below)');
+    expect(screen.getByText(/✓ All files valid/)).toHaveTextContent(
+      '✓ All files valid (reference warnings below)',
+    );
     expect(screen.getByTestId('problems-reference-count')).toHaveTextContent('1 reference warning');
     expect(screen.getByText('a.xml')).toBeInTheDocument();
     expect(screen.getByText(/points to no xml:id/)).toBeInTheDocument();
@@ -261,7 +314,17 @@ describe('ProblemsPanel v0.6.2 (cancel, partial results, dead clicks)', () => {
   it('labels the results of a cancelled run as partial and never says "All files valid"', () => {
     ws.state = { rootHandle: {} };
     ws.batch = {
-      results: [{ path: 'a.xml', fileName: 'a.xml', schemaId: 'tei_lite', errors: [], errorCount: 0, warningCount: 0, checkingLevel: 'full' }],
+      results: [
+        {
+          path: 'a.xml',
+          fileName: 'a.xml',
+          schemaId: 'tei_lite',
+          errors: [],
+          errorCount: 0,
+          warningCount: 0,
+          checkingLevel: 'full',
+        },
+      ],
       running: false,
       done: 1,
       total: 4,
@@ -269,14 +332,23 @@ describe('ProblemsPanel v0.6.2 (cancel, partial results, dead clicks)', () => {
       skipped: 0,
     } as typeof ws.batch;
     render(<ProblemsPanel />);
-    expect(screen.getByRole('status')).toHaveTextContent('Cancelled — partial results: only 1 of 4 files were checked.');
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Cancelled — partial results: only 1 of 4 files were checked.',
+    );
     expect(screen.queryByText('✓ All files valid')).toBeNull();
     expect(screen.getByText('No problems in the files checked so far')).toBeInTheDocument();
   });
 
   it('says how many schema files were skipped', () => {
     ws.state = { rootHandle: {} };
-    ws.batch = { results: [], running: false, done: 2, total: 2, cancelled: false, skipped: 2 } as typeof ws.batch;
+    ws.batch = {
+      results: [],
+      running: false,
+      done: 2,
+      total: 2,
+      cancelled: false,
+      skipped: 2,
+    } as typeof ws.batch;
     render(<ProblemsPanel />);
     expect(screen.getByText(/0 files checked \(2 schema files skipped\)/)).toBeInTheDocument();
   });
@@ -290,7 +362,10 @@ describe('ProblemsPanel v0.6.2 (cancel, partial results, dead clicks)', () => {
     await act(async () => {
       fireEvent.click(screen.getByText('Unknown element <foo>'));
     });
-    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Could not open nested/poem.xml'), 8000);
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('Could not open nested/poem.xml'),
+      8000,
+    );
     expect(ed.goToLine).not.toHaveBeenCalled();
   });
 
@@ -302,7 +377,10 @@ describe('ProblemsPanel v0.6.2 (cancel, partial results, dead clicks)', () => {
     await act(async () => {
       fireEvent.click(screen.getByText('Unknown element <foo>'));
     });
-    expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('no longer in the open folder'), 8000);
+    expect(toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining('no longer in the open folder'),
+      8000,
+    );
   });
 });
 
@@ -335,7 +413,12 @@ describe('ProblemsPanel v0.6.3 (checking levels)', () => {
 
   it('still says "All files valid" when every file got the full check', () => {
     ws.state = { rootHandle: {} };
-    ws.batch = { results: [clean('a.xml', 'full'), clean('b.xml', 'full')], running: false, done: 2, total: 2 };
+    ws.batch = {
+      results: [clean('a.xml', 'full'), clean('b.xml', 'full')],
+      running: false,
+      done: 2,
+      total: 2,
+    };
     render(<ProblemsPanel />);
     expect(screen.getByText('✓ All files valid')).toBeInTheDocument();
     expect(screen.queryByTestId('problems-levels')).toBeNull();

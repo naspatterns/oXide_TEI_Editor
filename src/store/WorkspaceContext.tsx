@@ -1,4 +1,12 @@
-import { useReducer, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useReducer,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { FileTreeNode, WorkspaceState } from '../types/workspace';
 import type { BatchFileResult } from '../file/batchValidation';
 import {
@@ -114,14 +122,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const reportBatchProgress = useCallback((token: number, done: number) => {
     if (runRef.current?.token !== token) return;
-    setBatch(prev => (prev.running ? { ...prev, done } : prev));
+    setBatch((prev) => (prev.running ? { ...prev, done } : prev));
   }, []);
 
   const finishBatch = useCallback(
-    (token: number, results: BatchFileResult[], outcome: { cancelled?: boolean; skipped?: number } = {}) => {
+    (
+      token: number,
+      results: BatchFileResult[],
+      outcome: { cancelled?: boolean; skipped?: number } = {},
+    ) => {
       if (runRef.current?.token !== token) return; // stale run: its workspace is gone
       runRef.current = null;
-      setBatch(prev => ({
+      setBatch((prev) => ({
         running: false,
         done: outcome.cancelled ? prev.done : prev.total,
         total: prev.total,
@@ -237,7 +249,21 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       cancelBatch,
       clearBatch,
     }),
-    [state, isSupported, openWorkspace, closeWorkspace, refreshFileTree, toggleDirectory, findFileNode, batch, startBatch, reportBatchProgress, finishBatch, cancelBatch, clearBatch],
+    [
+      state,
+      isSupported,
+      openWorkspace,
+      closeWorkspace,
+      refreshFileTree,
+      toggleDirectory,
+      findFileNode,
+      batch,
+      startBatch,
+      reportBatchProgress,
+      finishBatch,
+      cancelBatch,
+      clearBatch,
+    ],
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

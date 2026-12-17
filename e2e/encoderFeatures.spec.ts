@@ -17,7 +17,8 @@ const docText = (page: Page) => page.evaluate(`${cmView}.state.doc.toString()`) 
 async function selectText(page: Page, needle: string, collapse = false) {
   await page.evaluate(
     ([n, c]) => {
-      const v = (document.querySelector('.cm-content') as unknown as { cmTile: { view: View } }).cmTile.view;
+      const v = (document.querySelector('.cm-content') as unknown as { cmTile: { view: View } })
+        .cmTile.view;
       const from = v.state.doc.toString().indexOf(n as string);
       v.dispatch({ selection: { anchor: from, head: c ? from : from + (n as string).length } });
       v.focus();
@@ -27,19 +28,31 @@ async function selectText(page: Page, needle: string, collapse = false) {
 }
 
 const verdict = (page: Page) => page.getByTestId('statusbar-verdict');
-const menu = (page: Page, name: string) => page.getByRole('menubar').getByRole('menuitem', { name, exact: true });
+const menu = (page: Page, name: string) =>
+  page.getByRole('menubar').getByRole('menuitem', { name, exact: true });
 
 test.describe('reference warnings', () => {
-  test('a dangling #pointer is a warning, the document is still Valid; the check can be turned off and stays off', async ({ page }) => {
+  test('a dangling #pointer is a warning, the document is still Valid; the check can be turned off and stays off', async ({
+    page,
+  }) => {
     await gotoApp(page);
-    await openDocument(page, 'refs.xml', teiDoc('<p xml:id="p1"><ref target="#p1">ok</ref> <ref target="#nope">x</ref> <ref target="a%zz">y</ref></p>', 'tei_lite'));
+    await openDocument(
+      page,
+      'refs.xml',
+      teiDoc(
+        '<p xml:id="p1"><ref target="#p1">ok</ref> <ref target="#nope">x</ref> <ref target="a%zz">y</ref></p>',
+        'tei_lite',
+      ),
+    );
     await expect(verdict(page)).toHaveText('Valid');
     await expect(verdict(page)).toHaveAttribute('data-level', 'full');
     const chip = page.getByTestId('statusbar-references');
     await expect(chip).toHaveText('2 reference warnings');
     await chip.click();
     const dialog = page.getByRole('dialog', { name: /Problems \(0\) · 2 reference warnings/ });
-    await expect(dialog).toContainText('"#nope" in attribute "target" on <ref> points to no xml:id in this document');
+    await expect(dialog).toContainText(
+      '"#nope" in attribute "target" on <ref> points to no xml:id in this document',
+    );
     await expect(dialog).toContainText('has a "%" that is not followed by two hexadecimal digits');
     await page.keyboard.press('Escape');
 
@@ -55,23 +68,33 @@ test.describe('reference warnings', () => {
     await expect(verdict(page)).toHaveText('Valid');
     await expect(chip).toHaveCount(0);
     await menu(page, 'View').click();
-    await expect(page.getByRole('menuitemcheckbox', { name: /Check References/ })).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByRole('menuitemcheckbox', { name: /Check References/ })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
     await page.getByRole('menuitemcheckbox', { name: /Check References/ }).click();
     await expect(chip).toHaveText('1 reference warning');
   });
 
   test('real errors still count; reference warnings are listed apart', async ({ page }) => {
     await gotoApp(page);
-    await openDocument(page, 'mixed.xml', teiDoc('<p><foo/><ref target="#nope">x</ref></p>', 'tei_lite'));
+    await openDocument(
+      page,
+      'mixed.xml',
+      teiDoc('<p><foo/><ref target="#nope">x</ref></p>', 'tei_lite'),
+    );
     await expect(statusBar(page)).toContainText('1 error');
     await expect(page.getByTestId('statusbar-references')).toHaveText('1 reference warning');
   });
 });
 
 test.describe('UI language', () => {
-  const XSD = '<?xml version="1.0"?><xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="a"/></xs:schema>';
+  const XSD =
+    '<?xml version="1.0"?><xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:element name="a"/></xs:schema>';
   async function uploadXsd(page: Page) {
-    await page.getByTestId('schema-file-input').setInputFiles({ name: 'my.xsd', mimeType: 'application/xml', buffer: Buffer.from(XSD) });
+    await page
+      .getByTestId('schema-file-input')
+      .setInputFiles({ name: 'my.xsd', mimeType: 'application/xml', buffer: Buffer.from(XSD) });
     return page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: 'my.xsd' });
   }
 
@@ -128,7 +151,9 @@ test.describe('special characters', () => {
     await openDocument(page, 'chars.xml', teiDoc('<p>one two</p>', 'tei_lite'));
   });
 
-  test(`${MOD}+Shift+X opens the palette; search + Enter replaces the selection and returns to the editor`, async ({ page }) => {
+  test(`${MOD}+Shift+X opens the palette; search + Enter replaces the selection and returns to the editor`, async ({
+    page,
+  }) => {
     await selectText(page, 'two');
     await page.keyboard.press(`${MOD}+Shift+X`);
     const palette = page.getByRole('dialog', { name: 'Insert special character' });
@@ -181,7 +206,9 @@ test.describe('special characters', () => {
 });
 
 test.describe('snippets', () => {
-  test('create, insert at the caret (wrapping the selection), survive a reload, delete', async ({ page }) => {
+  test('create, insert at the caret (wrapping the selection), survive a reload, delete', async ({
+    page,
+  }) => {
     await gotoApp(page);
     await openDocument(page, 'snip.xml', teiDoc('<p>one teh two</p>', 'tei_lite'));
     await selectText(page, 'teh');
@@ -193,7 +220,9 @@ test.describe('snippets', () => {
     await dialog.getByRole('button', { name: 'New…' }).click();
     await expect(page.getByRole('dialog', { name: 'New snippet' })).toBeVisible();
     await dialog.getByRole('textbox', { name: 'Name' }).fill('Sic');
-    await dialog.getByRole('textbox', { name: 'Text' }).fill('<choice><sic>${selection}</sic><corr>${cursor}</corr></choice>');
+    await dialog
+      .getByRole('textbox', { name: 'Text' })
+      .fill('<choice><sic>${selection}</sic><corr>${cursor}</corr></choice>');
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByTestId('snippets-message')).toHaveText('Saved “Sic”.');
     await dialog.getByRole('combobox', { name: 'Search snippets' }).fill('sic');
@@ -201,7 +230,9 @@ test.describe('snippets', () => {
     await page.keyboard.press('Enter');
     await expect(dialog).toHaveCount(0);
     await page.keyboard.type('the');
-    await expect.poll(() => docText(page)).toContain('<p>one <choice><sic>teh</sic><corr>the</corr></choice> two</p>');
+    await expect
+      .poll(() => docText(page))
+      .toContain('<p>one <choice><sic>teh</sic><corr>the</corr></choice> two</p>');
     await expect(verdict(page)).toHaveText('Valid');
 
     await page.reload();
@@ -229,16 +260,24 @@ test.describe('snippets', () => {
     const dialog = page.getByTestId('snippets-dialog');
     await dialog.getByRole('button', { name: 'New…' }).click();
     await dialog.getByRole('textbox', { name: 'Name' }).fill('Html');
-    await dialog.getByRole('textbox', { name: 'Text' }).fill('<img src=x onerror="window.__pwned=1">');
+    await dialog
+      .getByRole('textbox', { name: 'Text' })
+      .fill('<img src=x onerror="window.__pwned=1">');
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(dialog.getByLabel('Text of Html')).toHaveText('<img src=x onerror="window.__pwned=1">');
-    expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
+    await expect(dialog.getByLabel('Text of Html')).toHaveText(
+      '<img src=x onerror="window.__pwned=1">',
+    );
+    expect(
+      await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned),
+    ).toBeUndefined();
     await expect(dialog.locator('img')).toHaveCount(0);
   });
 });
 
 test.describe('bundle', () => {
-  test('character table and snippet UI are lazy chunks, precached by the service worker', async ({ page }) => {
+  test('character table and snippet UI are lazy chunks, precached by the service worker', async ({
+    page,
+  }) => {
     await gotoApp(page);
     const sw = await (await page.request.get('./sw.js')).text();
     const palette = sw.match(/assets\/CharacterPalette-[\w-]+\.js/)?.[0];
@@ -250,6 +289,8 @@ test.describe('bundle', () => {
     const mainJs = await (await page.request.get(`./${main}`)).text();
     expect(mainJs).not.toContain('latin small letter a with macron');
     expect(mainJs).not.toContain('Delete the snippet');
-    expect(await (await page.request.get(`./${palette}`)).text()).toContain('latin small letter a with macron');
+    expect(await (await page.request.get(`./${palette}`)).text()).toContain(
+      'latin small letter a with macron',
+    );
   });
 });

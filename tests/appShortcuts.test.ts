@@ -28,7 +28,8 @@ describe('matchAppShortcut', () => {
     expect(matchAppShortcut(ev({ ctrlKey: true }), true)).toBeNull(); // macOS Ctrl+K = delete to line end
     expect(matchAppShortcut(ev({ ctrlKey: true }), false)?.shortcut.command).toBe('commandPalette');
     expect(matchAppShortcut(ev({ metaKey: true }), false)).toBeNull(); // Windows key
-    for (const key of ['o', 'n', 'b']) expect(matchAppShortcut(ev({ key, ctrlKey: true }), true)).toBeNull();
+    for (const key of ['o', 'n', 'b'])
+      expect(matchAppShortcut(ev({ key, ctrlKey: true }), true)).toBeNull();
     // Both modifiers at once is neither.
     expect(matchAppShortcut(ev({ metaKey: true, ctrlKey: true }), true)).toBeNull();
   });
@@ -36,11 +37,17 @@ describe('matchAppShortcut', () => {
   it('matches modifiers exactly', () => {
     expect(matchAppShortcut(ev({ key: 'K', ctrlKey: true, shiftKey: true }), false)).toBeNull(); // delete line
     expect(matchAppShortcut(ev({ ctrlKey: true, altKey: true }), false)).toBeNull();
-    expect(matchAppShortcut(ev({ key: 'S', ctrlKey: true, shiftKey: true }), false)?.shortcut.command).toBe('saveAs');
+    expect(
+      matchAppShortcut(ev({ key: 'S', ctrlKey: true, shiftKey: true }), false)?.shortcut.command,
+    ).toBe('saveAs');
     expect(matchAppShortcut(ev({ key: 's', ctrlKey: true }), false)?.shortcut.command).toBe('save');
-    expect(matchAppShortcut(ev({ key: 'P', ctrlKey: true, shiftKey: true }), false)?.shortcut.command).toBe('commandPalette');
+    expect(
+      matchAppShortcut(ev({ key: 'P', ctrlKey: true, shiftKey: true }), false)?.shortcut.command,
+    ).toBe('commandPalette');
     expect(matchAppShortcut(ev({ key: 'p', ctrlKey: true }), false)).toBeNull(); // Ctrl+P = print, not ours
-    expect(matchAppShortcut(ev({ key: 'M', ctrlKey: true, shiftKey: true }), false)?.shortcut.command).toBe('problems');
+    expect(
+      matchAppShortcut(ev({ key: 'M', ctrlKey: true, shiftKey: true }), false)?.shortcut.command,
+    ).toBe('problems');
   });
 
   it('leaves events a handler already took, and IME composition, alone', () => {
@@ -55,7 +62,9 @@ describe('matchAppShortcut', () => {
     expect(hit?.key).toBe('3');
     expect(matchAppShortcut(ev({ key: '9', ctrlKey: true }), false)).toBeNull();
     // Korean 2-set: the S key produces 'ㄴ'.
-    expect(matchAppShortcut(ev({ key: 'ㄴ', code: 'KeyS', ctrlKey: true }), false)?.shortcut.command).toBe('save');
+    expect(
+      matchAppShortcut(ev({ key: 'ㄴ', code: 'KeyS', ctrlKey: true }), false)?.shortcut.command,
+    ).toBe('save');
   });
 });
 
@@ -72,7 +81,10 @@ describe('editor setup', () => {
     const state = EditorState.create({
       extensions: [basicSetup(EDITOR_BASIC_SETUP), createEditorExtensions(null, undefined, false)],
     });
-    const ctrlSpace = state.facet(keymap).flat().filter((b) => b.key === 'Ctrl-Space');
+    const ctrlSpace = state
+      .facet(keymap)
+      .flat()
+      .filter((b) => b.key === 'Ctrl-Space');
     expect(ctrlSpace).toHaveLength(1);
   });
 });

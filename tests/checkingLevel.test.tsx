@@ -139,7 +139,11 @@ function fakeFile(path: string, content: string): FileTreeNode {
     name,
     path,
     type: 'file',
-    handle: { kind: 'file', name, getFile: async () => ({ text: async () => content }) } as unknown as FileSystemHandle,
+    handle: {
+      kind: 'file',
+      name,
+      getFile: async () => ({ text: async () => content }),
+    } as unknown as FileSystemHandle,
   };
 }
 
@@ -186,7 +190,11 @@ describe('problem report', () => {
       ...base,
       schemaId: 'tei_lite',
       schemaSource: 'default',
-      schema: { ...lite, grammar: undefined, grammarLoadError: 'Failed to fetch "assets/tei_lite.js"' },
+      schema: {
+        ...lite,
+        grammar: undefined,
+        grammarLoadError: 'Failed to fetch "assets/tei_lite.js"',
+      },
       document: { content: '<TEI>secret words</TEI>', errors: [] },
     });
     expect(text).toContain('- Checking level: limited');
@@ -196,7 +204,12 @@ describe('problem report', () => {
   });
 
   it('none when no schema is loaded', () => {
-    const text = buildProblemReport({ ...base, schemaId: 'custom_x', schema: null, document: null });
+    const text = buildProblemReport({
+      ...base,
+      schemaId: 'custom_x',
+      schema: null,
+      document: null,
+    });
     expect(text).toContain('- Checking level: none');
   });
 });

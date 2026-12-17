@@ -19,7 +19,12 @@ export function NewDocumentDialog({ open, onClose }: Props) {
 
   // Radio-group keyboard model: arrows move the selection, Tab leaves the group.
   const handleGridKeyDown = (e: React.KeyboardEvent) => {
-    const delta = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+    const delta =
+      e.key === 'ArrowDown' || e.key === 'ArrowRight'
+        ? 1
+        : e.key === 'ArrowUp' || e.key === 'ArrowLeft'
+          ? -1
+          : 0;
     if (delta === 0) return;
     e.preventDefault();
     const index = TEMPLATES.findIndex((t) => t.id === selected);
@@ -51,7 +56,12 @@ export function NewDocumentDialog({ open, onClose }: Props) {
         <h2 id={titleId} className="dialog-title">
           New TEI Document
         </h2>
-        <div className="template-grid" role="radiogroup" aria-labelledby={titleId} onKeyDown={handleGridKeyDown}>
+        <div
+          className="template-grid"
+          role="radiogroup"
+          aria-labelledby={titleId}
+          onKeyDown={handleGridKeyDown}
+        >
           {TEMPLATES.map((t) => (
             <button
               key={t.id}

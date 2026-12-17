@@ -36,7 +36,10 @@ async function schematronProblems(page: Page): Promise<string[]> {
   for (const row of await dialog.locator('.diag-row').all()) {
     const isGroup = (await row.getAttribute('class'))?.includes('diag-group-header');
     if (isGroup) continue;
-    const label = (await row.getAttribute('aria-label')) ?? (await row.locator('.diag-message').textContent()) ?? '';
+    const label =
+      (await row.getAttribute('aria-label')) ??
+      (await row.locator('.diag-message').textContent()) ??
+      '';
     const message = label.replace(/^[^:]*: (?=\[)/, '');
     if (message.startsWith('[Schematron]')) out.push(message);
   }
@@ -61,12 +64,15 @@ async function settled(page: Page): Promise<void> {
   await expect(statusBar(page)).not.toContainText('loading XPath 2.0');
   let last = '';
   await expect
-    .poll(async () => {
-      const now = await statusBar(page).innerText();
-      const same = now === last;
-      last = now;
-      return same;
-    }, { intervals: [300] })
+    .poll(
+      async () => {
+        const now = await statusBar(page).innerText();
+        const same = now === last;
+        last = now;
+        return same;
+      },
+      { intervals: [300] },
+    )
     .toBe(true);
 }
 
@@ -75,13 +81,19 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('fixture set in Chromium', () => {
-  for (const name of readdirSync(FIXTURES).filter((d) => existsSync(join(FIXTURES, d, 'expected.json'))).sort()) {
+  for (const name of readdirSync(FIXTURES)
+    .filter((d) => existsSync(join(FIXTURES, d, 'expected.json')))
+    .sort()) {
     const dir = join(FIXTURES, name);
     test(name, async ({ page }) => {
       const expected = JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8')) as Expected;
       await loadRules(page, dir);
       for (const which of ['valid', 'invalid'] as const) {
-        await openDocument(page, `${name}-${which}.xml`, readFileSync(join(dir, `${which}.xml`), 'utf8'));
+        await openDocument(
+          page,
+          `${name}-${which}.xml`,
+          readFileSync(join(dir, `${which}.xml`), 'utf8'),
+        );
         await settled(page);
         const want = which === 'valid' ? [] : expected.invalid.map((e) => e.message).sort();
         expect(await schematronProblems(page), which).toEqual(want);
@@ -123,7 +135,10 @@ test.describe('the embedded TEI rules on valid TEI documents', () => {
   test('a TEI rule with an attribute context fires on the attribute', async ({ page }) => {
     // tei_all: <rt> @from/@to/@target constraints use attribute contexts.
     const doc = withSchema(
-      RICH_ALL_DOC.replace('<body>', '<body><p><ruby><rb>漢</rb><rt from="#nowhere">kan</rt></ruby></p>'),
+      RICH_ALL_DOC.replace(
+        '<body>',
+        '<body><p><ruby><rb>漢</rb><rt from="#nowhere">kan</rt></ruby></p>',
+      ),
       'tei_all',
     );
     await openDocument(page, 'rt.xml', doc);
@@ -140,59 +155,78 @@ test('the rules dialog lists counts, skipped rules and reasons', async ({ page }
   await details.click();
   const dialog = page.getByTestId('schematron-rules-dialog');
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByTestId('schematron-skip')).toContainText('uses function matches() (not in XPath 1.0)');
+  await expect(dialog.getByTestId('schematron-skip')).toContainText(
+    'uses function matches() (not in XPath 1.0)',
+  );
   // The same counts in the status bar chip.
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await openDocument(page, 'plain.xml', `<TEI xmlns="${TEI_NS}"/>`);
   // The status bar adds the schema's own rules: TEI Lite's 22 + this set.
-  await expect(page.getByTestId('statusbar-schematron')).toContainText('Schematron: 23 active · 1 skipped');
+  await expect(page.getByTestId('statusbar-schematron')).toContainText(
+    'Schematron: 23 active · 1 skipped',
+  );
 });
 
 test.describe('the lazy XPath 2.0 chunk', () => {
-// page.route does not see requests the service worker answers.
-test.use({ serviceWorkers: 'block' });
+  // page.route does not see requests the service worker answers.
+  test.use({ serviceWorkers: 'block' });
 
-test('when the XPath 2.0 chunk cannot load, its rules are listed as skipped; Retry recovers', async ({
-  page,
-}) => {
-  let blocked = true;
-  await page.route(/fontoxpath[^/]*\.js$/, (route) => (blocked ? route.abort() : route.continue()));
-  await loadRules(page, join(FIXTURES, 'xpath2'));
-  await openDocument(page, 'x2.xml', readFileSync(join(FIXTURES, 'xpath2/invalid.xml'), 'utf8'));
-  await settled(page);
-  // Nothing is reported for rules that could not run.
-  expect(await schematronProblems(page)).toEqual([]);
-  await expect(page.getByTestId('schematron-rules-details')).toHaveText('0 active · 3 skipped');
-  await page.getByTestId('schematron-rules-details').click();
-  const dialog = page.getByTestId('schematron-rules-dialog');
-  const project = dialog.getByTestId('rule-set-project');
-  await expect(project.getByTestId('xpath2-engine-status')).toContainText('could not be loaded');
-  await expect(project.getByTestId('schematron-skip').first()).toContainText('the XPath 2.0 engine could not be loaded');
+  test('when the XPath 2.0 chunk cannot load, its rules are listed as skipped; Retry recovers', async ({
+    page,
+  }) => {
+    let blocked = true;
+    await page.route(/fontoxpath[^/]*\.js$/, (route) =>
+      blocked ? route.abort() : route.continue(),
+    );
+    await loadRules(page, join(FIXTURES, 'xpath2'));
+    await openDocument(page, 'x2.xml', readFileSync(join(FIXTURES, 'xpath2/invalid.xml'), 'utf8'));
+    await settled(page);
+    // Nothing is reported for rules that could not run.
+    expect(await schematronProblems(page)).toEqual([]);
+    await expect(page.getByTestId('schematron-rules-details')).toHaveText('0 active · 3 skipped');
+    await page.getByTestId('schematron-rules-details').click();
+    const dialog = page.getByTestId('schematron-rules-dialog');
+    const project = dialog.getByTestId('rule-set-project');
+    await expect(project.getByTestId('xpath2-engine-status')).toContainText('could not be loaded');
+    await expect(project.getByTestId('schematron-skip').first()).toContainText(
+      'the XPath 2.0 engine could not be loaded',
+    );
 
-  blocked = false;
-  await project.getByRole('button', { name: 'Retry' }).click();
-  await expect(project.getByTestId('xpath2-engine-status')).toHaveText('XPath 2.0 engine loaded.');
-  await page.keyboard.press('Escape');
-  await expect(page.getByTestId('schematron-rules-details')).toHaveText('3 active · 0 skipped');
-  await settled(page);
-  expect(await schematronProblems(page)).toHaveLength(4);
-});
+    blocked = false;
+    await project.getByRole('button', { name: 'Retry' }).click();
+    await expect(project.getByTestId('xpath2-engine-status')).toHaveText(
+      'XPath 2.0 engine loaded.',
+    );
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('schematron-rules-details')).toHaveText('3 active · 0 skipped');
+    await settled(page);
+    expect(await schematronProblems(page)).toHaveLength(4);
+  });
 
-test('the XPath 2.0 engine is its own chunk, not part of the page start', async ({ page }) => {
-  // The built-in TEI rule sets need it (tokenize, eq, current(), >>), so a
-  // TEI document fetches it — after start-up, as a separate script.
-  const html = await (await page.request.get('./')).text();
-  expect(html).not.toMatch(/fontoxpath/);
-  const scriptsNow = () =>
-    page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /\.js$/.test(n)));
-  await expect.poll(async () => (await scriptsNow()).filter((n) => /fontoxpath/.test(n)).length).toBe(1);
-  const scripts = await scriptsNow();
-  const main = scripts.find((n) => /\/index-[^/]*\.js$/.test(n))!;
-  const mainCode = await (await page.request.get(main)).text();
-  // Strings only the library contains (its XQuery / update-facility parts).
-  expect(mainCode).not.toMatch(/XQueryX|XUDY0027/);
-  const chunkCode = await (await page.request.get(scripts.find((n) => /fontoxpath/.test(n))!)).text();
-  expect(chunkCode).toMatch(/XQueryX/);
-});
+  test('the XPath 2.0 engine is its own chunk, not part of the page start', async ({ page }) => {
+    // The built-in TEI rule sets need it (tokenize, eq, current(), >>), so a
+    // TEI document fetches it — after start-up, as a separate script.
+    const html = await (await page.request.get('./')).text();
+    expect(html).not.toMatch(/fontoxpath/);
+    const scriptsNow = () =>
+      page.evaluate(() =>
+        performance
+          .getEntriesByType('resource')
+          .map((e) => e.name)
+          .filter((n) => /\.js$/.test(n)),
+      );
+    await expect
+      .poll(async () => (await scriptsNow()).filter((n) => /fontoxpath/.test(n)).length)
+      .toBe(1);
+    const scripts = await scriptsNow();
+    const main = scripts.find((n) => /\/index-[^/]*\.js$/.test(n))!;
+    const mainCode = await (await page.request.get(main)).text();
+    // Strings only the library contains (its XQuery / update-facility parts).
+    expect(mainCode).not.toMatch(/XQueryX|XUDY0027/);
+    const chunkCode = await (
+      await page.request.get(scripts.find((n) => /fontoxpath/.test(n))!)
+    ).text();
+    expect(chunkCode).toMatch(/XQueryX/);
+  });
 });

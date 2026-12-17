@@ -16,24 +16,25 @@ const paragraphs = (tag: string, n: number) =>
 
 type View = import('@codemirror/view').EditorView;
 const view = (page: Page, fn: (v: View) => unknown) =>
-  page.evaluate(
-    (src) => {
-      const v = (document.querySelector('.cm-content') as unknown as { cmTile: { view: View } }).cmTile.view;
-      return new Function('v', `return (${src})(v)`)(v);
-    },
-    fn.toString(),
-  );
+  page.evaluate((src) => {
+    const v = (document.querySelector('.cm-content') as unknown as { cmTile: { view: View } })
+      .cmTile.view;
+    return new Function('v', `return (${src})(v)`)(v);
+  }, fn.toString());
 
 async function tab(page: Page, name: string) {
   await page.getByRole('tab', { name: new RegExp(name.replace('.', '\\.')) }).click();
-  await expect(page.getByRole('tab', { name: new RegExp(name.replace('.', '\\.')) })).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    page.getByRole('tab', { name: new RegExp(name.replace('.', '\\.')) }),
+  ).toHaveAttribute('aria-selected', 'true');
 }
 
 /** Put the caret at a 1-based line/column via the view, then focus. */
 async function caret(page: Page, line: number, column: number) {
   await page.evaluate(
     ([l, c]) => {
-      const v = (document.querySelector('.cm-content') as unknown as { cmTile: { view: View } }).cmTile.view;
+      const v = (document.querySelector('.cm-content') as unknown as { cmTile: { view: View } })
+        .cmTile.view;
       const info = v.state.doc.line(l);
       v.dispatch({ selection: { anchor: info.from + c - 1 }, scrollIntoView: true });
       v.focus();
@@ -48,7 +49,9 @@ test.beforeEach(async ({ page }) => {
 
 test('undo, caret, folds and scroll survive a tab round trip', async ({ page }) => {
   // Line 5 opens a short <div> (lines 5-8) that can be folded.
-  const a = teiDoc(`<div>\n<p>one</p>\n<p>two</p>\n</div>\n<div>\n${paragraphs('Alpha', 300)}\n</div>`);
+  const a = teiDoc(
+    `<div>\n<p>one</p>\n<p>two</p>\n</div>\n<div>\n${paragraphs('Alpha', 300)}\n</div>`,
+  );
   await openDocument(page, 'alpha.xml', a);
   await openDocument(page, 'beta.xml', teiDoc(`<div>\n${paragraphs('Beta', 50)}\n</div>`));
   await tab(page, 'alpha.xml');

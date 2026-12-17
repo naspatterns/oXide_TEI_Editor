@@ -54,9 +54,35 @@ export interface XPathAnalysis {
 // ─── Tokenizer ──────────────────────────────────────────────────────────────
 
 type TokKind =
-  | 'str' | 'num' | 'var' | 'name' | 'star' | 'mul' | 'opname' | 'axis' | 'func'
-  | '(' | ')' | '[' | ']' | '.' | '..' | '@' | ',' | '/' | '//' | '|' | '+' | '-'
-  | '=' | '!=' | '<' | '<=' | '>' | '>=' | 'bad';
+  | 'str'
+  | 'num'
+  | 'var'
+  | 'name'
+  | 'star'
+  | 'mul'
+  | 'opname'
+  | 'axis'
+  | 'func'
+  | '('
+  | ')'
+  | '['
+  | ']'
+  | '.'
+  | '..'
+  | '@'
+  | ','
+  | '/'
+  | '//'
+  | '|'
+  | '+'
+  | '-'
+  | '='
+  | '!='
+  | '<'
+  | '<='
+  | '>'
+  | '>='
+  | 'bad';
 
 interface Tok {
   kind: TokKind;
@@ -76,7 +102,19 @@ function readNCName(s: string, i: number): number {
 }
 
 const OPERATOR_KINDS = new Set<TokKind>([
-  'mul', 'opname', '/', '//', '|', '+', '-', '=', '!=', '<', '<=', '>', '>=',
+  'mul',
+  'opname',
+  '/',
+  '//',
+  '|',
+  '+',
+  '-',
+  '=',
+  '!=',
+  '<',
+  '<=',
+  '>',
+  '>=',
 ]);
 const NO_OPERATOR_AFTER = new Set<TokKind>(['@', 'axis', '(', '[', ',']);
 
@@ -217,8 +255,27 @@ export function tokenizeXPath(s: string): Tok[] {
 class NotXPath1 extends Error {}
 
 const XPATH2_KEYWORDS = new Set([
-  'eq', 'ne', 'lt', 'le', 'gt', 'ge', 'is', 'to', 'idiv', 'intersect', 'except', 'union',
-  'instance', 'treat', 'castable', 'cast', 'then', 'else', 'return', 'satisfies', 'in',
+  'eq',
+  'ne',
+  'lt',
+  'le',
+  'gt',
+  'ge',
+  'is',
+  'to',
+  'idiv',
+  'intersect',
+  'except',
+  'union',
+  'instance',
+  'treat',
+  'castable',
+  'cast',
+  'then',
+  'else',
+  'return',
+  'satisfies',
+  'in',
 ]);
 const XPATH2_EXPR_STARTERS = new Set(['if', 'for', 'some', 'every', 'let']);
 
@@ -258,7 +315,13 @@ const F1: Record<string, FnSig> = {
   false: { min: 0, max: 0, args: [], ret: 'boolean' },
   lang: { min: 1, max: 1, args: ['str1'], ret: 'boolean' },
   number: { min: 0, max: 1, args: ['any1'], ret: 'double' },
-  sum: { min: 1, max: 1, args: ['nodes'], ret: 'double', differs: 'sum() of untyped nodes may raise an error in XPath 2.0' },
+  sum: {
+    min: 1,
+    max: 1,
+    args: ['nodes'],
+    ret: 'double',
+    differs: 'sum() of untyped nodes may raise an error in XPath 2.0',
+  },
   floor: { min: 1, max: 1, args: ['num'], ret: 'arg0' },
   ceiling: { min: 1, max: 1, args: ['num'], ret: 'arg0' },
   round: { min: 1, max: 1, args: ['num'], ret: 'arg0' },
@@ -266,8 +329,17 @@ const F1: Record<string, FnSig> = {
 
 const NODE_TYPES = new Set(['node', 'text', 'comment', 'processing-instruction']);
 const XSLT_FUNCTIONS = new Set([
-  'current', 'key', 'document', 'format-number', 'generate-id', 'system-property',
-  'element-available', 'function-available', 'unparsed-entity-uri', 'unparsed-text', 'regex-group',
+  'current',
+  'key',
+  'document',
+  'format-number',
+  'generate-id',
+  'system-property',
+  'element-available',
+  'function-available',
+  'unparsed-entity-uri',
+  'unparsed-text',
+  'regex-group',
 ]);
 
 const isNumeric = (t: XType) => t.kind === 'number' || t.kind === 'double';
@@ -315,7 +387,8 @@ class Parser {
   describeUnexpected(t: Tok | undefined): string {
     if (!t) return 'an incomplete expression';
     if (t.kind === 'bad') return `XPath 2.0+ syntax (${t.value})`;
-    if (t.kind === 'opname' && XPATH2_KEYWORDS.has(t.value)) return `XPath 2.0 operator '${t.value}'`;
+    if (t.kind === 'opname' && XPATH2_KEYWORDS.has(t.value))
+      return `XPath 2.0 operator '${t.value}'`;
     if (t.kind === 'opname') return `'${t.value}' where an operator is expected`;
     if (t.kind === ',') return 'a sequence (XPath 2.0)';
     return `unexpected '${t.value}'`;
@@ -362,8 +435,15 @@ class Parser {
 
   private checkEquality(a: XType, b: XType, op: string): void {
     const k = [a.kind, b.kind].sort().join('/');
-    const ok = new Set(['nodes/nodes', 'nodes/string', 'string/string', 'boolean/boolean',
-      'double/double', 'double/number', 'number/number']);
+    const ok = new Set([
+      'nodes/nodes',
+      'nodes/string',
+      'string/string',
+      'boolean/boolean',
+      'double/double',
+      'double/number',
+      'number/number',
+    ]);
     if (!ok.has(k)) this.noteDiff(`'${op}' between ${a.kind} and ${b.kind} differs in XPath 2.0`);
   }
 
@@ -373,7 +453,8 @@ class Parser {
       const op = this.accept('<') ?? this.accept('<=') ?? this.accept('>') ?? this.accept('>=');
       if (!op) return a;
       const b = this.additiveExpr();
-      if (!isNumeric(a) || !isNumeric(b)) this.noteDiff(`'${op.value}' on non-numbers differs in XPath 2.0`);
+      if (!isNumeric(a) || !isNumeric(b))
+        this.noteDiff(`'${op.value}' on non-numbers differs in XPath 2.0`);
       a = { kind: 'boolean', card: 'one' };
     }
   }
@@ -394,7 +475,11 @@ class Parser {
       const op = this.accept('mul') ?? this.accept('opname', 'div') ?? this.accept('opname', 'mod');
       if (!op) return a;
       const b = this.unaryExpr();
-      if ((op.value === 'div' || op.value === 'mod') && a.kind !== 'double' && b.kind !== 'double') {
+      if (
+        (op.value === 'div' || op.value === 'mod') &&
+        a.kind !== 'double' &&
+        b.kind !== 'double'
+      ) {
         this.noteDiff(`'${op.value}' on integers differs in XPath 2.0`);
       }
       a = this.arith(a, b, op.value);
@@ -402,8 +487,10 @@ class Parser {
   }
 
   private arith(a: XType, b: XType, op: string): XType {
-    if (!isNumeric(a) || !isNumeric(b)) this.noteDiff(`'${op}' on non-numbers differs in XPath 2.0`);
-    const kind: XKind = a.kind === 'double' || b.kind === 'double' || op === 'div' ? 'double' : 'number';
+    if (!isNumeric(a) || !isNumeric(b))
+      this.noteDiff(`'${op}' on non-numbers differs in XPath 2.0`);
+    const kind: XKind =
+      a.kind === 'double' || b.kind === 'double' || op === 'div' ? 'double' : 'number';
     return { kind, card: 'one' };
   }
 
@@ -432,8 +519,13 @@ class Parser {
     const t = this.peek();
     if (!t) throw new NotXPath1('an incomplete expression');
     // FilterExpr starts: variable, '(', literal, number, function call (not a node type).
-    if (t.kind === 'var' || t.kind === '(' || t.kind === 'str' || t.kind === 'num' ||
-      (t.kind === 'func' && !NODE_TYPES.has(t.value))) {
+    if (
+      t.kind === 'var' ||
+      t.kind === '(' ||
+      t.kind === 'str' ||
+      t.kind === 'num' ||
+      (t.kind === 'func' && !NODE_TYPES.has(t.value))
+    ) {
       let ft = this.filterExpr();
       if (this.peek()?.kind === '/' || this.peek()?.kind === '//') {
         if (ft.kind !== 'nodes') this.noteDiff('a path step after a non-node value');
@@ -493,7 +585,9 @@ class Parser {
     const sig = F1[name];
     if (!sig) {
       throw new NotXPath1(
-        XSLT_FUNCTIONS.has(name) ? `XSLT function ${name}()` : `function ${name}() (not in XPath 1.0)`,
+        XSLT_FUNCTIONS.has(name)
+          ? `XSLT function ${name}()`
+          : `function ${name}() (not in XPath 1.0)`,
       );
     }
     this.expect('(');
@@ -510,9 +604,12 @@ class Parser {
     }
     if (sig.differs) this.noteDiff(sig.differs);
     args.forEach((a, n) => this.checkArg(name, sig.args[Math.min(n, sig.args.length - 1)], a));
-    if (name === 'string' && args[0]?.kind === 'double') this.noteDiff('string() of a double is formatted differently in XPath 2.0');
-    if (name === 'concat' && args.some((a) => a.kind === 'double')) this.noteDiff('a double is formatted differently in XPath 2.0');
-    const kind: XKind = sig.ret === 'arg0' ? (args[0]?.kind === 'double' ? 'double' : 'number') : sig.ret;
+    if (name === 'string' && args[0]?.kind === 'double')
+      this.noteDiff('string() of a double is formatted differently in XPath 2.0');
+    if (name === 'concat' && args.some((a) => a.kind === 'double'))
+      this.noteDiff('a double is formatted differently in XPath 2.0');
+    const kind: XKind =
+      sig.ret === 'arg0' ? (args[0]?.kind === 'double' ? 'double' : 'number') : sig.ret;
     return { kind, card: kind === 'nodes' ? 'many' : 'one' };
   }
 
@@ -526,10 +623,12 @@ class Parser {
         if (a.kind !== 'nodes' || !single(a)) bad('given more than one node raises an error');
         break;
       case 'str':
-        if (!(a.kind === 'string' || (a.kind === 'nodes' && single(a)))) bad('needs a single string');
+        if (!(a.kind === 'string' || (a.kind === 'nodes' && single(a))))
+          bad('needs a single string');
         break;
       case 'str1':
-        if (!(a.kind === 'string' || (a.kind === 'nodes' && a.card === 'one'))) bad('needs exactly one string');
+        if (!(a.kind === 'string' || (a.kind === 'nodes' && a.card === 'one')))
+          bad('needs exactly one string');
         break;
       case 'num':
         if (!isNumeric(a)) bad('needs a number');
@@ -569,7 +668,10 @@ class Parser {
   }
 
   private startsStep(t: Tok): boolean {
-    return ['name', 'star', 'axis', '@', '.', '..'].includes(t.kind) || (t.kind === 'func' && NODE_TYPES.has(t.value));
+    return (
+      ['name', 'star', 'axis', '@', '.', '..'].includes(t.kind) ||
+      (t.kind === 'func' && NODE_TYPES.has(t.value))
+    );
   }
 
   private relativePath(): XType {
@@ -596,8 +698,21 @@ class Parser {
       nodeTest = this.next();
     } else if (t.kind === 'axis') {
       axis = t.value;
-      const AXES = ['ancestor', 'ancestor-or-self', 'attribute', 'child', 'descendant', 'descendant-or-self',
-        'following', 'following-sibling', 'namespace', 'parent', 'preceding', 'preceding-sibling', 'self'];
+      const AXES = [
+        'ancestor',
+        'ancestor-or-self',
+        'attribute',
+        'child',
+        'descendant',
+        'descendant-or-self',
+        'following',
+        'following-sibling',
+        'namespace',
+        'parent',
+        'preceding',
+        'preceding-sibling',
+        'self',
+      ];
       if (!AXES.includes(axis)) throw new NotXPath1(`the axis '${axis}'`);
       if (axis === 'namespace') this.noteDiff('the namespace axis is not available in XPath 2.0');
       nodeTest = this.next();
@@ -616,7 +731,9 @@ class Parser {
       this.expect(')');
     } else if (nodeTest.kind === 'func') {
       throw new NotXPath1(
-        ['element', 'attribute', 'document-node', 'schema-element', 'schema-attribute'].includes(nodeTest.value)
+        ['element', 'attribute', 'document-node', 'schema-element', 'schema-attribute'].includes(
+          nodeTest.value,
+        )
           ? `the XPath 2.0 kind test ${nodeTest.value}()`
           : `function ${nodeTest.value}() in a path step`,
       );
@@ -653,7 +770,10 @@ export function analyzeXPath(expr: string): XPathAnalysis {
   } catch (err) {
     if (!(err instanceof NotXPath1)) throw err;
     // `for $x in …`, `some $x …`: name the construct, not the variable.
-    const starter = toks.findIndex((t, n) => t.kind === 'name' && XPATH2_EXPR_STARTERS.has(t.value) && toks[n + 1]?.kind === 'var');
+    const starter = toks.findIndex(
+      (t, n) =>
+        t.kind === 'name' && XPATH2_EXPR_STARTERS.has(t.value) && toks[n + 1]?.kind === 'var',
+    );
     if (starter !== -1) err.message = `an XPath 2.0 '${toks[starter].value}' expression`;
     // Variables / prefixes / current() still matter for a non-1.0 expression.
     const variables: string[] = [];
@@ -664,7 +784,13 @@ export function analyzeXPath(expr: string): XPathAnalysis {
       if ((t.kind === 'name' || t.kind === 'func' || t.kind === 'var') && t.value.includes(':')) {
         prefixes.add(t.value.slice(0, t.value.indexOf(':')));
       }
-      if (t.kind === 'func' && t.value === 'current' && toks[n + 1]?.kind === '(' && toks[n + 2]?.kind === ')') usesCurrent = true;
+      if (
+        t.kind === 'func' &&
+        t.value === 'current' &&
+        toks[n + 1]?.kind === '(' &&
+        toks[n + 2]?.kind === ')'
+      )
+        usesCurrent = true;
     });
     // Words that tokenized as names but are XPath 2.0 keywords (e.g. `for $x in`).
     for (const v of rescanVariables(expr)) if (!variables.includes(v)) variables.push(v);

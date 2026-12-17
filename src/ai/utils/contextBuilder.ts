@@ -33,14 +33,7 @@ export interface ContextBuilderOptions {
  * Sanitizes and limits the context to prevent abuse.
  */
 export function buildXMLContext(options: ContextBuilderOptions): XMLContext {
-  const {
-    content,
-    cursorLine,
-    cursorColumn,
-    selection,
-    errors,
-    schemaName,
-  } = options;
+  const { content, cursorLine, cursorColumn, selection, errors, schemaName } = options;
 
   // Limit content size (max 50KB to prevent token overflow)
   const MAX_CONTENT_SIZE = 50 * 1024;
@@ -50,7 +43,7 @@ export function buildXMLContext(options: ContextBuilderOptions): XMLContext {
   const elementPath = buildElementPath(sanitizedContent, cursorLine);
 
   // Convert validation errors to AI-friendly format
-  const formattedErrors = errors?.map(err => ({
+  const formattedErrors = errors?.map((err) => ({
     line: err.line,
     message: err.message,
     severity: err.severity as 'error' | 'warning',
@@ -111,26 +104,4 @@ function buildElementPath(content: string, cursorLine: number): string {
   }
 
   return stack.join(' > ') || 'document';
-}
-
-/**
- * Get surrounding context lines.
- */
-export function getSurroundingContext(
-  content: string,
-  cursorLine: number,
-  contextLines: number = 5,
-): string {
-  const lines = content.split('\n');
-  const start = Math.max(0, cursorLine - contextLines - 1);
-  const end = Math.min(lines.length, cursorLine + contextLines);
-
-  return lines
-    .slice(start, end)
-    .map((line, i) => {
-      const lineNum = start + i + 1;
-      const marker = lineNum === cursorLine ? '>>>' : '   ';
-      return `${marker} ${lineNum}: ${line}`;
-    })
-    .join('\n');
 }

@@ -12,9 +12,17 @@ import type { FileTreeNode } from '../types/workspace';
 import type { SchemaInfo, ValidationError } from '../types/schema';
 import { validateXml } from '../schema/xmlValidator';
 import { prepareSchematron, validateSchematron, type SchematronSchema } from '../schema/schematron';
-import { checkingLevelForDiagnostics, getActiveEmbeddedRules, type CheckingLevel } from '../schema/schemaQuery';
+import {
+  checkingLevelForDiagnostics,
+  getActiveEmbeddedRules,
+  type CheckingLevel,
+} from '../schema/schemaQuery';
 import { isRelaxNgSchema } from '../schema/schemaFile';
-import { builtinSchemaName, detectSchemaIdFromContent, isCustomSchemaId } from '../utils/schemaDetector';
+import {
+  builtinSchemaName,
+  detectSchemaIdFromContent,
+  isCustomSchemaId,
+} from '../utils/schemaDetector';
 import { readFileContent } from './fileSystemAccess';
 
 export interface BatchFileResult {
@@ -46,7 +54,9 @@ export interface BatchFileResult {
 }
 
 /** Number of checked files per checking level. */
-export function countCheckingLevels(results: readonly BatchFileResult[]): Record<CheckingLevel, number> {
+export function countCheckingLevels(
+  results: readonly BatchFileResult[],
+): Record<CheckingLevel, number> {
   const counts: Record<CheckingLevel, number> = { full: 0, limited: 0, basic: 0, none: 0 };
   for (const r of results) counts[r.checkingLevel]++;
   return counts;
@@ -145,12 +155,14 @@ export async function runBatchValidation(
         errors.push(...validateSchematron(content, schematron));
       }
     } catch (err) {
-      errors = [{
-        message: `Could not read file: ${err instanceof Error ? err.message : 'unknown error'}`,
-        line: 1,
-        column: 1,
-        severity: 'error',
-      }];
+      errors = [
+        {
+          message: `Could not read file: ${err instanceof Error ? err.message : 'unknown error'}`,
+          line: 1,
+          column: 1,
+          severity: 'error',
+        },
+      ];
     }
 
     results.push({
@@ -158,8 +170,10 @@ export async function runBatchValidation(
       fileName: node.name,
       schemaId,
       errors,
-      errorCount: errors.filter(e => e.severity === 'error' && e.notice !== 'skipped').length,
-      warningCount: errors.filter(e => e.severity === 'warning' && e.notice !== 'skipped' && !e.advisory).length,
+      errorCount: errors.filter((e) => e.severity === 'error' && e.notice !== 'skipped').length,
+      warningCount: errors.filter(
+        (e) => e.severity === 'warning' && e.notice !== 'skipped' && !e.advisory,
+      ).length,
       referenceWarningCount: errors.filter((e) => e.advisory === 'reference').length,
       skippedChecks: errors
         .filter((e) => e.notice === 'skipped')
@@ -170,7 +184,7 @@ export async function runBatchValidation(
     // Yield to the UI thread between files so a large corpus doesn't
     // freeze rendering (progress stays visible).
     if (i % 5 === 4) {
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
   }
 

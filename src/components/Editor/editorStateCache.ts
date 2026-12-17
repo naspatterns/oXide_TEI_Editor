@@ -65,7 +65,8 @@ export function restorableState(
   content: string,
   documentVersion: number,
 ): { json: Record<string, unknown>; fields: typeof PERSISTED_FIELDS } | undefined {
-  if (!cached || cached.documentVersion !== documentVersion || cached.content !== content) return undefined;
+  if (!cached || cached.documentVersion !== documentVersion || cached.content !== content)
+    return undefined;
   return { json: { ...cached.json, doc: content }, fields: PERSISTED_FIELDS };
 }
 

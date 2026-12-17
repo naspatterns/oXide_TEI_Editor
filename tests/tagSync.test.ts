@@ -8,7 +8,11 @@
  */
 import { describe, it, expect } from 'vitest';
 import { Text } from '@codemirror/state';
-import { findTagAtPosition, findMatchingTag, isChangeInTagName } from '../src/components/Editor/tagSync';
+import {
+  findTagAtPosition,
+  findMatchingTag,
+  isChangeInTagName,
+} from '../src/components/Editor/tagSync';
 
 // ============================================================================
 // findTagAtPosition Tests
@@ -399,7 +403,8 @@ describe('findTagAtPosition — chunk-boundary crossing', () => {
   it('agrees with the tag name for a cursor deep in a long multi-line doc', () => {
     // Build a doc where the target tag sits well past the first chunk.
     const lines = [];
-    for (let i = 0; i < 400; i++) lines.push(`  <l n="${i}">verse line number ${i} padding padding</l>`);
+    for (let i = 0; i < 400; i++)
+      lines.push(`  <l n="${i}">verse line number ${i} padding padding</l>`);
     lines.push('  <persName>Blake</persName>');
     const doc = Text.of(['<lg>', ...lines, '</lg>']);
     const idx = doc.toString().indexOf('<persName>');

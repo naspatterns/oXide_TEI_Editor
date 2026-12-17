@@ -483,7 +483,11 @@ export function validateWithGrammar(
         const attrLocal = c === -1 ? attr.qname : attr.qname.slice(c + 1);
         if (attrLocal === 'id') looseIds.add(strip(attr.value));
         if (cur === null) return; // unknown element: its attributes are not typed
-        const kind = d.attributeUriKind(cur, c === -1 ? '' : lookupNs(attr.qname.slice(0, c)), attrLocal);
+        const kind = d.attributeUriKind(
+          cur,
+          c === -1 ? '' : lookupNs(attr.qname.slice(0, c)),
+          attrLocal,
+        );
         if (kind === 'none') return;
         uriRefs.push({
           value: attr.value,
@@ -689,7 +693,9 @@ export function validateWithGrammar(
   if (advisories.length === 0) return listed;
   // Reference warnings come after the validity problems and never count
   // towards the cap of those (they are capped on their own).
-  const order = advisories.map((_, k) => k).sort((x, y) => advisoryOffsets[x] - advisoryOffsets[y] || x - y);
+  const order = advisories
+    .map((_, k) => k)
+    .sort((x, y) => advisoryOffsets[x] - advisoryOffsets[y] || x - y);
   return listed.concat(order.slice(0, MAX_ERRORS).map((k) => advisories[k]));
 }
 

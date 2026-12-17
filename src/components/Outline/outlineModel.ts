@@ -240,7 +240,10 @@ export const DEFAULT_EXPANDED_DEPTH = 3;
  * expand/collapse choices by row key; others follow DEFAULT_EXPANDED_DEPTH.
  * Iterative (deep documents).
  */
-export function flattenOutline(root: XmlNode, overrides: ReadonlyMap<string, boolean>): OutlineRow[] {
+export function flattenOutline(
+  root: XmlNode,
+  overrides: ReadonlyMap<string, boolean>,
+): OutlineRow[] {
   const rows: OutlineRow[] = [];
   const stack: Array<{ node: XmlNode; depth: number; key: string; parentIndex: number }> = [
     { node: root, depth: 0, key: '0', parentIndex: -1 },
@@ -253,7 +256,12 @@ export function flattenOutline(root: XmlNode, overrides: ReadonlyMap<string, boo
     rows.push({ node, depth, key, parentIndex, hasChildren, expanded });
     if (expanded) {
       for (let i = node.children.length - 1; i >= 0; i--) {
-        stack.push({ node: node.children[i], depth: depth + 1, key: `${key}.${i}`, parentIndex: index });
+        stack.push({
+          node: node.children[i],
+          depth: depth + 1,
+          key: `${key}.${i}`,
+          parentIndex: index,
+        });
       }
     }
   }

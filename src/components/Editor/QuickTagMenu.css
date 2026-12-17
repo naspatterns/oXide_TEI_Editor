@@ -133,7 +133,7 @@
   flex-shrink: 0;
 }
 
-[data-theme="dark"] .quick-tag-name {
+[data-theme='dark'] .quick-tag-name {
   color: #89d185;
 }
 
@@ -148,7 +148,7 @@
   cursor: help;
 }
 
-[data-theme="dark"] .quick-tag-required {
+[data-theme='dark'] .quick-tag-required {
   background: rgba(255, 193, 7, 0.2);
 }
 
@@ -176,7 +176,7 @@
   flex-shrink: 0;
 }
 
-[data-theme="dark"] .quick-tag-usage {
+[data-theme='dark'] .quick-tag-usage {
   background: rgba(255, 255, 255, 0.1);
 }
 

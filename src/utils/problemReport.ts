@@ -49,7 +49,10 @@ function describeSchema(
   // v0.6.3: what the verdict the user sees is worth.
   const level = `- Checking level: ${checkingLevelForDiagnostics(schema, errors)}`;
   if (!schema) {
-    return [`- Schema: ${schemaId ? `${schemaId} — NOT LOADED (well-formedness only)` : 'none'}`, level];
+    return [
+      `- Schema: ${schemaId ? `${schemaId} — NOT LOADED (well-formedness only)` : 'none'}`,
+      level,
+    ];
   }
   const lines = [
     `- Schema: ${schema.name} (${schema.id}), ${schema.elements.length} elements${schemaSource ? `; source: ${schemaSource}` : ''}`,
@@ -62,7 +65,10 @@ function describeSchema(
     lines.push(`- Grammar load error: ${maskQuotedValues(schema.grammarLoadError)}`);
   }
   const rules = schema.embeddedRules;
-  if (rules) lines.push(`- Embedded Schematron: ${describeRuleSet(rules)}${schema.embeddedRulesDisabled ? ' (turned off)' : ''}`);
+  if (rules)
+    lines.push(
+      `- Embedded Schematron: ${describeRuleSet(rules)}${schema.embeddedRulesDisabled ? ' (turned off)' : ''}`,
+    );
   for (const warning of schema.loadWarnings ?? []) lines.push(`- Schema warning: ${warning}`);
   return lines;
 }
@@ -84,14 +90,18 @@ function describeDocument(doc: ProblemReportInput['document'], openTabs: number)
   // Schematron checks that could not run here are counted on their own (and
   // their messages name the rule set, so they are never quoted) — v0.7.0.
   const diagnostics = doc.errors.filter((e) => e.notice !== 'skipped');
-  const notEvaluated = doc.errors.reduce((n, e) => n + (e.notice === 'skipped' ? (e.checks ?? 1) : 0), 0);
+  const notEvaluated = doc.errors.reduce(
+    (n, e) => n + (e.notice === 'skipped' ? (e.checks ?? 1) : 0),
+    0,
+  );
   const errors = diagnostics.filter((e) => e.severity === 'error').length;
   const warnings = diagnostics.length - errors;
   const lines = [
     `- Document: ${lineCount} lines, ${doc.content.length} characters (${openTabs} tab${openTabs === 1 ? '' : 's'} open)`,
     `- Diagnostics: ${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}`,
   ];
-  if (notEvaluated > 0) lines.push(`- Schematron checks not evaluated on this document: ${notEvaluated}`);
+  if (notEvaluated > 0)
+    lines.push(`- Schematron checks not evaluated on this document: ${notEvaluated}`);
 
   // The most frequent message kinds, values masked.
   const kinds = new Map<string, number>();
@@ -114,8 +124,15 @@ export function buildProblemReport(input: ProblemReportInput): string {
     `- Online: ${input.online ? 'yes' : 'no'}; installed/offline cache: ${input.serviceWorker ? 'yes' : 'no'}; folder access API: ${input.fileSystemAccess ? 'yes' : 'no'}`,
     '',
     '### Current state',
-    ...describeSchema(input.schemaId, input.schema, input.document?.errors ?? [], input.schemaSource),
-    ...(input.projectRules ? [`- Project Schematron rules: ${describeRuleSet(input.projectRules)}`] : []),
+    ...describeSchema(
+      input.schemaId,
+      input.schema,
+      input.document?.errors ?? [],
+      input.schemaSource,
+    ),
+    ...(input.projectRules
+      ? [`- Project Schematron rules: ${describeRuleSet(input.projectRules)}`]
+      : []),
     ...describeDocument(input.document, input.openTabs),
   ].join('\n');
 }

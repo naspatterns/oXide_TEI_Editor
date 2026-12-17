@@ -44,7 +44,11 @@ export function validateXml(
  * schema the compiler does not support) and as a safety net should the
  * engine ever throw.
  */
-function validateAgainstSchema(xmlStr: string, schema: SchemaInfo, references: boolean): ValidationError[] {
+function validateAgainstSchema(
+  xmlStr: string,
+  schema: SchemaInfo,
+  references: boolean,
+): ValidationError[] {
   if (schema.grammar) {
     try {
       // Reference checks (v0.8.0) need the grammar's datatypes: there are
@@ -63,7 +67,10 @@ function validateAgainstSchema(xmlStr: string, schema: SchemaInfo, references: b
     );
     return [
       {
-        message: unresolvedEntitiesMessage(names, 'are not expanded by the basic checks of this schema'),
+        message: unresolvedEntitiesMessage(
+          names,
+          'are not expanded by the basic checks of this schema',
+        ),
         line: 1,
         column: 1,
         severity: 'warning',
@@ -179,7 +186,10 @@ function checkWellFormedness(xmlStr: string, parsed?: Document): ValidationError
  * Note: These checks use simple heuristics and may have edge cases in complex
  * malformed documents. DOMParser's first error is still the primary source.
  */
-function findAdditionalWellFormednessErrors(xmlStr: string, firstErrorLine: number): ValidationError[] {
+function findAdditionalWellFormednessErrors(
+  xmlStr: string,
+  firstErrorLine: number,
+): ValidationError[] {
   const errors: ValidationError[] = [];
   const lines = xmlStr.split('\n');
 
@@ -229,7 +239,8 @@ function findMalformedTagPosition(xmlStr: string): { line: number; column: numbe
   // Pattern: Malformed tag start - < followed by invalid char (not ?, !, /, or valid name start)
   // Valid XML name start: letter or underscore
   // This catches: <>, < , <123, etc.
-  const malformedTagStart = /<(?![?!/a-zA-Z_\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD])/g;
+  const malformedTagStart =
+    /<(?![?!/a-zA-Z_\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD])/g;
 
   for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
     const lineNum = lineIdx + 1;
@@ -272,7 +283,8 @@ function buildLineStarts(xmlStr: string): number[] {
  * Convert a character offset to 1-based line and column using binary search.
  */
 function offsetToLineCol(lineStarts: number[], offset: number): { line: number; column: number } {
-  let lo = 0, hi = lineStarts.length - 1;
+  let lo = 0,
+    hi = lineStarts.length - 1;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
     if (lineStarts[mid] <= offset) lo = mid;
@@ -286,8 +298,7 @@ function offsetToLineCol(lineStarts: number[], offset: number): { line: number; 
  * This prevents regex from matching tags inside comments/CDATA.
  */
 function stripCommentsAndCDATA(xmlStr: string): string {
-  return xmlStr.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?]]>/g,
-    (m) => ' '.repeat(m.length));
+  return xmlStr.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?]]>/g, (m) => ' '.repeat(m.length));
 }
 
 /**
@@ -396,7 +407,7 @@ function findTagMismatchErrors(xmlStr: string, firstErrorLine: number): Validati
       const firstUnclosed = stack[0];
       if (firstUnclosed.line !== firstErrorLine) {
         // Only report if we haven't already reported errors for this tag
-        const hasOrphanError = errors.some(e => e.message.includes(`</${tagName}>`));
+        const hasOrphanError = errors.some((e) => e.message.includes(`</${tagName}>`));
         if (!hasOrphanError) {
           errors.push({
             message: `Unclosed tag <${tagName}>`,
@@ -438,7 +449,7 @@ interface StackEntry {
   name: string;
   line: number;
   column: number;
-  children: ChildOccurrence[];  // Track children for ContentModel validation
+  children: ChildOccurrence[]; // Track children for ContentModel validation
 }
 
 /** A child element occurrence; `column` anchors diagnostics on the tag itself. */
@@ -456,10 +467,7 @@ function tagRange(name: string, line: number, column: number | undefined) {
     : { line, column: col, endColumn: col + 1 + name.length };
 }
 
-function checkSchemaConformance(
-  xmlStr: string,
-  schema: SchemaInfo,
-): ValidationError[] {
+function checkSchemaConformance(xmlStr: string, schema: SchemaInfo): ValidationError[] {
   const errors: ValidationError[] = [];
   const lineStarts = buildLineStarts(xmlStr);
   const stripped = stripCommentsAndCDATA(xmlStr);
@@ -484,7 +492,7 @@ function checkSchemaConformance(
 
   while ((match = tagRegex.exec(stripped)) !== null) {
     const fullTag = match[0];
-    const tagWithSlash = match[1];  // May include leading / for closing tags
+    const tagWithSlash = match[1]; // May include leading / for closing tags
     const attrString = match[2] ?? '';
     const pos = offsetToLineCol(lineStarts, match.index);
     const col = pos.column;
@@ -516,13 +524,13 @@ function checkSchemaConformance(
         // Check for required children
         if (elSpec?.contentModel) {
           const required = getRequiredChildren(elSpec.contentModel);
-          const actualNames = new Set(closedElement.children.map(c => c.name));
+          const actualNames = new Set(closedElement.children.map((c) => c.name));
           for (const reqChild of required) {
             if (!actualNames.has(reqChild)) {
               errors.push({
                 message: `<${tagName}> requires <${reqChild}> child element`,
                 ...tagRange(tagName, closedElement.line, closedElement.column),
-                severity: 'warning',  // Warning to avoid blocking valid partial edits
+                severity: 'warning', // Warning to avoid blocking valid partial edits
               });
             }
           }
@@ -598,11 +606,14 @@ function checkSchemaConformance(
             // any other value is valid too). `valuesTokenized` marks a
             // whitespace-separated list whose tokens are checked one by one.
             const actualValue = extractAttributeValue(attrString, attrName);
-            const tokens = actualValue === null
-              ? []
-              : attrSpec.valuesTokenized
-                ? actualValue.split(/\s+/).filter(Boolean)
-                : actualValue ? [actualValue] : [];
+            const tokens =
+              actualValue === null
+                ? []
+                : attrSpec.valuesTokenized
+                  ? actualValue.split(/\s+/).filter(Boolean)
+                  : actualValue
+                    ? [actualValue]
+                    : [];
             const bad = tokens.find((t) => !attrSpec.values!.includes(t));
             if (bad !== undefined) {
               const allowedPreview = attrSpec.values.slice(0, 5).join(', ');
@@ -729,11 +740,13 @@ export function validateContentModel(
     // the element's children cannot be enumerated.
     if (actualChildren.length > 0 && !parentSpec.openContent) {
       const first = actualChildren[0];
-      return [{
-        message: `<${parentSpec.name}> should be empty but contains children`,
-        ...tagRange(first.name, first.line, first.column),
-        severity: 'error',
-      }];
+      return [
+        {
+          message: `<${parentSpec.name}> should be empty but contains children`,
+          ...tagRange(first.name, first.line, first.column),
+          severity: 'error',
+        },
+      ];
     }
     return [];
   }
@@ -886,10 +899,12 @@ function validateSequenceOrInterleave(
     } else if (item.kind === 'group' && item.content) {
       // Recursively validate nested content model under this group's own
       // optionality / repeatability.
-      errors.push(...validateModel(parentName, item.content, actualChildren, occurrences, {
-        optional: ctx.optional || item.minOccurs === 0,
-        repeatable: ctx.repeatable || item.maxOccurs > 1,
-      }));
+      errors.push(
+        ...validateModel(parentName, item.content, actualChildren, occurrences, {
+          optional: ctx.optional || item.minOccurs === 0,
+          repeatable: ctx.repeatable || item.maxOccurs > 1,
+        }),
+      );
     }
   }
 

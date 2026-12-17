@@ -30,9 +30,12 @@ export function StatusBar() {
   // (v0.6.3 — the warning used to flash on every start).
   const restoringCustom = !schema && isCustomSchemaId(activeSchemaId) && !customSchemasRestored;
   const missingSchemaName =
-    !schema && isCustomSchemaId(activeSchemaId) && customSchemasRestored ? activeSchemaId!.replace(/^custom_/, '') : null;
+    !schema && isCustomSchemaId(activeSchemaId) && customSchemasRestored
+      ? activeSchemaId!.replace(/^custom_/, '')
+      : null;
   const failedSchemaId = activeSchemaId ?? 'tei_lite';
-  const schemaLoadError = !schema && !missingSchemaName ? schemaLoadErrors[failedSchemaId] : undefined;
+  const schemaLoadError =
+    !schema && !missingSchemaName ? schemaLoadErrors[failedSchemaId] : undefined;
   // A built-in schema that loaded WITHOUT its official grammar (the grammar
   // chunk failed to download): validated with the heuristic checks only.
   // The same retry reloads it; a success brings the grammar and a new
@@ -41,7 +44,8 @@ export function StatusBar() {
   // An uploaded schema whose grammar cannot be compiled (e.g. it includes
   // other files) is checked heuristically BY DESIGN — a neutral hint, not a
   // failure.
-  const basicChecking = !!schema && !schema.grammar && !grammarLoadError && isCustomSchemaId(schema.id);
+  const basicChecking =
+    !!schema && !schema.grammar && !grammarLoadError && isCustomSchemaId(schema.id);
   const failedSchemaName = builtinSchemaName(failedSchemaId);
   const [retrying, setRetrying] = useState(false);
   const retrySchemaLoad = useCallback(async () => {
@@ -67,12 +71,22 @@ export function StatusBar() {
   // 'limited' — the document was not checked against the schema.
   // Reference warnings (v0.8.0, `advisory`) are listed with the problems but
   // never change the verdict: a document with only those is still "Valid".
-  const problems = useMemo(() => state.errors.filter((e) => !e.notice && !e.advisory), [state.errors]);
-  const referenceWarnings = useMemo(() => state.errors.filter((e) => e.advisory === 'reference'), [state.errors]);
-  const truncated = problems.length < state.errors.length && state.errors.some((e) => e.notice === 'truncated');
+  const problems = useMemo(
+    () => state.errors.filter((e) => !e.notice && !e.advisory),
+    [state.errors],
+  );
+  const referenceWarnings = useMemo(
+    () => state.errors.filter((e) => e.advisory === 'reference'),
+    [state.errors],
+  );
+  const truncated =
+    problems.length < state.errors.length && state.errors.some((e) => e.notice === 'truncated');
   const limitedNotice = state.errors.find((e) => e.notice === 'limited');
   // Schematron checks that could not be evaluated on this document (v0.7.0).
-  const skippedNotices = useMemo(() => state.errors.filter((e) => e.notice === 'skipped'), [state.errors]);
+  const skippedNotices = useMemo(
+    () => state.errors.filter((e) => e.notice === 'skipped'),
+    [state.errors],
+  );
   // The problems dialog lists places in the text; Schematron checks that could
   // not run are listed by the rules dialog instead (v0.7.0).
   const listed = useMemo(() => state.errors.filter((e) => e.notice !== 'skipped'), [state.errors]);
@@ -81,7 +95,10 @@ export function StatusBar() {
   const level = checkingLevelForDiagnostics(schema, state.errors);
   const countLabel = truncated ? `${errorCount}+` : String(errorCount);
   // Only needed for the summary ("in N kinds"); grouping 1,000 is cheap.
-  const kindCount = useMemo(() => (errorCount > 1 ? groupDiagnostics(problems).length : errorCount), [problems, errorCount]);
+  const kindCount = useMemo(
+    () => (errorCount > 1 ? groupDiagnostics(problems).length : errorCount),
+    [problems, errorCount],
+  );
 
   const handleDoubleClick = useCallback(() => {
     if (state.errors.length > 0) {
@@ -90,10 +107,13 @@ export function StatusBar() {
   }, [state.errors.length]);
 
   // Navigate to error line when clicked
-  const handleErrorClick = useCallback((error: ValidationError) => {
-    scrollToLine(error.line, error.column);
-    setShowErrorDialog(false);
-  }, [scrollToLine]);
+  const handleErrorClick = useCallback(
+    (error: ValidationError) => {
+      scrollToLine(error.line, error.column);
+      setShowErrorDialog(false);
+    },
+    [scrollToLine],
+  );
 
   const closeDialog = useCallback(() => {
     setShowErrorDialog(false);
@@ -134,18 +154,29 @@ export function StatusBar() {
                 title="Show all problems, grouped by kind"
                 aria-label={`Show all ${countLabel} problem${errorCount !== 1 ? 's' : ''}${kindCount < errorCount ? ` (${kindCount} kind${kindCount !== 1 ? 's' : ''})` : ''}`}
               >
-                {kindCount < errorCount ? `All (${kindCount} kind${kindCount !== 1 ? 's' : ''})…` : 'All…'}
+                {kindCount < errorCount
+                  ? `All (${kindCount} kind${kindCount !== 1 ? 's' : ''})…`
+                  : 'All…'}
               </button>
             </>
           ) : schemaPending ? (
-            <span className="statusbar-validating" data-testid="statusbar-verdict" data-level="pending">
+            <span
+              className="statusbar-validating"
+              data-testid="statusbar-verdict"
+              data-level="pending"
+            >
               {restoringCustom ? 'Restoring stored schemas…' : 'Loading schema…'}
             </span>
           ) : state.isValidating ? (
             // No result for this document yet (v0.7.1): neutral — the verdicts
             // below ("Valid", "Well-formed…") need one. A new tab used to say
             // "Valid" for half a second before its first check.
-            <span className="statusbar-validating" aria-busy="true" data-testid="statusbar-verdict" data-level="checking">
+            <span
+              className="statusbar-validating"
+              aria-busy="true"
+              data-testid="statusbar-verdict"
+              data-level="checking"
+            >
               Checking…
             </span>
           ) : notCheckedAgainstSchema || limitedNotice ? (
@@ -164,7 +195,12 @@ export function StatusBar() {
                 : 'Well-formed (not checked against a schema)'}
             </span>
           ) : level === 'full' ? (
-            <span className="statusbar-valid" data-testid="statusbar-verdict" data-level="full" aria-label="Document is valid">
+            <span
+              className="statusbar-valid"
+              data-testid="statusbar-verdict"
+              data-level="full"
+              aria-label="Document is valid"
+            >
               Valid
             </span>
           ) : (
@@ -189,7 +225,10 @@ export function StatusBar() {
           {state.isDirty && ' *'}
         </div>
         <div className="statusbar-right">
-          <span className="statusbar-cursor" aria-label={`Cursor at line ${cursorLine}, column ${cursorColumn}`}>
+          <span
+            className="statusbar-cursor"
+            aria-label={`Cursor at line ${cursorLine}, column ${cursorColumn}`}
+          >
             Ln {cursorLine}, Col {cursorColumn}
           </span>
           {missingSchemaName && (
@@ -223,7 +262,9 @@ export function StatusBar() {
               disabled={retrying}
               title={`The full ${schema!.name} grammar could not be loaded (${grammarLoadError}). The document is checked with simpler rules that can miss some errors. Click to try again.`}
             >
-              {retrying ? 'Loading the full grammar…' : 'Limited checking — full grammar could not be loaded (retry)'}
+              {retrying
+                ? 'Loading the full grammar…'
+                : 'Limited checking — full grammar could not be loaded (retry)'}
             </button>
           )}
           {limitedNotice && (
@@ -244,10 +285,15 @@ export function StatusBar() {
               aria-haspopup="dialog"
               title="Pointers (#id) that name no xml:id in this document, or malformed URIs. These are warnings, not validity errors. Turn the check off in View › Check References."
             >
-              {referenceWarnings.length} reference warning{referenceWarnings.length === 1 ? '' : 's'}
+              {referenceWarnings.length} reference warning
+              {referenceWarnings.length === 1 ? '' : 's'}
             </button>
           )}
-          <SchematronCountsButton documentNotices={skippedNotices} className="statusbar-schema" testId="statusbar-schematron" />
+          <SchematronCountsButton
+            documentNotices={skippedNotices}
+            className="statusbar-schema"
+            testId="statusbar-schematron"
+          />
           {schema && (
             <span
               className={`statusbar-schema${assumedSchema ? ' statusbar-schema-assumed' : ''}`}
@@ -259,7 +305,8 @@ export function StatusBar() {
                   : undefined
               }
             >
-              {schema.name} ({schema.elements.length}){assumedSchema ? ' — assumed, none declared' : ''}
+              {schema.name} ({schema.elements.length})
+              {assumedSchema ? ' — assumed, none declared' : ''}
             </span>
           )}
           {basicChecking && (
@@ -288,11 +335,16 @@ export function StatusBar() {
             <div className="error-dialog-header">
               <h3 id={dialogTitleId}>
                 Problems ({countLabel}
-                {kindCount < errorCount ? ` in ${kindCount} kind${kindCount !== 1 ? 's' : ''}` : ''})
+                {kindCount < errorCount ? ` in ${kindCount} kind${kindCount !== 1 ? 's' : ''}` : ''}
+                )
                 {referenceWarnings.length > 0 &&
                   ` · ${referenceWarnings.length} reference warning${referenceWarnings.length === 1 ? '' : 's'}`}
               </h3>
-              <button className="error-dialog-close" onClick={closeDialog} aria-label="Close problems list">
+              <button
+                className="error-dialog-close"
+                onClick={closeDialog}
+                aria-label="Close problems list"
+              >
                 ×
               </button>
             </div>

@@ -226,7 +226,9 @@ describe('one prompt at a time (v0.6.2 #13)', () => {
     // "open as document" for the schema.
     const tabs = api.editor.multiTabState.openDocuments.length;
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-    await waitFor(() => expect(screen.getByRole('alertdialog')).toHaveAccessibleName('RELAX NG 스키마'));
+    await waitFor(() =>
+      expect(screen.getByRole('alertdialog')).toHaveAccessibleName('RELAX NG 스키마'),
+    );
     expect(api.editor.multiTabState.openDocuments).toHaveLength(tabs);
   });
 });

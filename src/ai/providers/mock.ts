@@ -10,24 +10,18 @@ import type { IAIProvider, ChatOptions } from './types';
 import { t } from '../../i18n/i18n';
 
 /** Simulate network delay */
-const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class MockAIProvider implements IAIProvider {
   readonly id = 'mock' as const;
   readonly name = 'Mock (Development)';
 
-  async chat(
-    messages: AIMessage[],
-    context: XMLContext,
-    _options?: ChatOptions,
-  ): Promise<string> {
+  async chat(messages: AIMessage[], context: XMLContext, _options?: ChatOptions): Promise<string> {
     // Simulate realistic API delay (800-1500ms)
     await delay(800 + Math.random() * 700);
 
     // Get the last user message
-    const lastUserMessage = [...messages]
-      .reverse()
-      .find(m => m.role === 'user');
+    const lastUserMessage = [...messages].reverse().find((m) => m.role === 'user');
 
     if (!lastUserMessage) {
       return t('ai.mockEmpty');

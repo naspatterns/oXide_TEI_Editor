@@ -286,7 +286,10 @@ export interface OpenElementFrame {
  * the cursor AND which required children are already present — computed in
  * a single pass over the document.
  */
-export function getOpenElementStackWithChildren(xml: string, offset: number = xml.length): OpenElementFrame[] {
+export function getOpenElementStackWithChildren(
+  xml: string,
+  offset: number = xml.length,
+): OpenElementFrame[] {
   const stack: OpenElementFrame[] = [];
   for (const tok of tokenizeXmlTags(xml)) {
     if (tok.offset >= offset) break;
@@ -329,10 +332,7 @@ export function getOpenElementStackWithChildren(xml: string, offset: number = xm
  * Shared by the XPath toolbar search and the Schematron layer so their line
  * attribution cannot drift apart.
  */
-export function createElementLineResolver(
-  xml: string,
-  doc: Document,
-): (el: Element) => number {
+export function createElementLineResolver(xml: string, doc: Document): (el: Element) => number {
   // occ: element → its 0-based index among same-local-name elements (doc order)
   const occ = new Map<Element, number>();
   const counters = new Map<string, number>();
@@ -394,7 +394,12 @@ export function createNodeLocator(xml: string, doc: Document): (node: Node) => S
   const elementSpan = (el: Element): SourceSpan | null => {
     const tok = tokenOf(el);
     if (!tok) return null;
-    return { line: tok.line, column: tok.column + 1, endLine: tok.line, endColumn: tok.column + 1 + tok.name.length };
+    return {
+      line: tok.line,
+      column: tok.column + 1,
+      endLine: tok.line,
+      endColumn: tok.column + 1 + tok.name.length,
+    };
   };
 
   const attributeSpan = (attr: Attr): SourceSpan | null => {

@@ -269,12 +269,12 @@
 }
 
 /* ─── Dark Theme ─── */
-[data-theme="dark"] .xpath-search-inline {
+[data-theme='dark'] .xpath-search-inline {
   border-color: var(--color-success);
   background: rgba(40, 167, 69, 0.1);
 }
 
-[data-theme="dark"] .xpath-results-dropdown {
+[data-theme='dark'] .xpath-results-dropdown {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
 }
 

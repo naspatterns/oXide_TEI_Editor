@@ -96,13 +96,34 @@ describe('help shortcuts', () => {
     // CodeMirror looks a character key up WITHOUT "Shift-" first (Ctrl+Shift+X
     // → "Ctrl-X", or "Ctrl-x" with Caps Lock — the v0.7.2 Ctrl-m lesson), then
     // with it. None of those names may be bound by the editor.
-    const names = ['Mod-x', 'Mod-X', 'Mod-Shift-x', 'Mod-Shift-X', 'Ctrl-x', 'Ctrl-X', 'Ctrl-Shift-x', 'Ctrl-Shift-X', 'Meta-x', 'Meta-X', 'Cmd-x', 'Cmd-X'];
+    const names = [
+      'Mod-x',
+      'Mod-X',
+      'Mod-Shift-x',
+      'Mod-Shift-X',
+      'Ctrl-x',
+      'Ctrl-X',
+      'Ctrl-Shift-x',
+      'Ctrl-Shift-X',
+      'Meta-x',
+      'Meta-X',
+      'Cmd-x',
+      'Cmd-X',
+    ];
     for (const platform of ['mac', 'other'] as const) {
       for (const n of names) expect(bound(n, platform), `${n} on ${platform}`).toBe(false);
     }
     for (const mac of [true, false]) {
       for (const key of ['X', 'x']) {
-        const e = { key, code: 'KeyX', metaKey: mac, ctrlKey: !mac, shiftKey: true, altKey: false, defaultPrevented: false };
+        const e = {
+          key,
+          code: 'KeyX',
+          metaKey: mac,
+          ctrlKey: !mac,
+          shiftKey: true,
+          altKey: false,
+          defaultPrevented: false,
+        };
         expect(matchAppShortcut(e, mac)?.shortcut.command).toBe('specialCharacters');
       }
     }

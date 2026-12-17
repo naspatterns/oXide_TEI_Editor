@@ -159,7 +159,9 @@ describe('sw.js', () => {
       'oxide-tei-v0.4.1-bbbbbbbb': shell('v2'), // never activated
       [CURRENT]: shell('v3'),
     });
-    await (await caches.open(META)).put('./__oxide-meta/active', new Response(JSON.stringify('oxide-tei-v0.4.1-aaaaaaaa')));
+    await (
+      await caches.open(META)
+    ).put('./__oxide-meta/active', new Response(JSON.stringify('oxide-tei-v0.4.1-aaaaaaaa')));
     const { dispatch } = loadWorker(caches);
     await dispatch('activate');
     expect(caches.deleted).toEqual(['oxide-tei-v0.4.1-bbbbbbbb']);
@@ -177,9 +179,17 @@ describe('sw.js', () => {
     const { dispatch } = loadWorker(caches, ['t1']);
     // Pages report their build (the messages arrive at the previous worker in
     // reality; the bookkeeping is shared).
-    await dispatch('message', { data: { type: 'CLIENT_GENERATION', cache: 'oxide-tei-v0.4.1-aaaaaaaa' }, source: { id: 't1' } });
-    await dispatch('message', { data: { type: 'CLIENT_GENERATION', cache: 'oxide-tei-v0.4.1-cccccccc' }, source: { id: 'gone' } });
-    await (await caches.open(META)).put('./__oxide-meta/active', new Response(JSON.stringify('oxide-tei-v0.4.1-bbbbbbbb')));
+    await dispatch('message', {
+      data: { type: 'CLIENT_GENERATION', cache: 'oxide-tei-v0.4.1-aaaaaaaa' },
+      source: { id: 't1' },
+    });
+    await dispatch('message', {
+      data: { type: 'CLIENT_GENERATION', cache: 'oxide-tei-v0.4.1-cccccccc' },
+      source: { id: 'gone' },
+    });
+    await (
+      await caches.open(META)
+    ).put('./__oxide-meta/active', new Response(JSON.stringify('oxide-tei-v0.4.1-bbbbbbbb')));
     await dispatch('activate');
     expect(caches.deleted).toEqual(['oxide-tei-v0.4.1-cccccccc']);
     expect(await meta(caches, 'clients')).toEqual({ t1: 'oxide-tei-v0.4.1-aaaaaaaa' });
@@ -212,9 +222,13 @@ describe('sw.js', () => {
       [CURRENT]: { 'https://example.test/app/manifest.json': 'new manifest' },
     });
     const { dispatch } = loadWorker(caches);
-    expect(await (await dispatch('fetch', get('https://example.test/app/manifest.json')))!.text()).toBe('new manifest');
+    expect(
+      await (await dispatch('fetch', get('https://example.test/app/manifest.json')))!.text(),
+    ).toBe('new manifest');
     // An old tab's lazy chunk is only in its own generation's cache.
-    expect(await (await dispatch('fetch', get('https://example.test/app/assets/lazy-OLD.js')))!.text()).toBe('old chunk');
+    expect(
+      await (await dispatch('fetch', get('https://example.test/app/assets/lazy-OLD.js')))!.text(),
+    ).toBe('old chunk');
   });
 });
 
@@ -251,7 +265,10 @@ class FakeContainer extends FakeTarget {
   register = vi.fn(async () => this.registration);
 }
 
-const watch = (container: FakeContainer, extra: { generation?: string; applyTimeoutMs?: number } = {}) => {
+const watch = (
+  container: FakeContainer,
+  extra: { generation?: string; applyTimeoutMs?: number } = {},
+) => {
   const updates: UpdateHandle[] = [];
   const reasons: UpdateReason[] = [];
   const reload = vi.fn();
@@ -387,11 +404,17 @@ describe('watchServiceWorkerUpdates', () => {
     container.controller = controller;
     watch(container, { generation: 'oxide-tei-v1-abc' });
     await settle();
-    expect(controller.postMessage).toHaveBeenCalledWith({ type: 'CLIENT_GENERATION', cache: 'oxide-tei-v1-abc' });
+    expect(controller.postMessage).toHaveBeenCalledWith({
+      type: 'CLIENT_GENERATION',
+      cache: 'oxide-tei-v1-abc',
+    });
     const next = { postMessage: vi.fn() };
     container.controller = next;
     container.emit('controllerchange');
-    expect(next.postMessage).toHaveBeenCalledWith({ type: 'CLIENT_GENERATION', cache: 'oxide-tei-v1-abc' });
+    expect(next.postMessage).toHaveBeenCalledWith({
+      type: 'CLIENT_GENERATION',
+      cache: 'oxide-tei-v1-abc',
+    });
   });
 
   it('the first install taking control is not an update', async () => {

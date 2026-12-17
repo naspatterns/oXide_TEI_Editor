@@ -69,8 +69,8 @@ describe('AI demo', () => {
 
   it('the tab is labelled as a demo', () => {
     render(<RightPanel />);
-    expect(screen.getByRole('button', { name: 'AI demo (sample answers, not an AI model)' })).toHaveTextContent(
-      'AI (demo)',
-    );
+    expect(
+      screen.getByRole('button', { name: 'AI demo (sample answers, not an AI model)' }),
+    ).toHaveTextContent('AI (demo)');
   });
 });

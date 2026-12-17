@@ -9,7 +9,11 @@
  * now share one resolver (xmlTokenizer.createNodeLocator).
  */
 import { describe, it, expect } from 'vitest';
-import { parseXmlToTreeTolerant, parseXmlWithRegex, type XmlNode } from '../src/components/Outline/outlineModel';
+import {
+  parseXmlToTreeTolerant,
+  parseXmlWithRegex,
+  type XmlNode,
+} from '../src/components/Outline/outlineModel';
 import { createNodeLocator } from '../src/schema/xmlTokenizer';
 
 function flat(node: XmlNode | null, out: Array<[string, number, number]> = []) {

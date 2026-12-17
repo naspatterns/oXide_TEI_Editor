@@ -268,7 +268,9 @@ export const CHARACTERS: readonly CharacterEntry[] = [
 
 /** "U+0101", or "U+0072 U+0325" for a sequence. */
 export function codePoints(text: string): string {
-  return [...text].map((c) => `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`).join(' ');
+  return [...text]
+    .map((c) => `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`)
+    .join(' ');
 }
 
 /** `&#x101;` — the character reference form (for invisible characters). */
@@ -285,7 +287,10 @@ export function needsVisibleSample(entry: CharacterEntry): boolean {
  * Entries matching a query: every word must occur in the name, aliases,
  * group or code point; the character itself matches too. Empty = all.
  */
-export function searchCharacters(query: string, entries: readonly CharacterEntry[] = CHARACTERS): CharacterEntry[] {
+export function searchCharacters(
+  query: string,
+  entries: readonly CharacterEntry[] = CHARACTERS,
+): CharacterEntry[] {
   const q = query.trim().toLowerCase();
   if (q === '') return [...entries];
   const words = q.split(/\s+/);
@@ -301,7 +306,8 @@ export function searchCharacters(query: string, entries: readonly CharacterEntry
   // Best first: the name itself, then the query as a phrase in the name,
   // then everything else in table order ("zero width joiner" must not put
   // zero width space first just because its group says "joiners").
-  const rank = (e: CharacterEntry) => (e.char === query.trim() || e.name === phrase ? 0 : e.name.includes(phrase) ? 1 : 2);
+  const rank = (e: CharacterEntry) =>
+    e.char === query.trim() || e.name === phrase ? 0 : e.name.includes(phrase) ? 1 : 2;
   return matches
     .map((e, i) => ({ e, i, r: rank(e) }))
     .sort((a, b) => a.r - b.r || a.i - b.i)

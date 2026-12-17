@@ -30,7 +30,10 @@ export function FileExplorer() {
         // switched to, never opened in a second tab.
         await openFileHandle(handle as FileSystemFileHandle, { filePath: path });
       } catch (error) {
-        toast.error(`Could not open ${handle.name}: ${error instanceof Error ? error.message : 'unknown error'}`, 8000);
+        toast.error(
+          `Could not open ${handle.name}: ${error instanceof Error ? error.message : 'unknown error'}`,
+          8000,
+        );
       }
     },
     [openFileHandle, toast],
@@ -43,7 +46,10 @@ export function FileExplorer() {
         const content = await readFileContent(node.handle as FileSystemFileHandle);
         await loadSchemaText(content, node.name, { assign: 'active', workspacePath: node.path });
       } catch (error) {
-        toast.error(`Could not read ${node.name}: ${error instanceof Error ? error.message : 'unknown error'}`, 8000);
+        toast.error(
+          `Could not read ${node.name}: ${error instanceof Error ? error.message : 'unknown error'}`,
+          8000,
+        );
       }
     },
     [loadSchemaText, toast],
@@ -116,7 +122,10 @@ export function FileExplorer() {
       else openDocument(content, fileName, null, null);
     } catch (error) {
       if (!isUserCancelledError(error)) {
-        toast.error(`Could not open file: ${error instanceof Error ? error.message : 'unknown error'}`, 8000);
+        toast.error(
+          `Could not open file: ${error instanceof Error ? error.message : 'unknown error'}`,
+          8000,
+        );
       }
     }
   }, [openDocument, openFileHandle, toast]);
@@ -220,13 +229,17 @@ export function FileExplorer() {
         <span className="workspace-name">{state.rootName}</span>
       </div>
 
-      <div className="file-explorer-tree" role="tree" aria-label={`Files in ${state.rootName ?? 'project'}`}>
+      <div
+        className="file-explorer-tree"
+        role="tree"
+        aria-label={`Files in ${state.rootName ?? 'project'}`}
+      >
         {state.fileTree.length === 0 ? (
           <div className="file-explorer-empty-tree">
             <p>No XML files found</p>
           </div>
         ) : (
-          state.fileTree.map(node => (
+          state.fileTree.map((node) => (
             <FileTreeItem
               key={node.path}
               node={node}

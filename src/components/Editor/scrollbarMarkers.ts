@@ -175,9 +175,11 @@ class ScrollbarMarkerPlugin {
   private errorsEqual(a: ValidationError[], b: ValidationError[]): boolean {
     if (a.length !== b.length) return false;
     for (let i = 0; i < a.length; i++) {
-      if (a[i].line !== b[i].line ||
-          a[i].severity !== b[i].severity ||
-          a[i].message !== b[i].message) {
+      if (
+        a[i].line !== b[i].line ||
+        a[i].severity !== b[i].severity ||
+        a[i].message !== b[i].message
+      ) {
         return false;
       }
     }

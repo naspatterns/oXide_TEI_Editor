@@ -35,14 +35,19 @@ describe('pointer targets (TEI built-ins, grammar-typed)', () => {
     const found = on(doc);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ severity: 'warning', advisory: 'reference', line: 5 });
-    expect(found[0].message).toBe('"#p12" in attribute "target" on <ref> points to no xml:id in this document');
+    expect(found[0].message).toBe(
+      '"#p12" in attribute "target" on <ref> points to no xml:id in this document',
+    );
     // the same document, option off (the default): no diagnostics at all
     expect(validateXml(doc, lite)).toEqual([]);
     expect(lite.grammar!.validate(doc)).toEqual([]);
   });
 
   it('existing ids, forward references and both built-ins resolve', () => {
-    const doc = TEI('<p><ref target="#later">x</ref> <ptr target="#p1"/></p><p xml:id="later">b</p>', '').replace('<text>', '<text xml:id="p1">');
+    const doc = TEI(
+      '<p><ref target="#later">x</ref> <ptr target="#p1"/></p><p xml:id="later">b</p>',
+      '',
+    ).replace('<text>', '<text xml:id="p1">');
     expect(on(doc)).toEqual([]);
     expect(on(doc, all)).toEqual([]);
   });
@@ -78,7 +83,9 @@ describe('pointer targets (TEI built-ins, grammar-typed)', () => {
   });
 
   it('under xml:base a #fragment may name another document: not checked', () => {
-    const doc = TEI('<div xml:base="http://example.org/other.xml"><p><ref target="#nope">x</ref></p></div>');
+    const doc = TEI(
+      '<div xml:base="http://example.org/other.xml"><p><ref target="#nope">x</ref></p></div>',
+    );
     expect(advisories(on(doc, all))).toEqual([]);
   });
 
@@ -89,9 +96,10 @@ describe('pointer targets (TEI built-ins, grammar-typed)', () => {
   });
 
   it('pointers to an "id" of a foreign vocabulary are accepted', () => {
-    const doc = TEI(
-      '<p>x <ref target="#svgshape">y</ref></p>',
-    ).replace('<TEI ', '<TEI xmlns:svg="http://www.w3.org/2000/svg" ');
+    const doc = TEI('<p>x <ref target="#svgshape">y</ref></p>').replace(
+      '<TEI ',
+      '<TEI xmlns:svg="http://www.w3.org/2000/svg" ',
+    );
     // the target is only an id in an embedded foreign element (no TEI xml:id)
     const withSvg = doc.replace('</body>', '<figure><svg:svg id="svgshape"/></figure></body>');
     expect(advisories(on(withSvg, all))).toEqual([]);
@@ -105,7 +113,9 @@ describe('pointer targets (TEI built-ins, grammar-typed)', () => {
 
 describe('conservative anyURI checks', () => {
   it('a % not followed by two hex digits', () => {
-    const doc = TEI('<p xml:id="a"><ref target="page%2.xml">x</ref><ref target="ok%20name.xml">y</ref></p>');
+    const doc = TEI(
+      '<p xml:id="a"><ref target="page%2.xml">x</ref><ref target="ok%20name.xml">y</ref></p>',
+    );
     expect(advisories(on(doc)).map((e) => e.message)).toEqual([
       '"page%2.xml" in attribute "target" on <ref> has a "%" that is not followed by two hexadecimal digits',
     ]);
@@ -120,11 +130,16 @@ describe('conservative anyURI checks', () => {
 
   it('per item in a list', () => {
     const doc = TEI('<p xml:id="a"><ref target="#a x%zz #a#b">x</ref></p>');
-    expect(advisories(on(doc)).map((e) => e.message.split(' in ')[0])).toEqual(['"x%zz"', '"#a#b"']);
+    expect(advisories(on(doc)).map((e) => e.message.split(' in ')[0])).toEqual([
+      '"x%zz"',
+      '"#a#b"',
+    ]);
   });
 
   it('nothing else is judged (spaces encoded, unusual schemes, IRIs)', () => {
-    const doc = TEI('<p xml:id="a"><ref target="urn:x-y:z">1</ref><ref target="mailto:a@b">2</ref><ref target="한글.xml">3</ref><ref target="?q=1">4</ref></p>');
+    const doc = TEI(
+      '<p xml:id="a"><ref target="urn:x-y:z">1</ref><ref target="mailto:a@b">2</ref><ref target="한글.xml">3</ref><ref target="?q=1">4</ref></p>',
+    );
     expect(on(doc)).toEqual([]);
   });
 
@@ -144,7 +159,9 @@ describe('conservative anyURI checks', () => {
 });
 
 describe('URI kind comes from the grammar (custom schemas)', () => {
-  const rng = (attr: string) => `<grammar xmlns="http://relaxng.org/ns/structure/1.0" datatypeLibrary="http://www.w3.org/2001/XMLSchema-datatypes">
+  const rng = (
+    attr: string,
+  ) => `<grammar xmlns="http://relaxng.org/ns/structure/1.0" datatypeLibrary="http://www.w3.org/2001/XMLSchema-datatypes">
   <start><element name="doc"><zeroOrMore><element name="e">
     <optional><attribute name="id"><data type="ID"/></attribute></optional>
     ${attr}
@@ -153,25 +170,51 @@ describe('URI kind comes from the grammar (custom schemas)', () => {
     new RngGrammar(rng(attr)).validate(doc, { references: true }).map((e) => e.message);
 
   it('single anyURI', () => {
-    expect(run('<optional><attribute name="to"><data type="anyURI"/></attribute></optional>', '<doc><e id="a" to="#b">x</e></doc>')).toEqual([
-      '"#b" in attribute "to" on <e> points to no xml:id in this document',
-    ]);
+    expect(
+      run(
+        '<optional><attribute name="to"><data type="anyURI"/></attribute></optional>',
+        '<doc><e id="a" to="#b">x</e></doc>',
+      ),
+    ).toEqual(['"#b" in attribute "to" on <e> points to no xml:id in this document']);
   });
 
   it('a list of anyURI', () => {
-    expect(run('<optional><attribute name="to"><list><oneOrMore><data type="anyURI"/></oneOrMore></list></attribute></optional>', '<doc><e id="a" to="#a #b">x</e></doc>')).toEqual([
-      '"#b" in attribute "to" on <e> points to no xml:id in this document',
-    ]);
+    expect(
+      run(
+        '<optional><attribute name="to"><list><oneOrMore><data type="anyURI"/></oneOrMore></list></attribute></optional>',
+        '<doc><e id="a" to="#a #b">x</e></doc>',
+      ),
+    ).toEqual(['"#b" in attribute "to" on <e> points to no xml:id in this document']);
   });
 
   it('an ID-typed attribute also counts as a target', () => {
-    expect(run('<optional><attribute name="to"><data type="anyURI"/></attribute></optional>', '<doc><e id="a" to="#a">x</e></doc>')).toEqual([]);
+    expect(
+      run(
+        '<optional><attribute name="to"><data type="anyURI"/></attribute></optional>',
+        '<doc><e id="a" to="#a">x</e></doc>',
+      ),
+    ).toEqual([]);
   });
 
   it('string / token / choice with other values: not a URI attribute', () => {
-    expect(run('<optional><attribute name="to"><data type="string"/></attribute></optional>', '<doc><e to="#b">x</e></doc>')).toEqual([]);
-    expect(run('<optional><attribute name="to"><choice><data type="anyURI"/><value>none</value></choice></attribute></optional>', '<doc><e to="#b">x</e></doc>')).toEqual([]);
-    expect(run('<optional><attribute name="to"><list><data type="anyURI"/><data type="token"/></list></attribute></optional>', '<doc><e to="#b c">x</e></doc>')).toEqual([]);
+    expect(
+      run(
+        '<optional><attribute name="to"><data type="string"/></attribute></optional>',
+        '<doc><e to="#b">x</e></doc>',
+      ),
+    ).toEqual([]);
+    expect(
+      run(
+        '<optional><attribute name="to"><choice><data type="anyURI"/><value>none</value></choice></attribute></optional>',
+        '<doc><e to="#b">x</e></doc>',
+      ),
+    ).toEqual([]);
+    expect(
+      run(
+        '<optional><attribute name="to"><list><data type="anyURI"/><data type="token"/></list></attribute></optional>',
+        '<doc><e to="#b c">x</e></doc>',
+      ),
+    ).toEqual([]);
   });
 
   it('targets also include ids the schema does not type as ID (an untyped "id", xml:id as text)', () => {
@@ -185,19 +228,31 @@ describe('URI kind comes from the grammar (custom schemas)', () => {
     const msgs = (doc: string) => g.validate(doc, { references: true }).map((e) => e.message);
     expect(msgs('<doc><e id="a">1</e><e to="#a">2</e></doc>')).toEqual([]);
     expect(msgs('<doc><e xml:id="b">1</e><e to="#b">2</e></doc>')).toEqual([]);
-    expect(msgs('<doc><e id="a">1</e><e to="#c">2</e></doc>')).toEqual(['"#c" in attribute "to" on <e> points to no xml:id in this document']);
-  });
-
-  it('a single anyURI with white space inside is not certainly one URI: not checked', () => {
-    expect(run('<optional><attribute name="to"><data type="anyURI"/></attribute></optional>', '<doc><e to="#a b">x</e></doc>')).toEqual([]);
-    // leading/trailing white space is stripped, then checked
-    expect(run('<optional><attribute name="to"><data type="anyURI"/></attribute></optional>', '<doc><e to=" #b ">x</e></doc>')).toEqual([
-      '"#b" in attribute "to" on <e> points to no xml:id in this document',
+    expect(msgs('<doc><e id="a">1</e><e to="#c">2</e></doc>')).toEqual([
+      '"#c" in attribute "to" on <e> points to no xml:id in this document',
     ]);
   });
 
+  it('a single anyURI with white space inside is not certainly one URI: not checked', () => {
+    expect(
+      run(
+        '<optional><attribute name="to"><data type="anyURI"/></attribute></optional>',
+        '<doc><e to="#a b">x</e></doc>',
+      ),
+    ).toEqual([]);
+    // leading/trailing white space is stripped, then checked
+    expect(
+      run(
+        '<optional><attribute name="to"><data type="anyURI"/></attribute></optional>',
+        '<doc><e to=" #b ">x</e></doc>',
+      ),
+    ).toEqual(['"#b" in attribute "to" on <e> points to no xml:id in this document']);
+  });
+
   it('option off: results are exactly the validity results', () => {
-    const g = new RngGrammar(rng('<optional><attribute name="to"><data type="anyURI"/></attribute></optional>'));
+    const g = new RngGrammar(
+      rng('<optional><attribute name="to"><data type="anyURI"/></attribute></optional>'),
+    );
     expect(g.validate('<doc><e to="#b">x</e></doc>')).toEqual([]);
     expect(g.validate('<doc><e to="#b">x</e></doc>', { references: false })).toEqual([]);
   });

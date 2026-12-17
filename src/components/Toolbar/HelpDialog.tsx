@@ -46,12 +46,14 @@ export function HelpDialog({ open, onClose }: Props) {
                 {section.shortcuts.map((shortcut) => (
                   <div key={`${shortcut.keys}-${shortcut.description}`} className="shortcut-item">
                     <span className="shortcut-keys">
-                      {displayKeys(shortcut, isMac).split('+').map((key, i, arr) => (
-                        <span key={i}>
-                          <kbd className="shortcut-key">{key}</kbd>
-                          {i < arr.length - 1 && <span className="shortcut-plus">+</span>}
-                        </span>
-                      ))}
+                      {displayKeys(shortcut, isMac)
+                        .split('+')
+                        .map((key, i, arr) => (
+                          <span key={i}>
+                            <kbd className="shortcut-key">{key}</kbd>
+                            {i < arr.length - 1 && <span className="shortcut-plus">+</span>}
+                          </span>
+                        ))}
                     </span>
                     <span className="shortcut-desc">{shortcut.description}</span>
                   </div>

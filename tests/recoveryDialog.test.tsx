@@ -48,7 +48,10 @@ const older: RecoverableSnapshot = {
 
 function renderPrompt(
   snapshots: RecoverableSnapshot[] = [snapshot],
-  outcome: { failed: RecoverableSnapshot['documents']; persisted: boolean } = { failed: [], persisted: true },
+  outcome: { failed: RecoverableSnapshot['documents']; persisted: boolean } = {
+    failed: [],
+    persisted: true,
+  },
 ) {
   const onRecover = vi.fn(async () => outcome);
   const onClose = vi.fn();
@@ -77,7 +80,9 @@ describe('RecoveryDialog', () => {
 
   it('offers every record in one prompt and recovers them all (v0.6.2)', async () => {
     const { onRecover } = renderPrompt([snapshot, older]);
-    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(/3 autosaved documents.*friday\.xml/);
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(
+      /3 autosaved documents.*friday\.xml/,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Recover' }));
     expect(onRecover).toHaveBeenCalledWith([...snapshot.documents, ...older.documents]);
     await waitFor(() => expect(clearSnapshotByKey).toHaveBeenCalledTimes(2));

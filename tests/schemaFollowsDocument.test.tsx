@@ -63,18 +63,24 @@ describe('detector', () => {
   });
 
   it('ignores a declaration inside a comment, and one after the root start tag', () => {
-    expect(detectSchemaIdFromContent(`<!-- <?xml-model href="tei_all.rng"?> -->\n${BODY}`)).toBeNull();
+    expect(
+      detectSchemaIdFromContent(`<!-- <?xml-model href="tei_all.rng"?> -->\n${BODY}`),
+    ).toBeNull();
     expect(detectSchemaIdFromContent(`${BODY}\n<?xml-model href="tei_all.rng"?>`)).toBeNull();
     // A real one after a comment still counts.
-    expect(detectSchemaIdFromContent(`<!-- old: tei_lite -->\n<?xml-model href="tei_all.rng"?>\n${BODY}`)).toBe(
-      'tei_all',
-    );
+    expect(
+      detectSchemaIdFromContent(
+        `<!-- old: tei_lite -->\n<?xml-model href="tei_all.rng"?>\n${BODY}`,
+      ),
+    ).toBe('tei_all');
   });
 
   it('an href without .rng counts as RELAX NG when schematypens says so', () => {
-    expect(detectSchemaIdFromContent(`<?xml-model href="schema/project" schematypens="${RNG_NS}"?>${BODY}`)).toBe(
-      'custom_project',
-    );
+    expect(
+      detectSchemaIdFromContent(
+        `<?xml-model href="schema/project" schematypens="${RNG_NS}"?>${BODY}`,
+      ),
+    ).toBe('custom_project');
   });
 
   it('records where each declaration is', () => {
@@ -95,7 +101,9 @@ describe('detector', () => {
     expect(findSchemaNode(tree, 'texts/a.xml', 'proj.rng')).toBeNull();
     expect(findSchemaNode(tree, 'texts/a.xml', '../schema/proj.rng')?.path).toBe('schema/proj.rng');
     // A URL (or a document outside the folder) still uses the unique name.
-    expect(findSchemaNode(tree, 'texts/a.xml', 'https://example.org/proj.rng')?.path).toBe('schema/proj.rng');
+    expect(findSchemaNode(tree, 'texts/a.xml', 'https://example.org/proj.rng')?.path).toBe(
+      'schema/proj.rng',
+    );
     expect(findSchemaNode(tree, null, 'proj.rng')?.path).toBe('schema/proj.rng');
   });
 });
@@ -103,7 +111,10 @@ describe('detector', () => {
 describe('write to document', () => {
   it('replaces the existing RELAX NG declaration', () => {
     const doc = `<?xml version="1.0"?>\n${LITE_PI}\n${BODY}`;
-    const edit = xmlModelDeclarationEdit(doc, 'http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_all.rng');
+    const edit = xmlModelDeclarationEdit(
+      doc,
+      'http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_all.rng',
+    );
     const next = doc.slice(0, edit.from) + edit.insert + doc.slice(edit.to);
     expect(detectSchemaIdFromContent(next)).toBe('tei_all');
     expect(detectSchemaDeclarations(next)).toHaveLength(1);
@@ -124,9 +135,15 @@ describe('write to document', () => {
     expect(relativeWorkspaceHref('texts/vol1/a.xml', 'schema/p.rng')).toBe('../../schema/p.rng');
     expect(relativeWorkspaceHref('a.xml', 'p.rng')).toBe('p.rng');
     expect(
-      schemaHrefForDocument('custom_p', { name: 'p', sourceFileName: 'p.rng', workspacePath: 'schema/p.rng' }, 'texts/a.xml'),
+      schemaHrefForDocument(
+        'custom_p',
+        { name: 'p', sourceFileName: 'p.rng', workspacePath: 'schema/p.rng' },
+        'texts/a.xml',
+      ),
     ).toBe('../schema/p.rng');
-    expect(schemaHrefForDocument('custom_p', { name: 'p', sourceFileName: 'my p.rng' }, null)).toBe('my%20p.rng');
+    expect(schemaHrefForDocument('custom_p', { name: 'p', sourceFileName: 'my p.rng' }, null)).toBe(
+      'my%20p.rng',
+    );
   });
 });
 
@@ -198,7 +215,9 @@ describe('re-detection while editing', () => {
     act(() => api.editor.openFileAsTab(BODY, 'a.xml', null, null));
     expect(api.editor.getActiveDocument()?.schemaSource).toBe('default');
     await waitFor(() => expect(api.active?.id).toBe('tei_lite'));
-    expect(screen.getByTestId('statusbar-schema')).toHaveTextContent('TEI Lite (140) — assumed, none declared');
+    expect(screen.getByTestId('statusbar-schema')).toHaveTextContent(
+      'TEI Lite (140) — assumed, none declared',
+    );
 
     act(() => api.editor.setContent(`${LITE_PI}\n${BODY}`));
     expect(screen.getByTestId('statusbar-schema')).toHaveTextContent(/^TEI Lite \(140\)$/);
@@ -234,7 +253,12 @@ describe('autosave keeps a schema the user chose', () => {
   it('recovery restores the choice, and re-persists it', async () => {
     const opened: unknown[] = [];
     let persisted: unknown[] = [];
-    const saved = { fileName: 'a.xml', content: BODY, schemaId: 'tei_all', schemaSource: 'user' as const };
+    const saved = {
+      fileName: 'a.xml',
+      content: BODY,
+      schemaId: 'tei_all',
+      schemaSource: 'user' as const,
+    };
     await recoverDocuments([saved], {
       open: (d) => opened.push(d),
       dirtySnapshot: () => [],
@@ -247,17 +271,40 @@ describe('autosave keeps a schema the user chose', () => {
   });
 
   it('the snapshot carries a user choice only; recovery re-detects the rest', () => {
-    expect(autosavedDocumentOf({ fileName: 'a.xml', content: BODY, schemaId: 'tei_all', schemaSource: 'user' })).toEqual(
-      { fileName: 'a.xml', content: BODY, schemaId: 'tei_all', schemaSource: 'user' },
-    );
     expect(
-      autosavedDocumentOf({ fileName: 'a.xml', content: BODY, schemaId: 'tei_lite', schemaSource: 'default' }),
+      autosavedDocumentOf({
+        fileName: 'a.xml',
+        content: BODY,
+        schemaId: 'tei_all',
+        schemaSource: 'user',
+      }),
+    ).toEqual({ fileName: 'a.xml', content: BODY, schemaId: 'tei_all', schemaSource: 'user' });
+    expect(
+      autosavedDocumentOf({
+        fileName: 'a.xml',
+        content: BODY,
+        schemaId: 'tei_lite',
+        schemaSource: 'default',
+      }),
     ).toEqual({ fileName: 'a.xml', content: BODY });
 
-    const chosen = recoveredDocument({ fileName: 'a.xml', content: BODY, schemaId: 'tei_all', schemaSource: 'user' });
-    expect([chosen.schemaId, chosen.schemaSource, chosen.isDirty]).toEqual(['tei_all', 'user', true]);
+    const chosen = recoveredDocument({
+      fileName: 'a.xml',
+      content: BODY,
+      schemaId: 'tei_all',
+      schemaSource: 'user',
+    });
+    expect([chosen.schemaId, chosen.schemaSource, chosen.isDirty]).toEqual([
+      'tei_all',
+      'user',
+      true,
+    ]);
     const declared = recoveredDocument({ fileName: null, content: `${ALL_PI}\n${BODY}` });
-    expect([declared.fileName, declared.schemaId, declared.schemaSource]).toEqual(['Recovered.xml', 'tei_all', 'declared']);
+    expect([declared.fileName, declared.schemaId, declared.schemaSource]).toEqual([
+      'Recovered.xml',
+      'tei_all',
+      'declared',
+    ]);
     const assumed = recoveredDocument({ fileName: 'b.xml', content: BODY });
     expect([assumed.schemaId, assumed.schemaSource]).toEqual(['tei_lite', 'default']);
   });

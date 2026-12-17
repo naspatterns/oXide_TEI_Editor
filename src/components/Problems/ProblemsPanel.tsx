@@ -28,7 +28,10 @@ export function ProblemsPanel() {
     async (result: BatchFileResult, error: ValidationError) => {
       const node = findFileNode(result.path);
       if (!node || node.type !== 'file') {
-        toast.warning(`${result.path} is no longer in the open folder — refresh the file tree or validate again.`, 8000);
+        toast.warning(
+          `${result.path} is no longer in the open folder — refresh the file tree or validate again.`,
+          8000,
+        );
         return;
       }
 
@@ -42,7 +45,10 @@ export function ProblemsPanel() {
           reveal: { line: error.line, column: error.column },
         });
       } catch (err) {
-        toast.error(`Could not open ${result.path}: ${err instanceof Error ? err.message : 'unknown error'}`, 8000);
+        toast.error(
+          `Could not open ${result.path}: ${err instanceof Error ? err.message : 'unknown error'}`,
+          8000,
+        );
       }
     },
     [findFileNode, openFileHandle, toast],
@@ -52,11 +58,14 @@ export function ProblemsPanel() {
   const results = batch.results;
   // 'skipped' notices (Schematron checks that could not run, v0.7.0) are not
   // problems: a file with only those is clean, and they are counted apart.
-  const dirtyResults = results?.filter(r => r.errors.some((e) => e.notice !== 'skipped')) ?? [];
+  const dirtyResults = results?.filter((r) => r.errors.some((e) => e.notice !== 'skipped')) ?? [];
   // Reference warnings (v0.8.0) are advisory: files with only those are
   // listed, but the corpus can still be "all valid".
-  const invalidResults = dirtyResults.filter((r) => r.errors.some((e) => e.notice !== 'skipped' && !e.advisory));
-  const totalReferenceWarnings = results?.reduce((n, r) => n + (r.referenceWarningCount ?? 0), 0) ?? 0;
+  const invalidResults = dirtyResults.filter((r) =>
+    r.errors.some((e) => e.notice !== 'skipped' && !e.advisory),
+  );
+  const totalReferenceWarnings =
+    results?.reduce((n, r) => n + (r.referenceWarningCount ?? 0), 0) ?? 0;
   const skippedFiles = results?.filter((r) => (r.skippedChecks ?? 0) > 0) ?? [];
   const totalSkippedChecks = skippedFiles.reduce((n, r) => n + (r.skippedChecks ?? 0), 0);
   const totalErrors = results?.reduce((n, r) => n + r.errorCount, 0) ?? 0;
@@ -79,7 +88,11 @@ export function ProblemsPanel() {
           className="problems-run-btn"
           onClick={() => void runBatch()}
           disabled={!hasWorkspace || batch.running}
-          title={hasWorkspace ? 'Validate every XML file in the workspace' : 'Open a project folder first'}
+          title={
+            hasWorkspace
+              ? 'Validate every XML file in the workspace'
+              : 'Open a project folder first'
+          }
         >
           {batch.running ? `Validating… ${batch.done}/${batch.total}` : 'Validate workspace'}
         </button>
@@ -100,8 +113,8 @@ export function ProblemsPanel() {
 
       {hasWorkspace && !batch.running && results === null && (
         <div className="problems-empty">
-          Run “Validate workspace” to check every XML file against its schema
-          and the active Schematron rules.
+          Run “Validate workspace” to check every XML file against its schema and the active
+          Schematron rules.
         </div>
       )}
 
@@ -109,19 +122,28 @@ export function ProblemsPanel() {
         <>
           {batch.cancelled && (
             <div className="problems-partial" role="status">
-              Cancelled — partial results: only {results.length} of {batch.total} file{batch.total === 1 ? '' : 's'} were checked.
+              Cancelled — partial results: only {results.length} of {batch.total} file
+              {batch.total === 1 ? '' : 's'} were checked.
             </div>
           )}
           <div className="problems-summary">
             {results.length} file{results.length === 1 ? '' : 's'} checked
-            {batch.skipped > 0 && ` (${batch.skipped} schema file${batch.skipped === 1 ? '' : 's'} skipped)`} ·{' '}
-            <span className="problems-count-error">{totalErrors} error{totalErrors === 1 ? '' : 's'}</span> ·{' '}
-            <span className="problems-count-warning">{totalWarnings} warning{totalWarnings === 1 ? '' : 's'}</span>
+            {batch.skipped > 0 &&
+              ` (${batch.skipped} schema file${batch.skipped === 1 ? '' : 's'} skipped)`}{' '}
+            ·{' '}
+            <span className="problems-count-error">
+              {totalErrors} error{totalErrors === 1 ? '' : 's'}
+            </span>{' '}
+            ·{' '}
+            <span className="problems-count-warning">
+              {totalWarnings} warning{totalWarnings === 1 ? '' : 's'}
+            </span>
             {totalReferenceWarnings > 0 && (
               <>
                 {' · '}
                 <span className="problems-count-warning" data-testid="problems-reference-count">
-                  {totalReferenceWarnings} reference warning{totalReferenceWarnings === 1 ? '' : 's'}
+                  {totalReferenceWarnings} reference warning
+                  {totalReferenceWarnings === 1 ? '' : 's'}
                 </span>
               </>
             )}
@@ -133,7 +155,8 @@ export function ProblemsPanel() {
           </div>
           {partiallyChecked > 0 && (
             <div className="problems-levels" data-testid="problems-levels">
-              Checking: {levelBreakdown}. Files checked without the full grammar can still contain errors.
+              Checking: {levelBreakdown}. Files checked without the full grammar can still contain
+              errors.
             </div>
           )}
 
@@ -149,26 +172,39 @@ export function ProblemsPanel() {
           )}
           {dirtyResults.length > 0 && (
             <div className="problems-list">
-              {dirtyResults.map(result => (
+              {dirtyResults.map((result) => (
                 <div key={result.path} className="problems-file">
                   <div className="problems-file-header" title={result.path}>
                     <span className="problems-file-name">{result.fileName}</span>
                     <span className="problems-file-schema">{result.schemaId}</span>
                     {result.checkingLevel !== 'full' && (
-                      <span className="problems-file-level" title="How thoroughly this file was checked">
+                      <span
+                        className="problems-file-level"
+                        title="How thoroughly this file was checked"
+                      >
                         {CHECKING_LEVEL_LABEL[result.checkingLevel]}
                       </span>
                     )}
                     <span className="problems-file-counts">
-                      {result.errorCount > 0 && <span className="problems-count-error">{result.errorCount}✕</span>}
-                      {result.warningCount > 0 && <span className="problems-count-warning">{result.warningCount}⚠</span>}
+                      {result.errorCount > 0 && (
+                        <span className="problems-count-error">{result.errorCount}✕</span>
+                      )}
+                      {result.warningCount > 0 && (
+                        <span className="problems-count-warning">{result.warningCount}⚠</span>
+                      )}
                       {(result.referenceWarningCount ?? 0) > 0 && (
-                        <span className="problems-count-warning" title="Reference warnings (pointers to no xml:id, malformed URIs)">
+                        <span
+                          className="problems-count-warning"
+                          title="Reference warnings (pointers to no xml:id, malformed URIs)"
+                        >
                           {result.referenceWarningCount} ref
                         </span>
                       )}
                       {(result.skippedChecks ?? 0) > 0 && (
-                        <span className="problems-file-level" title="Schematron checks that could not be evaluated on this file">
+                        <span
+                          className="problems-file-level"
+                          title="Schematron checks that could not be evaluated on this file"
+                        >
                           {result.skippedChecks} not evaluated
                         </span>
                       )}

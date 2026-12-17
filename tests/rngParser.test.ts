@@ -457,7 +457,7 @@ const TEI_DOCUMENTED_RNG = `<?xml version="1.0" encoding="UTF-8"?>
 describe('rngParser - Element Extraction', () => {
   it('extracts element names from minimal TEI RNG', () => {
     const elements = parseRng(TEI_MINIMAL_RNG);
-    const names = elements.map(e => e.name);
+    const names = elements.map((e) => e.name);
 
     expect(names).toContain('TEI');
     expect(names).toContain('teiHeader');
@@ -473,7 +473,7 @@ describe('rngParser - Element Extraction', () => {
 
   it('extracts elements from nested ref schema', () => {
     const elements = parseRng(TEI_NESTED_REF_RNG);
-    const names = elements.map(e => e.name);
+    const names = elements.map((e) => e.name);
 
     expect(names).toContain('TEI');
     expect(names).toContain('text');
@@ -486,7 +486,7 @@ describe('rngParser - Element Extraction', () => {
 
   it('sorts elements alphabetically by name (case-insensitive)', () => {
     const elements = parseRng(TEI_MINIMAL_RNG);
-    const names = elements.map(e => e.name);
+    const names = elements.map((e) => e.name);
 
     // Verify sorted order (case-insensitive)
     const sortedNames = [...names].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
@@ -495,7 +495,7 @@ describe('rngParser - Element Extraction', () => {
 
   it('returns elements from choice content model', () => {
     const elements = parseRng(TEI_CHOICE_CONTENT_RNG);
-    const names = elements.map(e => e.name);
+    const names = elements.map((e) => e.name);
 
     expect(names).toContain('lg');
     expect(names).toContain('l');
@@ -504,7 +504,7 @@ describe('rngParser - Element Extraction', () => {
 
   it('returns elements from sequence content model', () => {
     const elements = parseRng(TEI_SEQUENCE_CONTENT_RNG);
-    const names = elements.map(e => e.name);
+    const names = elements.map((e) => e.name);
 
     expect(names).toContain('fileDesc');
     expect(names).toContain('titleStmt');
@@ -524,7 +524,7 @@ describe('rngParser - Element Extraction', () => {
 describe('rngParser - Attribute Extraction', () => {
   it('extracts optional attributes (xml:id on TEI)', () => {
     const elements = parseRng(TEI_MINIMAL_RNG);
-    const tei = elements.find(e => e.name === 'TEI');
+    const tei = elements.find((e) => e.name === 'TEI');
 
     expect(tei).toBeDefined();
     expect(tei!.attributes).toBeDefined();
@@ -535,36 +535,36 @@ describe('rngParser - Attribute Extraction', () => {
 
   it('extracts required attributes (@n and @facs on pb, @when on date)', () => {
     const elements = parseRng(TEI_REQUIRED_ATTR_RNG);
-    const pb = elements.find(e => e.name === 'pb');
-    const date = elements.find(e => e.name === 'date');
+    const pb = elements.find((e) => e.name === 'pb');
+    const date = elements.find((e) => e.name === 'date');
 
     expect(pb).toBeDefined();
     expect(pb!.attributes).toBeDefined();
 
-    const nAttr = pb!.attributes!.find(a => a.name === 'n');
-    const facsAttr = pb!.attributes!.find(a => a.name === 'facs');
-    const idAttr = pb!.attributes!.find(a => a.name === 'xml:id');
+    const nAttr = pb!.attributes!.find((a) => a.name === 'n');
+    const facsAttr = pb!.attributes!.find((a) => a.name === 'facs');
+    const idAttr = pb!.attributes!.find((a) => a.name === 'xml:id');
 
     expect(nAttr!.required).toBe(true);
     expect(facsAttr!.required).toBe(true);
     expect(idAttr!.required).toBe(false);
 
     expect(date).toBeDefined();
-    const whenAttr = date!.attributes!.find(a => a.name === 'when');
-    const notBeforeAttr = date!.attributes!.find(a => a.name === 'notBefore');
+    const whenAttr = date!.attributes!.find((a) => a.name === 'when');
+    const notBeforeAttr = date!.attributes!.find((a) => a.name === 'notBefore');
     expect(whenAttr!.required).toBe(true);
     expect(notBeforeAttr!.required).toBe(false);
   });
 
   it('extracts enum attribute values from choice (@level on title, @rend on hi)', () => {
     const elements = parseRng(TEI_ENUM_ATTR_RNG);
-    const title = elements.find(e => e.name === 'title');
-    const hi = elements.find(e => e.name === 'hi');
+    const title = elements.find((e) => e.name === 'title');
+    const hi = elements.find((e) => e.name === 'hi');
 
     expect(title).toBeDefined();
     expect(title!.attributes).toBeDefined();
 
-    const levelAttr = title!.attributes!.find(a => a.name === 'level');
+    const levelAttr = title!.attributes!.find((a) => a.name === 'level');
     expect(levelAttr!.values).toBeDefined();
     expect(levelAttr!.values).toContain('a');
     expect(levelAttr!.values).toContain('m');
@@ -572,14 +572,14 @@ describe('rngParser - Attribute Extraction', () => {
     expect(levelAttr!.values).toContain('j');
     expect(levelAttr!.values).toContain('u');
 
-    const typeAttr = title!.attributes!.find(a => a.name === 'type');
+    const typeAttr = title!.attributes!.find((a) => a.name === 'type');
     expect(typeAttr!.values).toBeDefined();
     expect(typeAttr!.values).toContain('main');
     expect(typeAttr!.values).toContain('sub');
     expect(typeAttr!.values).toContain('alt');
 
     expect(hi).toBeDefined();
-    const rendAttr = hi!.attributes!.find(a => a.name === 'rend');
+    const rendAttr = hi!.attributes!.find((a) => a.name === 'rend');
     expect(rendAttr!.values).toBeDefined();
     expect(rendAttr!.values).toContain('italic');
     expect(rendAttr!.values).toContain('bold');
@@ -589,9 +589,9 @@ describe('rngParser - Attribute Extraction', () => {
 
   it('marks attributes without enum as open (no values array)', () => {
     const elements = parseRng(TEI_DIV_SELF_NESTING_RNG);
-    const div = elements.find(e => e.name === 'div');
+    const div = elements.find((e) => e.name === 'div');
 
-    const typeAttr = div!.attributes!.find(a => a.name === 'type');
+    const typeAttr = div!.attributes!.find((a) => a.name === 'type');
     expect(typeAttr!.values).toBeUndefined();
   });
 });
@@ -603,7 +603,7 @@ describe('rngParser - Attribute Extraction', () => {
 describe('rngParser - Ref Resolution', () => {
   it('resolves <ref> to <define> for child elements', () => {
     const elements = parseRng(TEI_MINIMAL_RNG);
-    const tei = elements.find(e => e.name === 'TEI');
+    const tei = elements.find((e) => e.name === 'TEI');
 
     expect(tei!.children).toBeDefined();
     expect(tei!.children).toContain('teiHeader');
@@ -612,7 +612,7 @@ describe('rngParser - Ref Resolution', () => {
 
   it('resolves nested refs through multiple levels', () => {
     const elements = parseRng(TEI_NESTED_REF_RNG);
-    const body = elements.find(e => e.name === 'body');
+    const body = elements.find((e) => e.name === 'body');
 
     // body -> divContent -> div/p
     expect(body!.children).toBeDefined();
@@ -624,7 +624,7 @@ describe('rngParser - Ref Resolution', () => {
     // This should complete without hanging
     const elements = parseRng(TEI_DIV_SELF_NESTING_RNG);
 
-    const div = elements.find(e => e.name === 'div');
+    const div = elements.find((e) => e.name === 'div');
     expect(div).toBeDefined();
     // div can contain itself
     expect(div!.children).toContain('div');
@@ -634,11 +634,11 @@ describe('rngParser - Ref Resolution', () => {
 
   it('resolves refs for attributes in defines', () => {
     const elements = parseRng(TEI_DIV_SELF_NESTING_RNG);
-    const div = elements.find(e => e.name === 'div');
+    const div = elements.find((e) => e.name === 'div');
 
     expect(div!.attributes).toBeDefined();
-    const typeAttr = div!.attributes!.find(a => a.name === 'type');
-    const nAttr = div!.attributes!.find(a => a.name === 'n');
+    const typeAttr = div!.attributes!.find((a) => a.name === 'type');
+    const nAttr = div!.attributes!.find((a) => a.name === 'n');
     expect(typeAttr).toBeDefined();
     expect(nAttr).toBeDefined();
   });
@@ -651,7 +651,7 @@ describe('rngParser - Ref Resolution', () => {
 describe('rngParser - Children Extraction', () => {
   it('extracts allowed child elements (div contains head, p)', () => {
     const elements = parseRng(TEI_DIV_SELF_NESTING_RNG);
-    const div = elements.find(e => e.name === 'div');
+    const div = elements.find((e) => e.name === 'div');
 
     expect(div!.children).toBeDefined();
     expect(div!.children).toContain('head');
@@ -661,7 +661,7 @@ describe('rngParser - Children Extraction', () => {
 
   it('returns empty children array for text-only elements', () => {
     const elements = parseRng(TEI_MINIMAL_RNG);
-    const title = elements.find(e => e.name === 'title');
+    const title = elements.find((e) => e.name === 'title');
 
     expect(title!.children).toBeDefined();
     expect(title!.children!.length).toBe(0);
@@ -669,14 +669,14 @@ describe('rngParser - Children Extraction', () => {
 
   it('extracts children from oneOrMore (listBibl contains bibl)', () => {
     const elements = parseRng(TEI_ONE_OR_MORE_RNG);
-    const listBibl = elements.find(e => e.name === 'listBibl');
+    const listBibl = elements.find((e) => e.name === 'listBibl');
 
     expect(listBibl!.children).toContain('bibl');
   });
 
   it('extracts children from interleave (person contains persName, birth, death)', () => {
     const elements = parseRng(TEI_INTERLEAVE_RNG);
-    const person = elements.find(e => e.name === 'person');
+    const person = elements.find((e) => e.name === 'person');
 
     expect(person!.children).toContain('persName');
     expect(person!.children).toContain('birth');
@@ -691,7 +691,7 @@ describe('rngParser - Children Extraction', () => {
 describe('rngParser - Content Model Parsing', () => {
   it('parses choice content model (lg with l/lg/p)', () => {
     const elements = parseRng(TEI_CHOICE_CONTENT_RNG);
-    const lg = elements.find(e => e.name === 'lg');
+    const lg = elements.find((e) => e.name === 'lg');
 
     expect(lg!.contentModel).toBeDefined();
     // Note: The RNG parser may detect the outer structure as sequence
@@ -703,7 +703,7 @@ describe('rngParser - Content Model Parsing', () => {
 
   it('parses sequence content model (fileDesc children)', () => {
     const elements = parseRng(TEI_SEQUENCE_CONTENT_RNG);
-    const fileDesc = elements.find(e => e.name === 'fileDesc');
+    const fileDesc = elements.find((e) => e.name === 'fileDesc');
 
     expect(fileDesc!.contentModel).toBeDefined();
     // Multiple children without explicit grouping = sequence
@@ -712,7 +712,7 @@ describe('rngParser - Content Model Parsing', () => {
 
   it('parses zeroOrMore cardinality (body with p)', () => {
     const elements = parseRng(TEI_MINIMAL_RNG);
-    const body = elements.find(e => e.name === 'body');
+    const body = elements.find((e) => e.name === 'body');
 
     expect(body!.contentModel).toBeDefined();
     expect(body!.children).toContain('p');
@@ -721,7 +721,7 @@ describe('rngParser - Content Model Parsing', () => {
 
   it('parses oneOrMore cardinality (listBibl with bibl)', () => {
     const elements = parseRng(TEI_ONE_OR_MORE_RNG);
-    const listBibl = elements.find(e => e.name === 'listBibl');
+    const listBibl = elements.find((e) => e.name === 'listBibl');
 
     expect(listBibl!.contentModel).toBeDefined();
     expect(listBibl!.contentModel!.minOccurs).toBe(1);
@@ -730,7 +730,7 @@ describe('rngParser - Content Model Parsing', () => {
 
   it('parses interleave content model (person)', () => {
     const elements = parseRng(TEI_INTERLEAVE_RNG);
-    const person = elements.find(e => e.name === 'person');
+    const person = elements.find((e) => e.name === 'person');
 
     expect(person!.contentModel).toBeDefined();
     // Note: The RNG parser may not distinguish interleave from sequence,
@@ -772,7 +772,7 @@ describe('rngParser - Error Handling', () => {
 describe('rngParser - Documentation Extraction', () => {
   it('extracts documentation from a:documentation elements', () => {
     const elements = parseRng(TEI_DOCUMENTED_RNG);
-    const tei = elements.find(e => e.name === 'TEI');
+    const tei = elements.find((e) => e.name === 'TEI');
 
     expect(tei!.documentation).toBeDefined();
     expect(tei!.documentation).toContain('root element');
@@ -780,16 +780,16 @@ describe('rngParser - Documentation Extraction', () => {
 
   it('extracts documentation from attributes', () => {
     const elements = parseRng(TEI_DOCUMENTED_RNG);
-    const tei = elements.find(e => e.name === 'TEI');
+    const tei = elements.find((e) => e.name === 'TEI');
 
-    const versionAttr = tei!.attributes!.find(a => a.name === 'version');
+    const versionAttr = tei!.attributes!.find((a) => a.name === 'version');
     expect(versionAttr!.documentation).toBeDefined();
     expect(versionAttr!.documentation).toContain('version number');
   });
 
   it('extracts documentation from child elements', () => {
     const elements = parseRng(TEI_DOCUMENTED_RNG);
-    const teiHeader = elements.find(e => e.name === 'teiHeader');
+    const teiHeader = elements.find((e) => e.name === 'teiHeader');
 
     expect(teiHeader!.documentation).toBeDefined();
     expect(teiHeader!.documentation).toContain('metadata');
@@ -821,7 +821,7 @@ describe('rngParser - Edge Cases', () => {
 </grammar>`;
     const elements = parseRng(rng);
     // Should deduplicate element names
-    const pElements = elements.filter(e => e.name === 'p');
+    const pElements = elements.filter((e) => e.name === 'p');
     expect(pElements.length).toBe(1);
   });
 
@@ -837,7 +837,7 @@ describe('rngParser - Edge Cases', () => {
   </define>
 </grammar>`;
     const elements = parseRng(rng);
-    const tei = elements.find(e => e.name === 'TEI');
+    const tei = elements.find((e) => e.name === 'TEI');
     expect(tei).toBeDefined();
   });
 
@@ -859,7 +859,7 @@ describe('rngParser - Edge Cases', () => {
   </define>
 </grammar>`;
     const elements = parseRng(rng);
-    const body = elements.find(e => e.name === 'body');
+    const body = elements.find((e) => e.name === 'body');
     expect(body!.children).toContain('p');
   });
 
@@ -894,7 +894,7 @@ describe('rngParser - Edge Cases', () => {
   </define>
 </grammar>`;
     const elements = parseRng(rng);
-    const p = elements.find(e => e.name === 'p');
+    const p = elements.find((e) => e.name === 'p');
     expect(p!.children).toContain('hi');
     expect(p!.children).toContain('persName');
     expect(p!.children).toContain('placeName');
@@ -913,7 +913,9 @@ describe('parseRng — pathological ref graphs terminate', () => {
     const N = 60;
     const defs = [];
     for (let i = 0; i < N; i++) {
-      defs.push(`<define name="D${i}"><group><ref name="D${i + 1}"/><ref name="D${i + 1}"/></group></define>`);
+      defs.push(
+        `<define name="D${i}"><group><ref name="D${i + 1}"/><ref name="D${i + 1}"/></group></define>`,
+      );
     }
     defs.push(`<define name="D${N}"><text/></define>`);
     const rng = `<grammar xmlns="http://relaxng.org/ns/structure/1.0">
@@ -923,13 +925,19 @@ describe('parseRng — pathological ref graphs terminate', () => {
 
     const start = Date.now();
     let elements: ReturnType<typeof parseRng> | undefined;
-    expect(() => { elements = parseRng(rng); }).not.toThrow();
+    expect(() => {
+      elements = parseRng(rng);
+    }).not.toThrow();
     // If the guard failed this would hang the test runner rather than finish.
     expect(Date.now() - start).toBeLessThan(5000);
-    expect(elements!.some(e => e.name === 'root')).toBe(true);
+    expect(elements!.some((e) => e.name === 'root')).toBe(true);
   });
 
-  it('does not overflow the stack on a deep linear ref chain', () => {
+  // Explicit timeout (v0.8.1): the chain must stay this deep to overflow the
+  // stack without MAX_REF_DEPTH, so the input cannot shrink. ~0.6 s alone,
+  // past vitest's 5 s default on a loaded machine. A missing guard still
+  // fails at once (RangeError: Maximum call stack size exceeded).
+  it('does not overflow the stack on a deep linear ref chain', { timeout: 30_000 }, () => {
     // Di references Di+1 once → recursion as deep as the chain without the depth guard.
     const N = 8000;
     const defs = [];
@@ -943,7 +951,9 @@ describe('parseRng — pathological ref graphs terminate', () => {
     </grammar>`;
 
     let elements: ReturnType<typeof parseRng> | undefined;
-    expect(() => { elements = parseRng(rng); }).not.toThrow();
-    expect(elements!.some(e => e.name === 'root')).toBe(true);
+    expect(() => {
+      elements = parseRng(rng);
+    }).not.toThrow();
+    expect(elements!.some((e) => e.name === 'root')).toBe(true);
   });
 });

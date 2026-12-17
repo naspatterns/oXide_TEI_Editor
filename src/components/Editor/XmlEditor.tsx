@@ -12,7 +12,12 @@ import { useWrapSelection } from '../../hooks/useWrapSelection';
 import { createEditorExtensions, FILE_DROP_EVENT, QUICK_TAG_MENU_EVENT } from './extensions';
 import { usePreference } from '../../settings/preferences';
 import { validationErrorsCompartment, validationErrorsFacet } from './scrollbarMarkers';
-import { captureEditorState, EditorStateCache, restorableState, selectionAt } from './editorStateCache';
+import {
+  captureEditorState,
+  EditorStateCache,
+  restorableState,
+  selectionAt,
+} from './editorStateCache';
 import type { ValidationError } from '../../types/schema';
 import { goToLineInView } from '../../utils/goToLineInView';
 
@@ -92,7 +97,9 @@ export function XmlEditor() {
   // (updated on every transaction / scroll — references only, no
   // serialisation). Keyed by id because the next document's view can be
   // created before the previous one's cleanup runs.
-  const [liveStates] = useState(() => new Map<string, { state: EditorState; scroll: StateEffect<unknown> | null }>());
+  const [liveStates] = useState(
+    () => new Map<string, { state: EditorState; scroll: StateEffect<unknown> | null }>(),
+  );
   // Which document each view shows: lint results go to THAT document, never
   // to whichever tab happens to be active when an async pass finishes.
   const [viewDocIds] = useState(() => new WeakMap<EditorView, string>());
@@ -152,7 +159,12 @@ export function XmlEditor() {
       if (activeDocId && latest) {
         const leaving = openDocumentsRef.current.find((d) => d.id === activeDocId);
         const entry = leaving
-          ? captureEditorState(latest.state, leaving.content, leaving.documentVersion, latest.scroll)
+          ? captureEditorState(
+              latest.state,
+              leaving.content,
+              leaving.documentVersion,
+              latest.scroll,
+            )
           : null;
         stateCache.set(activeDocId, entry);
       }
@@ -169,7 +181,9 @@ export function XmlEditor() {
 
   // Remount CodeMirror only on tab switch / doc reload (id or documentVersion
   // change), never on a keystroke.
-  const editorKey = activeDoc ? `editor-${activeDoc.id}-${activeDoc.documentVersion}` : 'editor-empty';
+  const editorKey = activeDoc
+    ? `editor-${activeDoc.id}-${activeDoc.documentVersion}`
+    : 'editor-empty';
   // The value passed to CodeMirror is the doc content captured at MOUNT (keyed
   // on editorKey), NOT the live content. Feeding live content back made @uiw's
   // value-sync effect run on every keystroke — re-materializing the whole doc
@@ -184,14 +198,17 @@ export function XmlEditor() {
   // document's saved cursor position.
   const mount = useMemo(() => {
     const content = activeDoc?.content ?? '';
-    if (!activeDoc) return { content, initialState: undefined, selection: undefined, cached: undefined };
+    if (!activeDoc)
+      return { content, initialState: undefined, selection: undefined, cached: undefined };
     const cached = stateCache.get(activeDoc.id);
     const initialState = restorableState(cached, content, activeDoc.documentVersion);
     return {
       content,
       initialState,
       cached: initialState ? cached : undefined,
-      selection: initialState ? undefined : selectionAt(content, activeDoc.cursorLine, activeDoc.cursorColumn),
+      selection: initialState
+        ? undefined
+        : selectionAt(content, activeDoc.cursorLine, activeDoc.cursorColumn),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- recapture only when editorKey changes, not on content edits
   }, [editorKey]);
@@ -200,31 +217,38 @@ export function XmlEditor() {
   // created per shown document (id + documentVersion): remember which
   // document it shows (lint results are routed by it), restore the scroll
   // position of a cached state, and put Ln/Col where the caret really is.
-  const handleCreateEditor = useCallback((view: EditorView) => {
-    localViewRef.current = view;
-    editorViewRef.current = view;
-    if (!activeDocId) return;
-    viewDocIds.set(view, activeDocId);
-    setShownDocKey(editorKey);
-    const cached = mount.cached;
-    const live = { state: view.state, scroll: cached?.scroll ?? null };
-    liveStates.set(activeDocId, live);
-    if (cached?.scroll) view.dispatch({ effects: cached.scroll });
-    const head = view.state.selection.main.head;
-    const line = view.state.doc.lineAt(head);
-    lastCursorRef.current = { line: line.number, column: head - line.from + 1 };
-    setLiveCursor(line.number, head - line.from + 1);
-    // Track the scroll position while this view is shown (cheap: one
-    // snapshot per animation frame while scrolling).
-    let frame = 0;
-    view.scrollDOM.addEventListener('scroll', () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        if (liveStates.get(activeDocId) === live) live.scroll = view.scrollSnapshot();
-      });
-    }, { passive: true });
-  }, [editorViewRef, activeDocId, setLiveCursor, mount, viewDocIds, liveStates, editorKey]);
+  const handleCreateEditor = useCallback(
+    (view: EditorView) => {
+      localViewRef.current = view;
+      editorViewRef.current = view;
+      if (!activeDocId) return;
+      viewDocIds.set(view, activeDocId);
+      setShownDocKey(editorKey);
+      const cached = mount.cached;
+      const live = { state: view.state, scroll: cached?.scroll ?? null };
+      liveStates.set(activeDocId, live);
+      if (cached?.scroll) view.dispatch({ effects: cached.scroll });
+      const head = view.state.selection.main.head;
+      const line = view.state.doc.lineAt(head);
+      lastCursorRef.current = { line: line.number, column: head - line.from + 1 };
+      setLiveCursor(line.number, head - line.from + 1);
+      // Track the scroll position while this view is shown (cheap: one
+      // snapshot per animation frame while scrolling).
+      let frame = 0;
+      view.scrollDOM.addEventListener(
+        'scroll',
+        () => {
+          if (frame) return;
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            if (liveStates.get(activeDocId) === live) live.scroll = view.scrollSnapshot();
+          });
+        },
+        { passive: true },
+      );
+    },
+    [editorViewRef, activeDocId, setLiveCursor, mount, viewDocIds, liveStates, editorKey],
+  );
 
   // Serve a reveal request (Problems panel, status bar list, Outline, XPath
   // search, breadcrumb…) once the view of its document is shown. Each
@@ -324,15 +348,12 @@ export function XmlEditor() {
     },
     [setTabErrors, viewDocIds],
   );
-  const extensions = useMemo(
-    () => {
-      void xpath2Failed;
-      return createEditorExtensions(schema, handleLintResult, isDarkMode, schematron, {
-        references: referenceChecks,
-      });
-    },
-    [schema, handleLintResult, isDarkMode, schematron, xpath2Failed, referenceChecks],
-  );
+  const extensions = useMemo(() => {
+    void xpath2Failed;
+    return createEditorExtensions(schema, handleLintResult, isDarkMode, schematron, {
+      references: referenceChecks,
+    });
+  }, [schema, handleLintResult, isDarkMode, schematron, xpath2Failed, referenceChecks]);
 
   // ═══════════════════════════════════════════════════════════════════════════
   // Scrollbar 에러 마커 동적 업데이트
@@ -351,9 +372,7 @@ export function XmlEditor() {
 
     // Compartment를 통해 facet 값만 동적으로 업데이트
     view.dispatch({
-      effects: validationErrorsCompartment.reconfigure(
-        validationErrorsFacet.of(currentErrors)
-      ),
+      effects: validationErrorsCompartment.reconfigure(validationErrorsFacet.of(currentErrors)),
     });
   }, [activeDoc?.errors, editorViewRef]);
 
@@ -428,13 +447,16 @@ export function XmlEditor() {
   );
 
   // Handle tag selection from quick menu
-  const handleQuickTagSelect = useCallback((tagName: string) => {
-    // Suppress menu for 500ms to prevent it from reappearing after wrap
-    suppressMenuUntilRef.current = Date.now() + 500;
-    wrapSelection(tagName);
-    setMenuPosition(null);
-    setSelectedText('');
-  }, [wrapSelection]);
+  const handleQuickTagSelect = useCallback(
+    (tagName: string) => {
+      // Suppress menu for 500ms to prevent it from reappearing after wrap
+      suppressMenuUntilRef.current = Date.now() + 500;
+      wrapSelection(tagName);
+      setMenuPosition(null);
+      setSelectedText('');
+    },
+    [wrapSelection],
+  );
 
   // Close quick tag menu
   const handleMenuClose = useCallback(() => {
@@ -451,8 +473,6 @@ export function XmlEditor() {
     setSelectedText('');
   }, [editorViewRef]);
 
-
-
   // No active document - show empty state
   if (!activeDoc) {
     return (
@@ -463,13 +483,21 @@ export function XmlEditor() {
         <div className="empty-state">
           <div className="empty-icon">📄</div>
           <p>No document open</p>
-          <p className="empty-hint">Press Ctrl+N to create a new document<br />or Ctrl+O to open a file<br />or drag XML files here</p>
+          <p className="empty-hint">
+            Press Ctrl+N to create a new document
+            <br />
+            or Ctrl+O to open a file
+            <br />
+            or drag XML files here
+          </p>
         </div>
         {isDragOver && (
           <div className="drop-overlay">
             <div className="drop-overlay-content">
               <span className="drop-icon">📄</span>
-              <span className="drop-text">Drop an XML file to open it — or a .rng schema to use it</span>
+              <span className="drop-text">
+                Drop an XML file to open it — or a .rng schema to use it
+              </span>
             </div>
           </div>
         )}
@@ -510,7 +538,9 @@ export function XmlEditor() {
         <div className="drop-overlay">
           <div className="drop-overlay-content">
             <span className="drop-icon">📄</span>
-            <span className="drop-text">Drop an XML file to open it — or a .rng schema to use it</span>
+            <span className="drop-text">
+              Drop an XML file to open it — or a .rng schema to use it
+            </span>
           </div>
         </div>
       )}

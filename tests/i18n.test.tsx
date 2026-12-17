@@ -35,13 +35,18 @@ describe('message table', () => {
     expect(Object.keys(ko).sort()).toEqual(Object.keys(en).sort());
     for (const key of Object.keys(en) as (keyof typeof en)[]) {
       expect(typeof ko[key], key).toBe(typeof en[key]);
-      if (typeof en[key] === 'function') expect((ko[key] as (...a: never[]) => string).length, key).toBe((en[key] as (...a: never[]) => string).length);
+      if (typeof en[key] === 'function')
+        expect((ko[key] as (...a: never[]) => string).length, key).toBe(
+          (en[key] as (...a: never[]) => string).length,
+        );
     }
   });
 
   it('English messages contain no Hangul; Korean messages are all Korean', () => {
-    const sample = (v: unknown) => (typeof v === 'function' ? (v as (...a: unknown[]) => string)('F', 2, 'L') : String(v));
-    for (const [key, value] of Object.entries(en)) expect(HANGUL.test(sample(value)), key).toBe(false);
+    const sample = (v: unknown) =>
+      typeof v === 'function' ? (v as (...a: unknown[]) => string)('F', 2, 'L') : String(v);
+    for (const [key, value] of Object.entries(en))
+      expect(HANGUL.test(sample(value)), key).toBe(false);
     for (const [key, value] of Object.entries(ko)) {
       // Language name is "한국어"/"언어"; every Korean entry has Hangul except
       // the few that are only a URL/command or punctuation.
@@ -59,8 +64,6 @@ describe('message table', () => {
         const p = path.join(dir, e.name);
         if (e.isDirectory()) walk(p);
         else if (/\.(ts|tsx)$/.test(e.name) && !p.endsWith(path.join('i18n', 'messages.ts'))) {
-          // Dead code (R7): not imported anywhere.
-          if (p.endsWith(path.join('ai', 'prompts', 'system.ts'))) continue;
           // The language switch names each language in that language.
           if (p.endsWith(path.join('i18n', 'i18n.ts'))) continue;
           const text = fs.readFileSync(p, 'utf8');
@@ -76,7 +79,9 @@ describe('message table', () => {
     walk(root);
     // mockResponses.ts holds the demo answers per locale ({ en, ko }) and
     // Korean keywords; everything else must go through the table.
-    expect(offenders.filter((o) => !o.startsWith(path.join('ai', 'prompts', 'mockResponses.ts')))).toEqual([]);
+    expect(
+      offenders.filter((o) => !o.startsWith(path.join('ai', 'prompts', 'mockResponses.ts'))),
+    ).toEqual([]);
   });
 });
 
@@ -117,19 +122,31 @@ describe('locale', () => {
 
 describe('messages follow the locale', () => {
   it('schema load errors (made when thrown)', () => {
-    expect(explainUnusableSchemaFile('xsd', 'a.xsd')!.message).toMatch(/^⚠️ a\.xsd: W3C XML Schema \(\.xsd\) is not supported/);
-    expect(explainMissingIncludes('main.rng', ['x.rng']).message).toContain('1 of the files it includes is missing');
+    expect(explainUnusableSchemaFile('xsd', 'a.xsd')!.message).toMatch(
+      /^⚠️ a\.xsd: W3C XML Schema \(\.xsd\) is not supported/,
+    );
+    expect(explainMissingIncludes('main.rng', ['x.rng']).message).toContain(
+      '1 of the files it includes is missing',
+    );
     setLocale('ko');
     expect(explainUnusableSchemaFile('xsd', 'a.xsd')!.message).toContain('지원하지 않습니다');
-    expect(explainMissingIncludes('main.rng', ['x.rng']).message).toContain('불러오는 파일 1개가 없습니다');
+    expect(explainMissingIncludes('main.rng', ['x.rng']).message).toContain(
+      '불러오는 파일 1개가 없습니다',
+    );
     expect(explainUnusableSchemaFile('dtd', '')!.message).toContain('선택한 파일');
   });
 
   it('declared-schema warnings', () => {
-    const decl = [{ type: 'xml-model' as const, href: 'x.dtd', format: 'dtd' as const, isLocal: false }];
-    expect(buildSchemaAlertMessage(analyzeSchemaDeclarations(decl as never))).toContain('DTD schemas are not supported: x.dtd');
+    const decl = [
+      { type: 'xml-model' as const, href: 'x.dtd', format: 'dtd' as const, isLocal: false },
+    ];
+    expect(buildSchemaAlertMessage(analyzeSchemaDeclarations(decl as never))).toContain(
+      'DTD schemas are not supported: x.dtd',
+    );
     setLocale('ko');
-    expect(buildSchemaAlertMessage(analyzeSchemaDeclarations(decl as never))).toContain('DTD 스키마는 지원되지 않습니다');
+    expect(buildSchemaAlertMessage(analyzeSchemaDeclarations(decl as never))).toContain(
+      'DTD 스키마는 지원되지 않습니다',
+    );
   });
 
   it('error boundary fallback re-renders on a switch', () => {
@@ -142,7 +159,9 @@ describe('messages follow the locale', () => {
         <Boom />
       </ErrorBoundary>,
     );
-    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong while showing the panel');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Something went wrong while showing the panel',
+    );
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     act(() => setLocale('ko'));
     expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
@@ -161,7 +180,12 @@ describe('messages follow the locale', () => {
   });
 
   it('AI demo: quick actions and canned answers', () => {
-    expect(getQuickActions('en').map((a) => a.label)).toEqual(['Explain selection', 'Fix errors', 'Generate header', 'Analyse structure']);
+    expect(getQuickActions('en').map((a) => a.label)).toEqual([
+      'Explain selection',
+      'Fix errors',
+      'Generate header',
+      'Analyse structure',
+    ]);
     expect(getQuickActions('ko')[0].label).toBe('선택 설명');
     const ctx = {} as never;
     expect(getMockResponse('persName?', ctx, 'en')).toMatch(/^## The persName tag/);

@@ -85,7 +85,10 @@ describe('splitTopLevelUnion', () => {
   });
 
   it('does not split inside predicates, parens, or string literals', () => {
-    expect(split('div[self::a | self::b] | trailer')).toEqual(['div[self::a | self::b]', 'trailer']);
+    expect(split('div[self::a | self::b] | trailer')).toEqual([
+      'div[self::a | self::b]',
+      'trailer',
+    ]);
     expect(split("p[@n='x|y'] | q")).toEqual(["p[@n='x|y']", 'q']);
     expect(split('count(a | b) | c')).toEqual(['count(a | b)', 'c']);
   });

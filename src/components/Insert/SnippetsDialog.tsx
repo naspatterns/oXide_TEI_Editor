@@ -53,7 +53,10 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
     const result = await loadSnippets();
     setUserSnippets(result.snippets);
     if (result.failed) {
-      setMessage({ kind: 'error', text: 'Your snippets could not be read: the browser storage is not available. Built-in snippets still work.' });
+      setMessage({
+        kind: 'error',
+        text: 'Your snippets could not be read: the browser storage is not available. Built-in snippets still work.',
+      });
     }
   }, []);
 
@@ -65,7 +68,10 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
       setUserSnippets(result.snippets);
       setMessage(
         result.failed
-          ? { kind: 'error', text: 'Your snippets could not be read: the browser storage is not available. Built-in snippets still work.' }
+          ? {
+              kind: 'error',
+              text: 'Your snippets could not be read: the browser storage is not available. Built-in snippets still work.',
+            }
           : null,
       );
     });
@@ -77,7 +83,9 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
   const all = useMemo(() => [...userSnippets, ...BUILT_IN_SNIPPETS], [userSnippets]);
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q === '' ? all : all.filter((s) => s.name.toLowerCase().includes(q) || s.body.toLowerCase().includes(q));
+    return q === ''
+      ? all
+      : all.filter((s) => s.name.toLowerCase().includes(q) || s.body.toLowerCase().includes(q));
   }, [all, query]);
   const current = Math.min(active, Math.max(0, results.length - 1));
 
@@ -203,30 +211,45 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
                       {s.name}
                       {s.builtIn && <span className="insert-dialog-badge">built-in</span>}
                     </span>
-                    <span className="insert-dialog-item-meta snippet-preview">{s.body.split('\n')[0]}</span>
+                    <span className="insert-dialog-item-meta snippet-preview">
+                      {s.body.split('\n')[0]}
+                    </span>
                   </span>
                 </li>
               ))}
             </ul>
-            {results.length === 0 && <p className="insert-dialog-empty">No snippet matches “{query}”.</p>}
+            {results.length === 0 && (
+              <p className="insert-dialog-empty">No snippet matches “{query}”.</p>
+            )}
             {selected && (
               <pre className="snippet-body-preview" aria-label={`Text of ${selected.name}`}>
                 {selected.body}
               </pre>
             )}
             <p className="insert-dialog-hint">
-              ${'{cursor}'} marks where the caret goes, ${'{selection}'} is replaced by the selected text.
+              ${'{cursor}'} marks where the caret goes, ${'{selection}'} is replaced by the selected
+              text.
             </p>
             <div className="dialog-actions">
               {selected && !selected.builtIn && (
                 <>
                   <button
                     type="button"
-                    onClick={() => setMode({ kind: 'edit', id: selected.id, name: selected.name, body: selected.body })}
+                    onClick={() =>
+                      setMode({
+                        kind: 'edit',
+                        id: selected.id,
+                        name: selected.name,
+                        body: selected.body,
+                      })
+                    }
                   >
                     Edit…
                   </button>
-                  <button type="button" onClick={() => setMode({ kind: 'delete', snippet: selected })}>
+                  <button
+                    type="button"
+                    onClick={() => setMode({ kind: 'delete', snippet: selected })}
+                  >
                     Delete…
                   </button>
                 </>
@@ -234,7 +257,9 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
               {selected?.builtIn && (
                 <button
                   type="button"
-                  onClick={() => setMode({ kind: 'edit', name: `${selected.name} (copy)`, body: selected.body })}
+                  onClick={() =>
+                    setMode({ kind: 'edit', name: `${selected.name} (copy)`, body: selected.body })
+                  }
                 >
                   Copy…
                 </button>
@@ -242,7 +267,12 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
               <button type="button" onClick={onClose}>
                 Close
               </button>
-              <button type="button" className="dialog-primary" disabled={!selected} onClick={() => selected && onInsert(selected.body)}>
+              <button
+                type="button"
+                className="dialog-primary"
+                disabled={!selected}
+                onClick={() => selected && onInsert(selected.body)}
+              >
                 Insert
               </button>
             </div>
@@ -289,14 +319,16 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
 
         {mode.kind === 'delete' && (
           <div className="snippet-delete" role="group" aria-label="Delete snippet">
-            <p>
-              Delete the snippet “{mode.snippet.name}”? This cannot be undone.
-            </p>
+            <p>Delete the snippet “{mode.snippet.name}”? This cannot be undone.</p>
             <div className="dialog-actions">
               <button type="button" data-autofocus onClick={() => setMode({ kind: 'list' })}>
                 Keep
               </button>
-              <button type="button" className="dialog-danger" onClick={() => void remove(mode.snippet)}>
+              <button
+                type="button"
+                className="dialog-danger"
+                onClick={() => void remove(mode.snippet)}
+              >
                 Delete
               </button>
             </div>

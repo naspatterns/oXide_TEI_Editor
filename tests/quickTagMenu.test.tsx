@@ -70,7 +70,9 @@ describe('QuickTagMenu focus + keyboard model', () => {
     fireEvent.change(input, { target: { value: 'pers' } });
     expect(input.value).toBe('pers');
     // Only persName matches "pers"
-    const items = Array.from(document.querySelectorAll('.quick-tag-item .quick-tag-name')).map(e => e.textContent);
+    const items = Array.from(document.querySelectorAll('.quick-tag-item .quick-tag-name')).map(
+      (e) => e.textContent,
+    );
     expect(items).toEqual(['<persName>']);
   });
 

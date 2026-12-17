@@ -24,8 +24,10 @@ import {
 
 afterEach(cleanup);
 
-const LITE_PI = '<?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_lite.rng" type="application/xml" schematypens="http://relaxng.org/ns/structure/1.0"?>';
-const ALL_PI = '<?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_all.rng" type="application/xml" schematypens="http://relaxng.org/ns/structure/1.0"?>';
+const LITE_PI =
+  '<?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_lite.rng" type="application/xml" schematypens="http://relaxng.org/ns/structure/1.0"?>';
+const ALL_PI =
+  '<?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_all.rng" type="application/xml" schematypens="http://relaxng.org/ns/structure/1.0"?>';
 
 const liteDoc = `<?xml version="1.0"?>\n${LITE_PI}\n<TEI xmlns="http://www.tei-c.org/ns/1.0"><text><body><p>lite</p></body></text></TEI>`;
 const allDoc = `<?xml version="1.0"?>\n${ALL_PI}\n<TEI xmlns="http://www.tei-c.org/ns/1.0"><text><body><p>all</p></body></text></TEI>`;
@@ -62,16 +64,13 @@ describe('detectSchemaIdFromContent', () => {
 });
 
 function setup() {
-  return renderHook(
-    () => ({ editor: useEditor(), activeSchema: useActiveSchema() }),
-    {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <SchemaProvider>
-          <EditorProvider>{children}</EditorProvider>
-        </SchemaProvider>
-      ),
-    },
-  );
+  return renderHook(() => ({ editor: useEditor(), activeSchema: useActiveSchema() }), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <SchemaProvider>
+        <EditorProvider>{children}</EditorProvider>
+      </SchemaProvider>
+    ),
+  });
 }
 
 describe('per-document schemaId on open/create', () => {
@@ -110,8 +109,8 @@ describe('per-document schemaId on open/create', () => {
     act(() => result.current.editor.setDocumentSchemaId(bId, 'custom_mySchema'));
 
     const docs = result.current.editor.multiTabState.openDocuments;
-    expect(docs.find(d => d.id === aId)?.schemaId).toBe('tei_lite');
-    expect(docs.find(d => d.id === bId)?.schemaId).toBe('custom_mySchema');
+    expect(docs.find((d) => d.id === aId)?.schemaId).toBe('tei_lite');
+    expect(docs.find((d) => d.id === bId)?.schemaId).toBe('custom_mySchema');
   });
 });
 
@@ -129,7 +128,9 @@ describe('useActiveSchema follows the active tab', () => {
     // Tab B: TEI All document — triggers the (real) tei_all load
     act(() => result.current.editor.openFileAsTab(allDoc, 'all.xml', null, null));
 
-    await waitFor(() => expect(result.current.activeSchema?.id).toBe('tei_all'), { timeout: 15000 });
+    await waitFor(() => expect(result.current.activeSchema?.id).toBe('tei_all'), {
+      timeout: 15000,
+    });
     expect(result.current.activeSchema!.elements.length).toBeGreaterThan(liteCount);
 
     // Switching back to tab A resolves TEI Lite again — per-tab isolation

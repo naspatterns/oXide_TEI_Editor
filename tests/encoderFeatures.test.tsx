@@ -22,13 +22,23 @@ import {
   loadSnippets,
   saveSnippet,
 } from '../src/file/snippetStore';
-import { CHARACTERS, CHARACTER_GROUPS, characterReference, codePoints, searchCharacters } from '../src/components/Insert/characterTable';
+import {
+  CHARACTERS,
+  CHARACTER_GROUPS,
+  characterReference,
+  codePoints,
+  searchCharacters,
+} from '../src/components/Insert/characterTable';
 import CharacterPalette from '../src/components/Insert/CharacterPalette';
 import SnippetsDialog from '../src/components/Insert/SnippetsDialog';
 import type { SchemaInfo } from '../src/types/schema';
 
 // In-memory IndexedDB: `update` is one atomic read-modify-write.
-const idb = vi.hoisted(() => ({ data: new Map<string, unknown>(), failReads: false, failWrites: false }));
+const idb = vi.hoisted(() => ({
+  data: new Map<string, unknown>(),
+  failReads: false,
+  failWrites: false,
+}));
 vi.mock('idb-keyval', () => ({
   get: vi.fn(async (k: string) => {
     await new Promise((r) => setTimeout(r, 0));
@@ -85,15 +95,24 @@ describe('verse template', () => {
 
 describe('snippet expansion', () => {
   it('${selection} takes the selected text, ${cursor} places the caret', () => {
-    expect(expandSnippet('<hi>${selection}</hi>', 'word')).toEqual({ text: '<hi>word</hi>', cursor: 13 });
+    expect(expandSnippet('<hi>${selection}</hi>', 'word')).toEqual({
+      text: '<hi>word</hi>',
+      cursor: 13,
+    });
     expect(expandSnippet('<l>${cursor}</l>', '')).toEqual({ text: '<l></l>', cursor: 3 });
-    expect(expandSnippet('<a>${cursor}${selection}</a>', 'x')).toEqual({ text: '<a>x</a>', cursor: 3 });
+    expect(expandSnippet('<a>${cursor}${selection}</a>', 'x')).toEqual({
+      text: '<a>x</a>',
+      cursor: 3,
+    });
     // the first ${cursor} wins, the rest are dropped
     expect(expandSnippet('${cursor}a${cursor}b', '')).toEqual({ text: 'ab', cursor: 0 });
   });
 
   it('selected text that looks like a marker is inserted verbatim (not re-expanded)', () => {
-    expect(expandSnippet('[${selection}]', '${cursor}${selection}')).toEqual({ text: '[${cursor}${selection}]', cursor: 23 });
+    expect(expandSnippet('[${selection}]', '${cursor}${selection}')).toEqual({
+      text: '[${cursor}${selection}]',
+      cursor: 23,
+    });
   });
 
   it('every built-in snippet is valid TEI Lite and TEI All in its place once filled in', () => {
@@ -112,7 +131,10 @@ describe('snippet expansion', () => {
 
 describe('insertion into the editor', () => {
   const view = (doc: string, anchor: number, head = anchor) =>
-    new EditorView({ state: EditorState.create({ doc, selection: { anchor, head } }), parent: document.body });
+    new EditorView({
+      state: EditorState.create({ doc, selection: { anchor, head } }),
+      parent: document.body,
+    });
 
   it('a character replaces the selection, caret after it, one undoable input', () => {
     const v = view('abc def', 4, 7);
@@ -153,7 +175,9 @@ describe('character table', () => {
 
   it('search by name words, alias, code point or the character', () => {
     expect(searchCharacters('a macron').map((e) => e.char)).toContain('ā');
-    expect(searchCharacters('dot below').map((e) => e.char)).toEqual(expect.arrayContaining(['ṛ', 'ṭ', 'ḍ', 'ṇ', 'ṣ']));
+    expect(searchCharacters('dot below').map((e) => e.char)).toEqual(
+      expect.arrayContaining(['ṛ', 'ṭ', 'ḍ', 'ṇ', 'ṣ']),
+    );
     expect(searchCharacters('visarga').map((e) => e.char)).toContain('ḥ');
     expect(searchCharacters('U+0101').map((e) => e.char)).toEqual(['ā']);
     expect(searchCharacters('ā')[0].char).toBe('ā');
@@ -174,7 +198,8 @@ describe('character table', () => {
 
 describe('CharacterPalette', () => {
   // (the group <select> has <option>s too)
-  const charOptions = () => within(screen.getByRole('listbox', { name: 'Characters' })).getAllByRole('option');
+  const charOptions = () =>
+    within(screen.getByRole('listbox', { name: 'Characters' })).getAllByRole('option');
 
   it('is a modal dialog with focus in the search field', () => {
     render(<CharacterPalette open onClose={() => {}} onInsert={() => {}} />);
@@ -235,25 +260,52 @@ describe('snippet store', () => {
     const b = await saveSnippet({ name: 'B', body: '<b/>' });
     expect(a.ok && b.ok).toBe(true);
     expect((await loadSnippets()).snippets.map((s) => s.name)).toEqual(['B', 'A']);
-    expect(await saveSnippet({ id: a.id, name: 'A2', body: '<a2/>' })).toMatchObject({ ok: true, id: a.id });
+    expect(await saveSnippet({ id: a.id, name: 'A2', body: '<a2/>' })).toMatchObject({
+      ok: true,
+      id: a.id,
+    });
     expect((await loadSnippets()).snippets.map((s) => s.body)).toEqual(['<b/>', '<a2/>']);
     expect(await deleteSnippet(b.id!)).toEqual({ ok: true });
     expect((await loadSnippets()).snippets.map((s) => s.name)).toEqual(['A2']);
   });
 
   it('parallel saves are all kept (no lost update)', async () => {
-    await Promise.all(Array.from({ length: 10 }, (_, i) => saveSnippet({ name: `s${i}`, body: 'x' })));
+    await Promise.all(
+      Array.from({ length: 10 }, (_, i) => saveSnippet({ name: `s${i}`, body: 'x' })),
+    );
     expect((await loadSnippets()).snippets).toHaveLength(10);
   });
 
   it('refusals: empty name, too large, too many, unknown id, built-ins', async () => {
-    expect(await saveSnippet({ name: '  ', body: 'x' })).toEqual({ ok: false, reason: 'empty-name' });
-    expect(await saveSnippet({ name: 'big', body: 'x'.repeat(MAX_SNIPPET_BODY + 1) })).toEqual({ ok: false, reason: 'too-large' });
-    expect(await saveSnippet({ id: 'user:gone', name: 'n', body: 'x' })).toEqual({ ok: false, reason: 'not-found' });
-    expect(await saveSnippet({ id: 'builtin:pb', name: 'n', body: 'x' })).toEqual({ ok: false, reason: 'not-found' });
+    expect(await saveSnippet({ name: '  ', body: 'x' })).toEqual({
+      ok: false,
+      reason: 'empty-name',
+    });
+    expect(await saveSnippet({ name: 'big', body: 'x'.repeat(MAX_SNIPPET_BODY + 1) })).toEqual({
+      ok: false,
+      reason: 'too-large',
+    });
+    expect(await saveSnippet({ id: 'user:gone', name: 'n', body: 'x' })).toEqual({
+      ok: false,
+      reason: 'not-found',
+    });
+    expect(await saveSnippet({ id: 'builtin:pb', name: 'n', body: 'x' })).toEqual({
+      ok: false,
+      reason: 'not-found',
+    });
     expect(await deleteSnippet('builtin:pb')).toEqual({ ok: false, reason: 'not-found' });
-    idb.data.set('oxide-user-snippets', Array.from({ length: MAX_SNIPPETS }, (_, i) => ({ id: `user:${i}`, name: `n${i}`, body: 'x' })));
-    expect(await saveSnippet({ name: 'one more', body: 'x' })).toEqual({ ok: false, reason: 'too-many' });
+    idb.data.set(
+      'oxide-user-snippets',
+      Array.from({ length: MAX_SNIPPETS }, (_, i) => ({
+        id: `user:${i}`,
+        name: `n${i}`,
+        body: 'x',
+      })),
+    );
+    expect(await saveSnippet({ name: 'one more', body: 'x' })).toEqual({
+      ok: false,
+      reason: 'too-many',
+    });
   });
 
   it('storage failures are reported, not thrown', async () => {
@@ -265,7 +317,12 @@ describe('snippet store', () => {
   });
 
   it('damaged records are ignored', async () => {
-    idb.data.set('oxide-user-snippets', [{ id: 'user:1', name: 'ok', body: 'x' }, { id: 2 }, null, 'junk']);
+    idb.data.set('oxide-user-snippets', [
+      { id: 'user:1', name: 'ok', body: 'x' },
+      { id: 2 },
+      null,
+      'junk',
+    ]);
     expect((await loadSnippets()).snippets.map((s) => s.name)).toEqual(['ok']);
   });
 });
@@ -279,7 +336,9 @@ describe('SnippetsDialog', () => {
     expect(names[0]).toContain('Mine');
     expect(names).toHaveLength(BUILT_IN_SNIPPETS.length + 1);
     expect(screen.getByRole('button', { name: 'Edit…' })).toBeInTheDocument();
-    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search snippets' }), { key: 'ArrowDown' });
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search snippets' }), {
+      key: 'ArrowDown',
+    });
     expect(screen.queryByRole('button', { name: 'Edit…' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Copy…' })).toBeInTheDocument();
   });
@@ -291,7 +350,9 @@ describe('SnippetsDialog', () => {
     const name = screen.getByRole('textbox', { name: 'Name' });
     expect(name).toHaveFocus();
     fireEvent.change(name, { target: { value: 'Stanza' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: '<lg>${cursor}</lg>' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), {
+      target: { value: '<lg>${cursor}</lg>' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByTestId('snippets-message')).toHaveTextContent('Saved “Stanza”.');
     const search = screen.getByRole('combobox', { name: 'Search snippets' });
@@ -303,11 +364,16 @@ describe('SnippetsDialog', () => {
   });
 
   it('an HTML-looking body is shown as text, never as markup', async () => {
-    await saveSnippet({ name: 'Danger', body: '<img src=x onerror="alert(1)"><script>x()</script>' });
+    await saveSnippet({
+      name: 'Danger',
+      body: '<img src=x onerror="alert(1)"><script>x()</script>',
+    });
     const { container } = render(<SnippetsDialog open onClose={() => {}} onInsert={() => {}} />);
     await screen.findByText('Danger');
     expect(container.querySelector('img, script')).toBeNull();
-    expect(screen.getByLabelText('Text of Danger')).toHaveTextContent('<img src=x onerror="alert(1)"><script>x()</script>');
+    expect(screen.getByLabelText('Text of Danger')).toHaveTextContent(
+      '<img src=x onerror="alert(1)"><script>x()</script>',
+    );
   });
 
   it('delete asks inline (Keep focused), Escape goes back, Delete removes', async () => {

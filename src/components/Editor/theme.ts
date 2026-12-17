@@ -9,7 +9,7 @@ const darkSyntaxHighlighting = HighlightStyle.define([
   // Angle brackets < > </ />
   { tag: tags.angleBracket, color: '#808080' },
   // Tag names (div, p, lg, etc.)
-  { tag: tags.tagName, color: '#569cd6' },  // bold 제거: ch 단위 들여쓰기 정렬을 위해
+  { tag: tags.tagName, color: '#569cd6' }, // bold 제거: ch 단위 들여쓰기 정렬을 위해
   // Attribute names (xml:id, type, etc.)
   { tag: tags.attributeName, color: '#9cdcfe' },
   // Attribute values ("TSP188", etc.)
@@ -34,7 +34,7 @@ const lightSyntaxHighlighting = HighlightStyle.define([
   // Angle brackets < > </ />
   { tag: tags.angleBracket, color: '#666666' },
   // Tag names
-  { tag: tags.tagName, color: '#22863a' },  // bold 제거: ch 단위 들여쓰기 정렬을 위해
+  { tag: tags.tagName, color: '#22863a' }, // bold 제거: ch 단위 들여쓰기 정렬을 위해
   // Attribute names
   { tag: tags.attributeName, color: '#6f42c1' },
   // Attribute values
@@ -57,28 +57,29 @@ const baseTheme = EditorView.theme({
   '&': {
     height: '100%',
     fontSize: '14px',
-    fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', Menlo, Monaco, 'Courier New', monospace",
+    fontFamily:
+      "'JetBrains Mono', 'Fira Code', 'Cascadia Code', Menlo, Monaco, 'Courier New', monospace",
   },
   '.cm-content': {
-    padding: '16px 24px',  // 문서 스타일 여유 공간
-    lineHeight: '1.6',     // 넉넉한 줄 간격 (MS Word 느낌)
+    padding: '16px 24px', // 문서 스타일 여유 공간
+    lineHeight: '1.6', // 넉넉한 줄 간격 (MS Word 느낌)
   },
   '.cm-line': {
-    lineHeight: '1.6',     // 개별 줄에도 적용
-    overflowWrap: 'break-word',  // 단어 중간 줄바꿈 방지
+    lineHeight: '1.6', // 개별 줄에도 적용
+    overflowWrap: 'break-word', // 단어 중간 줄바꿈 방지
     // 들여쓰기는 paragraphIndent.ts가 문단 태그(<p>, <lg> 등) 내부만 선택적으로 처리
   },
   '.cm-gutters': {
-    background: 'transparent',  // 투명 배경으로 은은하게
+    background: 'transparent', // 투명 배경으로 은은하게
     border: 'none',
     color: 'var(--color-text-secondary)',
-    opacity: '0.5',        // 줄 번호 눈에 덜 띄게
-    fontSize: '12px',      // 작은 폰트
+    opacity: '0.5', // 줄 번호 눈에 덜 띄게
+    fontSize: '12px', // 작은 폰트
     minWidth: '40px',
   },
   '.cm-activeLineGutter': {
-    background: 'rgba(128, 128, 128, 0.1)',  // 활성 줄 gutter도 은은하게
-    opacity: '1',          // 활성 줄은 더 잘 보이게
+    background: 'rgba(128, 128, 128, 0.1)', // 활성 줄 gutter도 은은하게
+    opacity: '1', // 활성 줄은 더 잘 보이게
   },
   '.cm-activeLine': {
     background: 'var(--cm-active-line, rgba(0, 0, 0, 0.04))',
@@ -112,13 +113,7 @@ const baseTheme = EditorView.theme({
 });
 
 /** Combined theme with syntax highlighting */
-export const teiEditorTheme = [
-  baseTheme,
-  syntaxHighlighting(darkSyntaxHighlighting),
-];
+export const teiEditorTheme = [baseTheme, syntaxHighlighting(darkSyntaxHighlighting)];
 
 /** Light theme variant */
-export const teiEditorThemeLight = [
-  baseTheme,
-  syntaxHighlighting(lightSyntaxHighlighting),
-];
+export const teiEditorThemeLight = [baseTheme, syntaxHighlighting(lightSyntaxHighlighting)];

@@ -44,7 +44,9 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-const LITE_DOC = (body: string) => `<?xml-model href="tei_lite.rng" schematypens="http://relaxng.org/ns/structure/1.0"?>
+const LITE_DOC = (
+  body: string,
+) => `<?xml-model href="tei_lite.rng" schematypens="http://relaxng.org/ns/structure/1.0"?>
 <TEI xmlns="http://www.tei-c.org/ns/1.0"><teiHeader><fileDesc><titleStmt><title>t</title></titleStmt><publicationStmt><p>p</p></publicationStmt><sourceDesc><p>s</p></sourceDesc></fileDesc></teiHeader><text><body>${body}</body></text></TEI>`;
 
 const advisory: ValidationError = {
@@ -114,7 +116,12 @@ describe('status bar', () => {
     const api = mount();
     act(() => api.editor.openFileAsTab(LITE_DOC('<p/>'), 'b.xml', null, null));
     await waitFor(() => expect(api.active?.grammar).toBeDefined());
-    const error: ValidationError = { message: 'Unknown element <x>', line: 2, column: 1, severity: 'error' };
+    const error: ValidationError = {
+      message: 'Unknown element <x>',
+      line: 2,
+      column: 1,
+      severity: 'error',
+    };
     act(() => api.editor.setErrors([advisory, error, { ...advisory, column: 9 }]));
     expect(screen.getByText(/^1 error: Unknown element/)).toBeInTheDocument();
     expect(screen.getByTestId('statusbar-references')).toHaveTextContent('2 reference warnings');
@@ -142,12 +149,23 @@ describe('editor lint pass and workspace validation', () => {
         name: 'a.xml',
         path: 'a.xml',
         type: 'file',
-        handle: { kind: 'file', name: 'a.xml', getFile: async () => ({ text: async () => doc }) } as unknown as FileSystemFileHandle,
+        handle: {
+          kind: 'file',
+          name: 'a.xml',
+          getFile: async () => ({ text: async () => doc }),
+        } as unknown as FileSystemFileHandle,
       } as unknown as FileTreeNode,
     ];
     const [off] = await runBatchValidation(tree, async () => lite, null);
     expect(off.errors).toEqual([]);
-    const [on] = await runBatchValidation(tree, async () => lite, null, undefined, { references: true });
-    expect(on).toMatchObject({ errorCount: 0, warningCount: 0, referenceWarningCount: 1, checkingLevel: 'full' });
+    const [on] = await runBatchValidation(tree, async () => lite, null, undefined, {
+      references: true,
+    });
+    expect(on).toMatchObject({
+      errorCount: 0,
+      warningCount: 0,
+      referenceWarningCount: 1,
+      checkingLevel: 'full',
+    });
   });
 });

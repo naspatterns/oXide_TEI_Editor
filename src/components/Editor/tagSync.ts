@@ -144,7 +144,11 @@ export function findTagAtPosition(doc: Text, pos: number): TagInfo | null {
   const tagContent = doc.sliceString(tagStart, tagEnd);
 
   // Check for comments, CDATA, processing instructions
-  if (tagContent.startsWith('<!--') || tagContent.startsWith('<![') || tagContent.startsWith('<?')) {
+  if (
+    tagContent.startsWith('<!--') ||
+    tagContent.startsWith('<![') ||
+    tagContent.startsWith('<?')
+  ) {
     return null;
   }
 
@@ -258,7 +262,11 @@ function findMatchingClosingTag(doc: Text, openingTag: TagInfo): TagInfo | null 
     const tagContent = doc.sliceString(nextTagStart, nextTagEnd + 1);
 
     // Skip comments, CDATA, processing instructions
-    if (tagContent.startsWith('<!--') || tagContent.startsWith('<![') || tagContent.startsWith('<?')) {
+    if (
+      tagContent.startsWith('<!--') ||
+      tagContent.startsWith('<![') ||
+      tagContent.startsWith('<?')
+    ) {
       pos = nextTagEnd + 1;
       continue;
     }
@@ -312,7 +320,11 @@ function findMatchingOpeningTag(doc: Text, closingTag: TagInfo): TagInfo | null 
     const tagContent = doc.sliceString(prevTagStart, prevTagEnd + 1);
 
     // Skip comments, CDATA, processing instructions
-    if (tagContent.startsWith('<!--') || tagContent.startsWith('<![') || tagContent.startsWith('<?')) {
+    if (
+      tagContent.startsWith('<!--') ||
+      tagContent.startsWith('<![') ||
+      tagContent.startsWith('<?')
+    ) {
       pos = prevTagStart - 1;
       continue;
     }
@@ -583,7 +595,10 @@ export function createTagSyncExtension(): Extension {
                 Math.max(0, originalTag.tagStart + adjustment + 1);
 
           // Check if a complete tag exists at the new position
-          const newTag = findTagAtPosition(update.state.doc, Math.min(newPos, update.state.doc.length));
+          const newTag = findTagAtPosition(
+            update.state.doc,
+            Math.min(newPos, update.state.doc.length),
+          );
 
           // If no tag exists where there was one before (or its kind
           // changed — opening/closing/self-closing), the tag was destroyed
@@ -598,7 +613,10 @@ export function createTagSyncExtension(): Extension {
           if (!newTag || newTag.type !== originalTag.type) {
             // The tag was destroyed - check if we need to clean up the matching tag
             // But only if the original tag was complete (had a name)
-            if (originalTag.name && (originalTag.type === 'opening' || originalTag.type === 'closing')) {
+            if (
+              originalTag.name &&
+              (originalTag.type === 'opening' || originalTag.type === 'closing')
+            ) {
               const matchingTag = findMatchingTag(update.startState.doc, originalTag);
 
               if (matchingTag) {
@@ -613,9 +631,11 @@ export function createTagSyncExtension(): Extension {
 
                 // Verify the matching tag still exists at the adjusted position
                 const stillExists = findTagAtPosition(update.state.doc, adjustedStart + 1);
-                if (stillExists &&
-                    stillExists.name === matchingTag.name &&
-                    stillExists.type === matchingTag.type) {
+                if (
+                  stillExists &&
+                  stillExists.name === matchingTag.name &&
+                  stillExists.type === matchingTag.type
+                ) {
                   // Delete the orphaned matching tag
                   update.view.dispatch({
                     changes: {
@@ -639,11 +659,7 @@ export function createTagSyncExtension(): Extension {
  * Check if a change is within a tag name region.
  * Used to determine if sync should be triggered.
  */
-export function isChangeInTagName(
-  doc: Text,
-  changeFrom: number,
-  changeTo: number
-): boolean {
+export function isChangeInTagName(doc: Text, changeFrom: number, changeTo: number): boolean {
   // Find tag at change position
   const tag = findTagAtPosition(doc, changeFrom);
   if (!tag || tag.type === 'self-closing') return false;

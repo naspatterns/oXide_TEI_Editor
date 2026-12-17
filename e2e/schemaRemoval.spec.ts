@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { gotoApp, openDocument, statusBar, teiDoc } from './helpers';
+import { gotoApp, openDocument, statusBar, storedSchemaIds, teiDoc } from './helpers';
 
 // v0.5.2: an uploaded schema can be removed, and stays removed after a reload.
 test('removing an uploaded schema: document falls to "not loaded", gone after reload', async ({
@@ -38,7 +38,9 @@ test('removing an uploaded schema: document falls to "not loaded", gone after re
   await expect(bar).not.toContainText('TEI Lite (140)');
   await expect(manage).toHaveCount(0);
 
-  // The stored copy is gone too: nothing comes back after a reload.
+  // The stored copy is gone too: nothing comes back after a reload. (Wait for
+  // the delete to commit first — a reload aborts an unfinished transaction.)
+  await expect.poll(() => storedSchemaIds(page)).toEqual([]);
   await page.reload();
   await expect(bar).toContainText('TEI Lite (140)');
   // Give the restore of stored schemas time to run.
@@ -60,6 +62,7 @@ test('an uploaded schema that was NOT removed survives a reload', async ({ page 
     buffer: Buffer.from(readFileSync('src/schema/official/tei_lite.rng', 'utf8')),
   });
   await expect(statusBar(page)).toContainText('keepme (140)');
+  await expect.poll(() => storedSchemaIds(page)).toEqual(['custom_keepme']);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Manage uploaded schemas (1)' })).toBeVisible();
 });

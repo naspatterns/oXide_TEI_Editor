@@ -58,7 +58,7 @@ export const ChatInput = memo(function ChatInput({
         ref={textareaRef}
         className="chat-input"
         value={value}
-        onChange={e => setValue(e.target.value)}
+        onChange={(e) => setValue(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder={placeholder ?? t('ai.placeholderShort')}
         disabled={disabled}

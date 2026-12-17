@@ -43,12 +43,54 @@ export interface AppShortcut {
 }
 
 export const APP_SHORTCUTS: readonly AppShortcut[] = [
-  { command: 'newDocument', keys: 'Mod+N', description: 'New document (from a template)', section: 'file', eventKeys: ['n'], shift: false },
-  { command: 'newEmptyTab', keys: 'Mod+Shift+N', description: 'New empty tab', section: 'file', eventKeys: ['n'], shift: true },
-  { command: 'openFile', keys: 'Mod+O', description: 'Open file', section: 'file', eventKeys: ['o'], shift: false },
-  { command: 'save', keys: 'Mod+S', description: 'Save', section: 'file', eventKeys: ['s'], shift: false },
-  { command: 'saveAs', keys: 'Mod+Shift+S', description: 'Save as…', section: 'file', eventKeys: ['s'], shift: true },
-  { command: 'closeTab', keys: 'Mod+W', description: 'Close tab', section: 'file', eventKeys: ['w'], shift: false },
+  {
+    command: 'newDocument',
+    keys: 'Mod+N',
+    description: 'New document (from a template)',
+    section: 'file',
+    eventKeys: ['n'],
+    shift: false,
+  },
+  {
+    command: 'newEmptyTab',
+    keys: 'Mod+Shift+N',
+    description: 'New empty tab',
+    section: 'file',
+    eventKeys: ['n'],
+    shift: true,
+  },
+  {
+    command: 'openFile',
+    keys: 'Mod+O',
+    description: 'Open file',
+    section: 'file',
+    eventKeys: ['o'],
+    shift: false,
+  },
+  {
+    command: 'save',
+    keys: 'Mod+S',
+    description: 'Save',
+    section: 'file',
+    eventKeys: ['s'],
+    shift: false,
+  },
+  {
+    command: 'saveAs',
+    keys: 'Mod+Shift+S',
+    description: 'Save as…',
+    section: 'file',
+    eventKeys: ['s'],
+    shift: true,
+  },
+  {
+    command: 'closeTab',
+    keys: 'Mod+W',
+    description: 'Close tab',
+    section: 'file',
+    eventKeys: ['w'],
+    shift: false,
+  },
   {
     command: 'goToTab',
     keys: 'Mod+1 … Mod+8',
@@ -57,9 +99,30 @@ export const APP_SHORTCUTS: readonly AppShortcut[] = [
     eventKeys: ['1', '2', '3', '4', '5', '6', '7', '8'],
     shift: false,
   },
-  { command: 'commandPalette', keys: 'Mod+K', description: 'Command palette', section: 'view', eventKeys: ['k'], shift: false },
-  { command: 'commandPalette', keys: 'Mod+Shift+P', description: 'Command palette', section: 'view', eventKeys: ['p'], shift: true },
-  { command: 'toggleExplorer', keys: 'Mod+B', description: 'Show/hide the file explorer', section: 'view', eventKeys: ['b'], shift: false },
+  {
+    command: 'commandPalette',
+    keys: 'Mod+K',
+    description: 'Command palette',
+    section: 'view',
+    eventKeys: ['k'],
+    shift: false,
+  },
+  {
+    command: 'commandPalette',
+    keys: 'Mod+Shift+P',
+    description: 'Command palette',
+    section: 'view',
+    eventKeys: ['p'],
+    shift: true,
+  },
+  {
+    command: 'toggleExplorer',
+    keys: 'Mod+B',
+    description: 'Show/hide the file explorer',
+    section: 'view',
+    eventKeys: ['b'],
+    shift: false,
+  },
   {
     command: 'problems',
     keys: 'Mod+Shift+M',
@@ -110,7 +173,10 @@ function codeKey(code: string | undefined): string | null {
   return null;
 }
 
-export function matchAppShortcut(e: ShortcutEvent, isMac: boolean = IS_MAC_PLATFORM): ShortcutMatch | null {
+export function matchAppShortcut(
+  e: ShortcutEvent,
+  isMac: boolean = IS_MAC_PLATFORM,
+): ShortcutMatch | null {
   if (e.defaultPrevented) return null;
   // keyCode 229: the key went to an IME (some browsers report isComposing late).
   if (e.isComposing || e.keyCode === 229) return null;
@@ -130,8 +196,14 @@ export function matchAppShortcut(e: ShortcutEvent, isMac: boolean = IS_MAC_PLATF
 }
 
 /** The first shortcut of a command, for menus and the palette ("Ctrl+S"). */
-export function shortcutLabel(command: AppCommand, isMac: boolean = IS_MAC_PLATFORM): string | undefined {
-  return APP_SHORTCUTS.find((s) => s.command === command)?.keys.replace(/Mod/g, isMac ? 'Cmd' : 'Ctrl');
+export function shortcutLabel(
+  command: AppCommand,
+  isMac: boolean = IS_MAC_PLATFORM,
+): string | undefined {
+  return APP_SHORTCUTS.find((s) => s.command === command)?.keys.replace(
+    /Mod/g,
+    isMac ? 'Cmd' : 'Ctrl',
+  );
 }
 
 /**

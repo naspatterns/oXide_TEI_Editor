@@ -67,8 +67,8 @@ describe('applySwBuildData (#9)', () => {
 
   it('THROWS when the precache marker is missing (no silent shell-only SW) (#9)', () => {
     const noMarker = sw.replace(PRECACHE_MARKER, '');
-    expect(() =>
-      applySwBuildData(noMarker, { stamp: 's', precache: ['./assets/a.js'] }),
-    ).toThrow(/precache marker .* not found/);
+    expect(() => applySwBuildData(noMarker, { stamp: 's', precache: ['./assets/a.js'] })).toThrow(
+      /precache marker .* not found/,
+    );
   });
 });

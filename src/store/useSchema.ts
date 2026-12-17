@@ -67,7 +67,11 @@ export interface SchemaContextValue {
   /** Active Schematron project rules (app-level second validation layer) */
   schematron: SchematronSchema | null;
   /** Parse + activate a Schematron ruleset; throws on unusable input */
-  loadSchematron: (schXml: string, name: string, options?: SchematronParseOptions) => SchematronSchema;
+  loadSchematron: (
+    schXml: string,
+    name: string,
+    options?: SchematronParseOptions,
+  ) => SchematronSchema;
   /** Deactivate the Schematron ruleset */
   clearSchematron: () => void;
 }

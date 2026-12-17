@@ -39,9 +39,7 @@ function renderMarkdown(content: string): JSX.Element[] {
     while ((match = codeRegex.exec(text)) !== null) {
       if (match.index > lastIndex) {
         parts.push(
-          <span key={partKey++}>
-            {processTextFormatting(text.slice(lastIndex, match.index))}
-          </span>,
+          <span key={partKey++}>{processTextFormatting(text.slice(lastIndex, match.index))}</span>,
         );
       }
       parts.push(
@@ -53,11 +51,7 @@ function renderMarkdown(content: string): JSX.Element[] {
     }
 
     if (lastIndex < text.length) {
-      parts.push(
-        <span key={partKey}>
-          {processTextFormatting(text.slice(lastIndex))}
-        </span>,
-      );
+      parts.push(<span key={partKey}>{processTextFormatting(text.slice(lastIndex))}</span>);
     }
 
     return parts.length > 0 ? parts : [<span key={0}>{text}</span>];
@@ -144,10 +138,7 @@ function renderMarkdown(content: string): JSX.Element[] {
   return elements;
 }
 
-export const ChatMessage = memo(function ChatMessage({
-  message,
-  onCopyCode,
-}: ChatMessageProps) {
+export const ChatMessage = memo(function ChatMessage({ message, onCopyCode }: ChatMessageProps) {
   const t = useT();
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 
@@ -167,9 +158,7 @@ export const ChatMessage = memo(function ChatMessage({
 
   return (
     <div className={`chat-message ${isUser ? 'user' : 'assistant'}`}>
-      <div className="message-avatar">
-        {isUser ? '👤' : '🤖'}
-      </div>
+      <div className="message-avatar">{isUser ? '👤' : '🤖'}</div>
       <div className="message-content">
         {isStreaming ? (
           <div className="message-streaming">
@@ -181,18 +170,16 @@ export const ChatMessage = memo(function ChatMessage({
           </div>
         ) : (
           <>
-            <div className="message-text">
-              {renderMarkdown(message.content)}
-            </div>
+            <div className="message-text">{renderMarkdown(message.content)}</div>
 
             {/* Demo answers never change the document (v0.6.3): no Apply
                 buttons — the suggested XML can only be copied. */}
-            {message.actions?.some(a => a.payload.xml) && (
+            {message.actions?.some((a) => a.payload.xml) && (
               <div className="message-actions">
                 <button
                   className={`action-button copy ${copiedIndex === 0 ? 'copied' : ''}`}
                   onClick={() => {
-                    const xml = message.actions?.find(a => a.payload.xml)?.payload.xml;
+                    const xml = message.actions?.find((a) => a.payload.xml)?.payload.xml;
                     if (xml) handleCopy(xml, 0);
                   }}
                 >

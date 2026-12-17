@@ -4,7 +4,12 @@ import type { EditorView } from '@codemirror/view';
 import type { SchemaInfo } from '../../types/schema';
 import type { ValidationError } from '../../types/schema';
 import { validateXml } from '../../schema/xmlValidator';
-import { isSchematronReady, prepareSchematron, validateSchematron, type SchematronSchema } from '../../schema/schematron';
+import {
+  isSchematronReady,
+  prepareSchematron,
+  validateSchematron,
+  type SchematronSchema,
+} from '../../schema/schematron';
 import { getActiveEmbeddedRules } from '../../schema/schemaQuery';
 
 /**

@@ -11,9 +11,7 @@ import type { IAIProvider } from './types';
 import { mockProvider } from './mock';
 
 /** Provider registry */
-const providers: Map<AIProvider, IAIProvider> = new Map([
-  ['mock', mockProvider],
-]);
+const providers: Map<AIProvider, IAIProvider> = new Map([['mock', mockProvider]]);
 
 /**
  * Get a provider by ID.
@@ -22,20 +20,3 @@ const providers: Map<AIProvider, IAIProvider> = new Map([
 export function getProvider(id: AIProvider): IAIProvider {
   return providers.get(id) ?? mockProvider;
 }
-
-/**
- * Get all available providers.
- */
-export function getAvailableProviders(): IAIProvider[] {
-  return Array.from(providers.values()).filter(p => p.isAvailable());
-}
-
-/**
- * Check if a provider is available.
- */
-export function isProviderAvailable(id: AIProvider): boolean {
-  const provider = providers.get(id);
-  return provider?.isAvailable() ?? false;
-}
-
-export type { IAIProvider, ChatOptions } from './types';

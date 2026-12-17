@@ -87,7 +87,11 @@ export interface StoredSchemaRef {
 }
 
 export type SaveStoredSchemaResult =
-  | { stored: true; /** Records dropped to stay within MAX_STORED_SCHEMAS. */ evicted: StoredSchemaRef[] }
+  | {
+      stored: true;
+      /** Records dropped to stay within MAX_STORED_SCHEMAS. */
+      evicted: StoredSchemaRef[];
+    }
   | { stored: false; reason: 'too-large' | 'storage'; evicted: [] };
 
 function refOf(record: StoredSchema): StoredSchemaRef {
@@ -116,8 +120,11 @@ function enqueueWrite<T>(write: () => Promise<T>): Promise<T> {
  * was stored, and which older schemas were dropped to make room — the caller
  * tells the user (v0.6.3; both used to be silent).
  */
-export async function saveStoredSchema(record: Omit<StoredSchema, 'savedAt'>): Promise<SaveStoredSchemaResult> {
-  if (storedSchemaSize(record) > MAX_SOURCE_LENGTH) return { stored: false, reason: 'too-large', evicted: [] };
+export async function saveStoredSchema(
+  record: Omit<StoredSchema, 'savedAt'>,
+): Promise<SaveStoredSchemaResult> {
+  if (storedSchemaSize(record) > MAX_SOURCE_LENGTH)
+    return { stored: false, reason: 'too-large', evicted: [] };
   return enqueueWrite(async (): Promise<SaveStoredSchemaResult> => {
     let evicted: StoredSchemaRef[] = [];
     try {

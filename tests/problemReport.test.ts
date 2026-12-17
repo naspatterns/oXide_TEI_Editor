@@ -124,13 +124,22 @@ describe('problem report', () => {
       document: {
         content: '<a/>',
         errors: [
-          { line: 1, column: 1, message: '[Schematron] 2 checks of “SECRET-RULESET-NAME” could not be evaluated', severity: 'warning', notice: 'skipped', checks: 2 },
+          {
+            line: 1,
+            column: 1,
+            message: '[Schematron] 2 checks of “SECRET-RULESET-NAME” could not be evaluated',
+            severity: 'warning',
+            notice: 'skipped',
+            checks: 2,
+          },
           { line: 1, column: 1, message: '[Schematron] b', severity: 'error' },
         ],
       },
       openTabs: 1,
     });
-    expect(report).toContain(`- Project Schematron rules: ${formatRuleSetCounts(summarizeSchematron(rules))}; XPath 1.0`);
+    expect(report).toContain(
+      `- Project Schematron rules: ${formatRuleSetCounts(summarizeSchematron(rules))}; XPath 1.0`,
+    );
     expect(report).toContain('1 active · 2 skipped');
     expect(report).toContain('- Diagnostics: 1 error, 0 warnings');
     expect(report).toContain('- Schematron checks not evaluated on this document: 2');

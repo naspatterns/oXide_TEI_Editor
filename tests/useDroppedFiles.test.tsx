@@ -13,7 +13,9 @@ const intake = vi.hoisted(() => ({
   openDroppedFiles: vi.fn(() => ({ opened: 0, lastOpened: '' })),
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
-vi.mock('../src/components/SchemaIntake/useSchemaIntake', () => ({ useSchemaIntake: () => intake }));
+vi.mock('../src/components/SchemaIntake/useSchemaIntake', () => ({
+  useSchemaIntake: () => intake,
+}));
 vi.mock('../src/components/Toast/useToast', () => ({ useToast: () => toast }));
 
 beforeEach(() => {
@@ -25,7 +27,8 @@ describe('useDroppedFiles', () => {
     intake.openDroppedFiles.mockReturnValue({ opened: 1, lastOpened: 'a.xml' });
     const { result } = renderHook(() => useDroppedFiles());
     // jsdom's File has no text(): stand-ins with the same surface
-    const file = (name: string, text: string) => ({ name, text: async () => text }) as unknown as File;
+    const file = (name: string, text: string) =>
+      ({ name, text: async () => text }) as unknown as File;
     await result.current({ files: [file('a.xml', '<a/>'), file('notes.txt', 'x')] });
     expect(intake.openDroppedFiles).toHaveBeenCalledWith([{ content: '<a/>', fileName: 'a.xml' }]);
     expect(toast.success).toHaveBeenCalledWith('Opened a.xml');

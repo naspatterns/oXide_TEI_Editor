@@ -19,16 +19,38 @@ interface Props {
 const USAGE_STORAGE_KEY = 'oxide-tag-usage';
 
 // 메뉴 레이아웃 상수
-const MENU_WIDTH = 280;   // 메뉴 너비 (px)
-const MENU_HEIGHT = 350;  // 메뉴 높이 (px)
-const MENU_PADDING = 8;   // 화면 경계로부터 여백 (px)
-const MAX_VISIBLE_TAGS = 50;  // 한 번에 표시할 최대 태그 수
+const MENU_WIDTH = 280; // 메뉴 너비 (px)
+const MENU_HEIGHT = 350; // 메뉴 높이 (px)
+const MENU_PADDING = 8; // 화면 경계로부터 여백 (px)
+const MAX_VISIBLE_TAGS = 50; // 한 번에 표시할 최대 태그 수
 
 // Default weights for common inline tags (used as fallback)
 const DEFAULT_INLINE_TAGS = new Set([
-  'hi', 'emph', 'name', 'persName', 'placeName', 'orgName', 'date', 'title',
-  'foreign', 'q', 'note', 'del', 'add', 'unclear', 'ref', 'rs', 'term', 'gloss',
-  'mentioned', 'soCalled', 'supplied', 'gap', 'abbr', 'expan', 'choice',
+  'hi',
+  'emph',
+  'name',
+  'persName',
+  'placeName',
+  'orgName',
+  'date',
+  'title',
+  'foreign',
+  'q',
+  'note',
+  'del',
+  'add',
+  'unclear',
+  'ref',
+  'rs',
+  'term',
+  'gloss',
+  'mentioned',
+  'soCalled',
+  'supplied',
+  'gap',
+  'abbr',
+  'expan',
+  'choice',
 ]);
 
 interface TagUsage {
@@ -104,22 +126,19 @@ export function QuickTagMenu({ position, selectedText, onSelectTag, onClose, onE
   // 사용 빈도 데이터 로드 (메뉴 표시될 때마다 갱신)
   // position이 null → 값으로 변경될 때 최신 데이터 로드
   const isOpen = Boolean(position);
-  const usageData = useMemo(
-    () => (isOpen ? loadUsageData() : {}),
-    [isOpen]
-  );
+  const usageData = useMemo(() => (isOpen ? loadUsageData() : {}), [isOpen]);
 
   // Build tag list from schema, sorted by usage
   const allTags = useMemo(() => {
     if (!schema) return [];
 
     return schema.elements
-      .map(element => {
-        const requiredAttrs = element.attributes?.filter(a => a.required) ?? [];
+      .map((element) => {
+        const requiredAttrs = element.attributes?.filter((a) => a.required) ?? [];
         return {
           name: element.name,
           doc: element.documentation || '',
-          requiredAttrs: requiredAttrs.map(a => a.name),
+          requiredAttrs: requiredAttrs.map((a) => a.name),
         };
       })
       .sort((a, b) => {
@@ -136,9 +155,9 @@ export function QuickTagMenu({ position, selectedText, onSelectTag, onClose, onE
     if (!filter) return allTags;
 
     const lowerFilter = filter.toLowerCase();
-    return allTags.filter(tag =>
-      tag.name.toLowerCase().includes(lowerFilter) ||
-      tag.doc.toLowerCase().includes(lowerFilter)
+    return allTags.filter(
+      (tag) =>
+        tag.name.toLowerCase().includes(lowerFilter) || tag.doc.toLowerCase().includes(lowerFilter),
     );
   }, [allTags, filter]);
 
@@ -163,42 +182,48 @@ export function QuickTagMenu({ position, selectedText, onSelectTag, onClose, onE
     };
   }, [onClose]);
 
-  const handleTagClick = useCallback((tagName: string) => {
-    recordTagUsage(tagName);
-    onSelectTag(tagName);
-    onClose();
-  }, [onSelectTag, onClose]);
+  const handleTagClick = useCallback(
+    (tagName: string) => {
+      recordTagUsage(tagName);
+      onSelectTag(tagName);
+      onClose();
+    },
+    [onSelectTag, onClose],
+  );
 
   // Shared navigation logic for both the input's onKeyDown and the
   // document-level listener. Returns true when the key was handled.
-  const handleNavigationKey = useCallback((key: string, shiftKey: boolean): boolean => {
-    switch (key) {
-      case 'ArrowDown':
-        setSelectedIndex(prev => Math.min(prev + 1, filteredTags.length - 1));
-        return true;
-      case 'ArrowUp':
-        setSelectedIndex(prev => Math.max(prev - 1, 0));
-        return true;
-      case 'Enter':
-        if (filteredTags.length > 0 && selectedIndex < filteredTags.length) {
-          handleTagClick(filteredTags[selectedIndex].name);
-        } else if (filter && filter.match(/^[a-zA-Z_][\w.:_-]*$/)) {
-          // Valid XML tag name - use custom tag
-          handleTagClick(filter);
-        }
-        return true;
-      case 'Tab':
-        // Tab cycles through options
-        if (shiftKey) {
-          setSelectedIndex(prev => (prev - 1 + filteredTags.length) % filteredTags.length);
-        } else {
-          setSelectedIndex(prev => (prev + 1) % filteredTags.length);
-        }
-        return true;
-      default:
-        return false;
-    }
-  }, [filter, filteredTags, selectedIndex, handleTagClick]);
+  const handleNavigationKey = useCallback(
+    (key: string, shiftKey: boolean): boolean => {
+      switch (key) {
+        case 'ArrowDown':
+          setSelectedIndex((prev) => Math.min(prev + 1, filteredTags.length - 1));
+          return true;
+        case 'ArrowUp':
+          setSelectedIndex((prev) => Math.max(prev - 1, 0));
+          return true;
+        case 'Enter':
+          if (filteredTags.length > 0 && selectedIndex < filteredTags.length) {
+            handleTagClick(filteredTags[selectedIndex].name);
+          } else if (filter && filter.match(/^[a-zA-Z_][\w.:_-]*$/)) {
+            // Valid XML tag name - use custom tag
+            handleTagClick(filter);
+          }
+          return true;
+        case 'Tab':
+          // Tab cycles through options
+          if (shiftKey) {
+            setSelectedIndex((prev) => (prev - 1 + filteredTags.length) % filteredTags.length);
+          } else {
+            setSelectedIndex((prev) => (prev + 1) % filteredTags.length);
+          }
+          return true;
+        default:
+          return false;
+      }
+    },
+    [filter, filteredTags, selectedIndex, handleTagClick],
+  );
 
   // Copy the editor's selected text to the clipboard. With the filter input
   // focused (see the focus effect below), a bare Ctrl/Cmd+C would copy the
@@ -271,22 +296,25 @@ export function QuickTagMenu({ position, selectedText, onSelectTag, onClose, onE
     }
   }, [selectedIndex]);
 
-  const handleInputKeyDown = useCallback((e: React.KeyboardEvent) => {
-    // Never act on keystrokes that are part of an in-progress IME
-    // composition — let the input compose normally. (Escape is owned by the
-    // document-level handler so it fires regardless of which element has
-    // focus, and without double-firing here.)
-    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+  const handleInputKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      // Never act on keystrokes that are part of an in-progress IME
+      // composition — let the input compose normally. (Escape is owned by the
+      // document-level handler so it fires regardless of which element has
+      // focus, and without double-firing here.)
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
 
-    if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
-      e.preventDefault();
-      copySelection();
-      return;
-    }
-    if (handleNavigationKey(e.key, e.shiftKey)) {
-      e.preventDefault();
-    }
-  }, [handleNavigationKey, copySelection]);
+      if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
+        e.preventDefault();
+        copySelection();
+        return;
+      }
+      if (handleNavigationKey(e.key, e.shiftKey)) {
+        e.preventDefault();
+      }
+    },
+    [handleNavigationKey, copySelection],
+  );
 
   if (!position) return null;
 
@@ -303,9 +331,7 @@ export function QuickTagMenu({ position, selectedText, onSelectTag, onClose, onE
   }
 
   // Truncate selected text for display
-  const displayText = selectedText.length > 20
-    ? selectedText.slice(0, 20) + '...'
-    : selectedText;
+  const displayText = selectedText.length > 20 ? selectedText.slice(0, 20) + '...' : selectedText;
 
   // Show count info
   const tagCountInfo = filter
@@ -313,11 +339,7 @@ export function QuickTagMenu({ position, selectedText, onSelectTag, onClose, onE
     : `${allTags.length} tags`;
 
   return (
-    <div
-      ref={menuRef}
-      className="quick-tag-menu"
-      style={{ left, top }}
-    >
+    <div ref={menuRef} className="quick-tag-menu" style={{ left, top }}>
       <div className="quick-tag-header">
         <span className="quick-tag-title">Wrap with tag</span>
         <span className="quick-tag-selection">"{displayText}"</span>
@@ -347,11 +369,18 @@ export function QuickTagMenu({ position, selectedText, onSelectTag, onClose, onE
               className={`quick-tag-item ${isSelected ? 'selected' : ''}`}
               onClick={() => handleTagClick(tag.name)}
               onMouseEnter={() => setSelectedIndex(index)}
-              title={tag.requiredAttrs.length > 0 ? `Required: @${tag.requiredAttrs.join(', @')}` : undefined}
+              title={
+                tag.requiredAttrs.length > 0
+                  ? `Required: @${tag.requiredAttrs.join(', @')}`
+                  : undefined
+              }
             >
               <span className="quick-tag-name">&lt;{tag.name}&gt;</span>
               {tag.requiredAttrs.length > 0 && (
-                <span className="quick-tag-required" title={`Required: @${tag.requiredAttrs.join(', @')}`}>
+                <span
+                  className="quick-tag-required"
+                  title={`Required: @${tag.requiredAttrs.join(', @')}`}
+                >
                   @{tag.requiredAttrs.length}
                 </span>
               )}
@@ -360,17 +389,13 @@ export function QuickTagMenu({ position, selectedText, onSelectTag, onClose, onE
                   {tag.doc.length > 25 ? tag.doc.slice(0, 25) + '...' : tag.doc}
                 </span>
               )}
-              {usage && usage.count > 0 && (
-                <span className="quick-tag-usage">×{usage.count}</span>
-              )}
+              {usage && usage.count > 0 && <span className="quick-tag-usage">×{usage.count}</span>}
             </button>
           );
         })}
 
         {filteredTags.length === 0 && filter && (
-          <div className="quick-tag-custom">
-            Press Enter to wrap with &lt;{filter}&gt;
-          </div>
+          <div className="quick-tag-custom">Press Enter to wrap with &lt;{filter}&gt;</div>
         )}
 
         {filteredTags.length > MAX_VISIBLE_TAGS && (

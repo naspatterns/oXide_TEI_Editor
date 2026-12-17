@@ -78,13 +78,16 @@ export function MenuBar({ menus }: MenuBarProps) {
   }, [isOpen, openMenuIndex]);
 
   // Get actionable items (non-divider, non-disabled) for keyboard nav
-  const getActionableIndices = useCallback((menuIndex: number): number[] => {
-    if (menuIndex < 0 || menuIndex >= menus.length) return [];
-    return menus[menuIndex].items
-      .map((item, i) => ({ item, i }))
-      .filter(({ item }) => !item.divider && !item.disabled)
-      .map(({ i }) => i);
-  }, [menus]);
+  const getActionableIndices = useCallback(
+    (menuIndex: number): number[] => {
+      if (menuIndex < 0 || menuIndex >= menus.length) return [];
+      return menus[menuIndex].items
+        .map((item, i) => ({ item, i }))
+        .filter(({ item }) => !item.divider && !item.disabled)
+        .map(({ i }) => i);
+    },
+    [menus],
+  );
 
   // Keyboard navigation when menu is open
   useEffect(() => {
@@ -134,7 +137,9 @@ export function MenuBar({ menus }: MenuBarProps) {
           e.preventDefault();
           e.stopPropagation();
           if (actionable.length === 0) return;
-          setSelectedItemIndex(e.key === 'Home' ? actionable[0] : actionable[actionable.length - 1]);
+          setSelectedItemIndex(
+            e.key === 'Home' ? actionable[0] : actionable[actionable.length - 1],
+          );
           break;
         }
         case ' ':
@@ -184,7 +189,9 @@ export function MenuBar({ menus }: MenuBarProps) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         setOpenMenuIndex(index);
-        setSelectedItemIndex((e.key === 'ArrowDown' ? actionable[0] : actionable[actionable.length - 1]) ?? -1);
+        setSelectedItemIndex(
+          (e.key === 'ArrowDown' ? actionable[0] : actionable[actionable.length - 1]) ?? -1,
+        );
       } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         e.preventDefault();
         const next = (index + (e.key === 'ArrowRight' ? 1 : -1) + menus.length) % menus.length;
@@ -194,22 +201,28 @@ export function MenuBar({ menus }: MenuBarProps) {
     [isOpen, getActionableIndices, menus.length],
   );
 
-  const handleMenuClick = useCallback((index: number) => {
-    if (openMenuIndex === index) {
-      setOpenMenuIndex(null);
-      setSelectedItemIndex(-1);
-    } else {
-      setOpenMenuIndex(index);
-      setSelectedItemIndex(-1);
-    }
-  }, [openMenuIndex]);
+  const handleMenuClick = useCallback(
+    (index: number) => {
+      if (openMenuIndex === index) {
+        setOpenMenuIndex(null);
+        setSelectedItemIndex(-1);
+      } else {
+        setOpenMenuIndex(index);
+        setSelectedItemIndex(-1);
+      }
+    },
+    [openMenuIndex],
+  );
 
-  const handleMenuHover = useCallback((index: number) => {
-    if (isOpen && openMenuIndex !== index) {
-      setOpenMenuIndex(index);
-      setSelectedItemIndex(-1);
-    }
-  }, [isOpen, openMenuIndex]);
+  const handleMenuHover = useCallback(
+    (index: number) => {
+      if (isOpen && openMenuIndex !== index) {
+        setOpenMenuIndex(index);
+        setSelectedItemIndex(-1);
+      }
+    },
+    [isOpen, openMenuIndex],
+  );
 
   const handleItemClick = useCallback((item: MenuItem) => {
     if (item.disabled || item.divider || !item.action) return;
@@ -239,7 +252,9 @@ export function MenuBar({ menus }: MenuBarProps) {
             onClick={() => handleMenuClick(menuIndex)}
             onMouseEnter={() => handleMenuHover(menuIndex)}
             onKeyDown={(e) => handleTriggerKeyDown(e, menuIndex)}
-            ref={(el) => { triggerRefs.current[menuIndex] = el; }}
+            ref={(el) => {
+              triggerRefs.current[menuIndex] = el;
+            }}
             role="menuitem"
             aria-haspopup="menu"
             aria-expanded={openMenuIndex === menuIndex}
@@ -250,18 +265,30 @@ export function MenuBar({ menus }: MenuBarProps) {
           {openMenuIndex === menuIndex && (
             <div
               className="menubar-dropdown"
-              ref={(el) => { dropdownRefs.current[menuIndex] = el; }}
+              ref={(el) => {
+                dropdownRefs.current[menuIndex] = el;
+              }}
               role="menu"
               aria-label={menu.label}
             >
               {menu.items.map((item, itemIndex) =>
                 item.divider ? (
-                  <div key={`div-${itemIndex}`} className="menubar-dropdown-divider" role="separator" />
+                  <div
+                    key={`div-${itemIndex}`}
+                    className="menubar-dropdown-divider"
+                    role="separator"
+                  />
                 ) : (
                   <div
                     key={item.label}
                     className={`menubar-dropdown-item${selectedItemIndex === itemIndex ? ' selected' : ''}${item.disabled ? ' disabled' : ''}`}
-                    role={item.checked === undefined ? 'menuitem' : item.radio ? 'menuitemradio' : 'menuitemcheckbox'}
+                    role={
+                      item.checked === undefined
+                        ? 'menuitem'
+                        : item.radio
+                          ? 'menuitemradio'
+                          : 'menuitemcheckbox'
+                    }
                     aria-checked={item.checked}
                     tabIndex={-1}
                     aria-disabled={item.disabled}
@@ -276,10 +303,12 @@ export function MenuBar({ menus }: MenuBarProps) {
                     )}
                     <span className="menubar-dropdown-label">{item.label}</span>
                     {item.shortcut && (
-                      <span className="menubar-dropdown-shortcut">{formatShortcut(item.shortcut)}</span>
+                      <span className="menubar-dropdown-shortcut">
+                        {formatShortcut(item.shortcut)}
+                      </span>
                     )}
                   </div>
-                )
+                ),
               )}
             </div>
           )}

@@ -24,12 +24,7 @@ function classesFor(lines: string[]): Array<string | null> {
 
 describe('indentClassForLine (via a full-document walk)', () => {
   it('indents lines inside a paragraph tag by that tag width, not the tag lines', () => {
-    const classes = classesFor([
-      '<lg>',
-      '  <l>a</l>',
-      '  <l>b</l>',
-      '</lg>',
-    ]);
+    const classes = classesFor(['<lg>', '  <l>a</l>', '  <l>b</l>', '</lg>']);
     expect(classes).toEqual([
       null, // <lg> open line — not indented
       'cm-indent-4ch', // inside <lg>
@@ -47,21 +42,14 @@ describe('indentClassForLine (via a full-document walk)', () => {
 
   it('uses the INNERMOST open paragraph tag when nested', () => {
     const classes = classesFor([
-      '<quote>',   // open quote
-      '<p>',       // open p (starts with open → not indented)
-      'inner',     // inside p → 3ch
-      '</p>',      // close p
-      'outer',     // back inside quote → 7ch
+      '<quote>', // open quote
+      '<p>', // open p (starts with open → not indented)
+      'inner', // inside p → 3ch
+      '</p>', // close p
+      'outer', // back inside quote → 7ch
       '</quote>',
     ]);
-    expect(classes).toEqual([
-      null,
-      null,
-      'cm-indent-3ch',
-      null,
-      'cm-indent-7ch',
-      null,
-    ]);
+    expect(classes).toEqual([null, null, 'cm-indent-3ch', null, 'cm-indent-7ch', null]);
   });
 
   it('does not indent when no paragraph tag is open', () => {
@@ -71,8 +59,8 @@ describe('indentClassForLine (via a full-document walk)', () => {
   it('ignores self-closing paragraph tags (they open nothing)', () => {
     const classes = classesFor([
       '<body>',
-      '  <p/>',      // self-closing — does not open
-      '  next',      // still no open paragraph → not indented
+      '  <p/>', // self-closing — does not open
+      '  next', // still no open paragraph → not indented
       '</body>',
     ]);
     expect(classes).toEqual([null, null, null, null]);

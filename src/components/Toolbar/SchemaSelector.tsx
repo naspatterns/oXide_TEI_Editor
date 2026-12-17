@@ -7,7 +7,11 @@ import { useSchemaIntake } from '../SchemaIntake/useSchemaIntake';
 import { Tooltip } from '../Tooltip/Tooltip';
 import { ConfirmDialog } from '../FileDialog/ConfirmDialog';
 import { CustomSchemasDialog } from './CustomSchemasDialog';
-import { detectSchemaIdFromContent, schemaHrefForDocument, xmlModelDeclarationEdit } from '../../utils/schemaDetector';
+import {
+  detectSchemaIdFromContent,
+  schemaHrefForDocument,
+  xmlModelDeclarationEdit,
+} from '../../utils/schemaDetector';
 
 /** What the removal confirmation needs — a loaded or an unrestored schema. */
 interface RemovableSchema {
@@ -47,7 +51,8 @@ export function SchemaSelector() {
   const activeSchema = schemasById[activeSchemaId] ?? null;
 
   const customSchemaIds = Object.keys(schemasById).filter((id) => !availableSchemas.includes(id));
-  const isMissing = !availableSchemas.includes(activeSchemaId) && !customSchemaIds.includes(activeSchemaId);
+  const isMissing =
+    !availableSchemas.includes(activeSchemaId) && !customSchemaIds.includes(activeSchemaId);
   // Stored schemas are still being restored right after start (v0.6.3).
   const isRestoring = isMissing && !customSchemasRestored;
 
@@ -79,7 +84,8 @@ export function SchemaSelector() {
     setPendingRemoval(null);
     // Back to the list while anything is left in it.
     setManagerOpen(
-      customSchemaIds.some((other) => other !== id) || unrestoredSchemas.some((other) => other.id !== id),
+      customSchemaIds.some((other) => other !== id) ||
+        unrestoredSchemas.some((other) => other.id !== id),
     );
   };
 
@@ -147,7 +153,10 @@ export function SchemaSelector() {
         )}
       </select>
       <Tooltip content="Load a RELAX NG schema file (.rng) for this document — you can also drop the file onto the editor">
-        <button className={isMissing && !isRestoring ? 'toolbar-btn-attention' : undefined} onClick={pickSchemaFile}>
+        <button
+          className={isMissing && !isRestoring ? 'toolbar-btn-attention' : undefined}
+          onClick={pickSchemaFile}
+        >
           Load…
         </button>
       </Tooltip>
