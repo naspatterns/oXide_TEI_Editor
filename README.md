@@ -60,6 +60,7 @@ npm run dev
 | ----------------------- | --------------------------------- |
 | `npm run dev`           | Development server                |
 | `npm run build`         | Production build                  |
+| `npm run build:lib`     | Node library + `oxide-validate`   |
 | `npm run test:run`      | Run tests once                    |
 | `npm run test`          | Run tests in watch mode           |
 | `npm run test:coverage` | Run tests with v8 coverage report |
@@ -99,6 +100,73 @@ Supported: `pattern` / `rule` / `assert` / `report`, `let` at every level, abstr
 **Nothing is guessed.** A rule that cannot be evaluated with certainty — an undefined variable, a function the engine does not have, a missing include file, a pattern outside the active phase — is skipped and listed, never reported as an error. The status bar shows _Schematron: N active · M skipped_; click it for the list of skipped rules and their reasons. A check that fails with a runtime error on one document (for example `xs:integer(@n)` on a non-number) is counted as "not evaluated here" for that document.
 
 Licences of bundled third-party code: [THIRD-PARTY-NOTICES.txt](public/THIRD-PARTY-NOTICES.txt).
+
+## Using the validator outside the editor
+
+The checks the editor runs — the RELAX NG grammar (the official TEI All / TEI Lite grammars or your own schema), the Schematron rules embedded in the schema, extra Schematron rule sets and the reference warnings — are also available as a Node.js library and as a command-line tool, `oxide-validate`, for scripts and continuous integration. They give the same diagnostics as the editor. Nothing is fetched from the network.
+
+Requires Node.js 22 (22.12 or later) or 24+. The package is not on npm yet; build it from a checkout:
+
+```bash
+npm ci
+npm run build:lib          # → dist-lib/ (ES modules + type declarations)
+node dist-lib/cli.js --help
+npm link                   # optional: puts oxide-validate on your PATH
+```
+
+### Command line
+
+```bash
+oxide-validate corpus/                                  # every .xml / .tei below the folder
+oxide-validate 'texts/**/*.xml' --format json --output report.json
+oxide-validate --schema tei_all --schematron house-rules.sch letters/*.xml
+oxide-validate --schema project.rng --format sarif --output oxide.sarif corpus/
+```
+
+Each document is checked against its own `<?xml-model?>` declaration: a relative `href` is read from disk next to the document (with the files it includes), the official TEI URLs mean the built-in TEI All / TEI Lite, and any other absolute URL is reported as unavailable — never downloaded. A document that declares nothing is checked against TEI Lite and reported as _assumed_, as in the editor. `--schema` (`tei_all`, `tei_lite` or a `.rng` file) uses one schema for every document.
+
+Output formats: `text` (default; `path:line:column: severity: message [source]`, one line per diagnostic), `json` (described by [schemas/oxide-validate-report-1.schema.json](schemas/oxide-validate-report-1.schema.json), `"version": 1`) and `sarif` (SARIF 2.1.0, for GitHub code scanning and other viewers). Columns count UTF-16 code units, as the editor does. Other options: `--schematron <file>` (repeatable), `--no-embedded-rules`, `--no-references`, `--quiet` (errors only), `--max-warnings <n>`, `--min-level <level>`; see `oxide-validate --help`.
+
+| Exit status | Meaning                                                                                                                                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0           | Every file is valid and was checked at the `--min-level` (default `full`: against a compiled grammar)                                                                                                        |
+| 1           | Problems: an error, or warnings beyond what `--max-warnings` allows (by default any validity warning; reference warnings only count with `--max-warnings`)                                                   |
+| 2           | Usage or I/O error: a bad option, no input, an unreadable file, schema or rule set                                                                                                                           |
+| 3           | No problem found, but some file was checked below `--min-level`: _limited_ (its grammar or its entities could not be used), _basic_ (the schema has no usable grammar) or _none_ (no schema could be loaded) |
+
+When several apply, the first in the order 2, 1, 3 wins.
+
+### Library
+
+```js
+import {
+  loadBuiltinSchema,
+  loadRelaxNgSchema,
+  loadSchematron,
+  validateDocument,
+  validatePaths,
+  diskFileResolver,
+} from 'oxide-tei-editor'; // or './dist-lib/index.js'
+import { readFile } from 'node:fs/promises';
+
+const teiAll = await loadBuiltinSchema('tei_all');
+const result = await validateDocument(await readFile('letter.xml', 'utf8'), { schema: teiAll });
+// { valid, wellFormed, checkingLevel: 'full' | 'limited' | 'basic' | 'none',
+//   errorCount, warningCount, referenceWarningCount, skippedChecks,
+//   diagnostics: [{ severity, source, message, line, column, … }] }
+
+const project = await loadRelaxNgSchema(await readFile('schema/project.rng', 'utf8'), {
+  path: 'project.rng',
+  resolve: diskFileResolver('schema/project.rng'), // reads the files it <include>s
+});
+const rules = await loadSchematron(await readFile('house.sch', 'utf8'), {
+  path: 'house.sch',
+  resolve: diskFileResolver('house.sch'),
+});
+const { files } = await validatePaths(['a.xml', 'b.xml'], { schematron: rules });
+```
+
+`source` says what produced a diagnostic: `well-formedness`, `relaxng`, `schematron`, `reference` (advisory pointer warnings) or `checker` (a note about the check itself). Entries with a `notice` are notes, not problems in the document. `validateFiles()` takes any `{ path, read() }` inputs and a `resolveSchemaFile` callback, for files that are not on disk. The types are in `dist-lib/types/`.
 
 ## Changelog
 

@@ -34,7 +34,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
@@ -70,7 +70,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install dependencies
@@ -84,3 +84,90 @@ jobs:
 
       - name: End-to-end tests
         run: npm run test:e2e
+
+  # v0.9.0: the validator outside the editor. Builds the library + bin
+  # (npm run build:lib → dist-lib/) on the oldest supported Node and the
+  # current one, runs the BUILT oxide-validate on the committed fixtures in
+  # the three formats and checks every exit status, then runs the CLI and
+  # library tests against that build (JSON and SARIF reports validated
+  # against their schemas). The Windows leg (paths, CRLF, cmd-style globs)
+  # is marked experimental until it has passed once.
+  cli:
+    name: CLI (${{ matrix.os }}, Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    continue-on-error: ${{ matrix.os == 'windows-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, node: '22.12.0' }
+          - { os: ubuntu-latest, node: '24' }
+          - { os: windows-latest, node: '24' }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build library and CLI
+        run: npm run build:lib
+
+      - name: oxide-validate on the fixtures (exit statuses, three formats)
+        run: |
+          set -euo pipefail
+          OUT="${RUNNER_TEMP}/oxide-cli"
+          mkdir -p "$OUT"
+          check() {
+            local want=$1; shift
+            set +e
+            node dist-lib/cli.js "$@" > "$OUT/stdout.txt" 2> "$OUT/stderr.txt"
+            local got=$?
+            set -e
+            if [ "$got" != "$want" ]; then
+              echo "::error::oxide-validate $* exited with $got, expected $want"
+              cat "$OUT/stdout.txt" "$OUT/stderr.txt"
+              exit 1
+            fi
+            echo "ok ($got): oxide-validate $*"
+          }
+          POEM=tests/fixtures/rng-multi/poem.rng
+          # xmllint --relaxng: valid.xml valid, every other rng-multi doc invalid.
+          check 0 --schema "$POEM" tests/fixtures/rng-multi/docs/valid.xml
+          check 1 --schema "$POEM" tests/fixtures/rng-multi/docs/bad-type.xml
+          check 0 --schema tests/fixtures/rng-idref/ids.rng tests/fixtures/rng-idref/valid.xml
+          for format in text json sarif; do
+            check 1 --schema "$POEM" --format "$format" --output "$OUT/report.$format" 'tests/fixtures/rng-multi/docs/*.xml'
+            test -s "$OUT/report.$format"
+          done
+          node -e "const r=require(process.argv[1]); if (r.version!==1||r.summary.files!==7||r.summary.valid!==1) process.exit(1)" "$OUT/report.json"
+          node -e "const r=require(process.argv[1]); if (r.version!=='2.1.0'||!r.runs[0].results.length) process.exit(1)" "$OUT/report.sarif"
+          # Schematron fixtures: with includes, XPath 2.0.
+          check 0 --schematron tests/fixtures/schematron/include/rules.sch --min-level none tests/fixtures/schematron/include/valid.xml
+          check 1 --schematron tests/fixtures/schematron/include/rules.sch --min-level none tests/fixtures/schematron/include/invalid.xml
+          check 1 --schematron tests/fixtures/schematron/xpath2/rules.sch --min-level none tests/fixtures/schematron/xpath2/invalid.xml
+          # A schema that is never fetched: no problem, but not fully checked.
+          printf '<?xml-model href="https://example.org/x.rng" schematypens="http://relaxng.org/ns/structure/1.0"?>\r\n<doc/>\r\n' > "$OUT/remote.xml"
+          check 3 "$OUT/remote.xml"
+          check 0 --min-level none "$OUT/remote.xml"
+          # Usage and I/O errors.
+          check 2 --format yaml tests/fixtures/rng-multi/docs/valid.xml
+          check 2 does-not-exist.xml
+          check 2 --schema does-not-exist.rng tests/fixtures/rng-multi/docs/valid.xml
+          check 0 --version
+          check 0 --help
+
+      - name: CLI and library tests against the build
+        env:
+          OXIDE_CLI_BIN: dist-lib/cli.js
+        run: npx vitest run tests/cli.test.ts tests/cliBuilt.test.ts tests/libApi.test.ts tests/nodeSchematronFixtures.test.ts tests/coreImports.test.ts

@@ -69,13 +69,19 @@ describe('GroupedDiagnosticList', () => {
     expect(screen.getByText('<p> is not allowed here in <div>; expected <div>')).toBeTruthy();
   });
 
-  it('renders 1,000 diagnostics of one kind as one row until expanded, then all of them', () => {
-    const errors = Array.from({ length: 1000 }, (_, i) => d('Unknown element <foo>', i + 1));
-    render(<GroupedDiagnosticList errors={errors} onSelect={() => {}} label="Problems" />);
-    expect(screen.getAllByRole('button')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: /1000 occurrences/ }));
-    expect(screen.getAllByRole('button')).toHaveLength(1001);
-  });
+  // 1,001 buttons through jsdom's accessibility queries: ~1.5 s alone, past
+  // the 5 s default under coverage on a loaded machine (seen on v0.8.1 too).
+  it(
+    'renders 1,000 diagnostics of one kind as one row until expanded, then all of them',
+    { timeout: 20_000 },
+    () => {
+      const errors = Array.from({ length: 1000 }, (_, i) => d('Unknown element <foo>', i + 1));
+      render(<GroupedDiagnosticList errors={errors} onSelect={() => {}} label="Problems" />);
+      expect(screen.getAllByRole('button')).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: /1000 occurrences/ }));
+      expect(screen.getAllByRole('button')).toHaveLength(1001);
+    },
+  );
 
   it('uses the given location format (Problems panel style)', () => {
     render(

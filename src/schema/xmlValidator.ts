@@ -4,6 +4,7 @@ import type { SchemaInfo } from '../types/schema';
 // only the quote-aware attribute-name scanner is shared with the tokenizer.
 import { scanAttributeNames } from './xmlTokenizer';
 import { hasDeclaredEntityReferences, unresolvedEntitiesMessage } from './xmlEntities';
+import { parseErrorElement, parseXml } from './platform';
 
 /**
  * XML validator that provides two levels of checking:
@@ -92,8 +93,8 @@ function validateAgainstSchema(
  */
 function checkWellFormedness(xmlStr: string, parsed?: Document): ValidationError[] {
   const errors: ValidationError[] = [];
-  const doc = parsed ?? new DOMParser().parseFromString(xmlStr, 'application/xml');
-  const errorNode = doc.querySelector('parsererror');
+  const doc = parsed ?? parseXml(xmlStr);
+  const errorNode = parseErrorElement(doc);
 
   if (errorNode) {
     const errorText = errorNode.textContent ?? 'XML is not well-formed';

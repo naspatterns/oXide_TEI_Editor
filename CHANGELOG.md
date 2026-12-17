@@ -5,6 +5,103 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-12-18 — The validator outside the editor
+
+The editor's checks — RELAX NG grammar, embedded and extra Schematron,
+reference warnings — now run in Node.js as a library and as a command-line
+tool, `oxide-validate`, with the same diagnostics. The web application
+behaves as before; its main chunk grows by 0.19 KB (407.80 → 407.99 KB,
+gzip 129.70 → 130.05) and it contains none of the Node-only code.
+
+### Added
+
+- **`oxide-validate`** (`npm run build:lib` → `dist-lib/cli.js`): files,
+  folders (every `.xml` / `.tei` below them) and glob patterns (`*`, `**`,
+  `?`, `[…]`, `{a,b}`, expanded by the tool so they work in every shell).
+  `--schema tei_all|tei_lite|file.rng` (default: each document's own
+  `<?xml-model?>`, read from disk relative to the document; the official TEI
+  URLs mean the built-ins; other absolute URLs are never fetched; nothing
+  declared → TEI Lite, reported as assumed), `--schematron` (repeatable;
+  includes read relative to the rule set), `--no-embedded-rules`,
+  `--references` / `--no-references`, `--format text|json|sarif`,
+  `--output`, `--quiet`, `--max-warnings`, `--min-level`, `--help`,
+  `--version`. Exit status: 0 valid; 1 problems; 2 usage or I/O error; 3 no
+  problem but a file checked below `--min-level` (default `full`); 2 wins
+  over 1, 1 over 3.
+- **Report formats**: text (`path:line:column: severity: message [source]`),
+  JSON (versioned: `schemas/oxide-validate-report-1.schema.json`,
+  `"version": 1`) and SARIF 2.1.0 (rules = diagnostic sources; validated
+  against the official OASIS schema in the tests).
+- **Library** (`dist-lib/index.js` + `dist-lib/types/`; `exports`, `types`
+  and `bin` in package.json, still `"private": true`): `loadBuiltinSchema`,
+  `loadRelaxNgSchema` (included files through a caller's resolver),
+  `loadSchematron` (with includes), `validateDocument`, `validateFiles`
+  (per-file schema selection as in the Problems panel), `validatePaths`,
+  `diskFileResolver`, `decodeXml`. Each diagnostic carries severity,
+  message, line, column (UTF-16 code units), end, `source`
+  (`well-formedness` / `relaxng` / `schematron` / `reference` / `checker`)
+  and, for notes about the check, a `notice`; each result its checking
+  level (`full` / `limited` / `basic` / `none`) and skipped-check count.
+- Files are read as the editor reads them: a byte-order mark selects UTF-8
+  / UTF-16, a declared encoding is honoured, CRLF and CR become LF — so
+  line and column numbers match the editor's on Windows files too.
+- CI: a job builds the library and runs the built CLI on the committed
+  fixtures in the three formats, checking every exit status, on Node
+  22.12.0 and 24 (Linux) and Node 24 on Windows (marked experimental until
+  it has passed once). The other jobs move from Node 20 (end of life) to 22.
+
+### Changed (internal; no behaviour change in the web app)
+
+- `src/schema/platform.ts`: one seam for everything the validation core
+  took from the browser — XML parsing and serialising, XPath 1.0, the
+  "does this compile natively" check and fontoxpath's DOM access. The
+  default is the browser's globals, exactly as before;
+  `setXmlPlatform()` installs another. `xmlValidator`, `rngParser`, the
+  RELAX NG compiler and include flattener, and Schematron go through it.
+- `src/core/corpus.ts`: the corpus core moved out of
+  `src/file/batchValidation.ts` (which now adapts the workspace tree to it)
+  and gained `checkDocumentText` (one parse shared by grammar and rules) and
+  per-diagnostic sources. `src/core/api.ts`: the public API.
+- `src/i18n/translate.ts`: `t()` without React (the core's messages);
+  `i18n.ts` keeps the hooks and installs the preference as the locale.
+- `xpath2Engine.ts` accepts fontoxpath's CommonJS shape (Node).
+
+### Node platform
+
+- DOM: **jsdom** (MIT, already the test environment) — its parser gives
+  the same well-formedness verdicts and messages the unit suite has always
+  pinned; namespace-correct; fontoxpath works on it. slimdom (+ saxes) and
+  @xmldom/xmldom were measured too: faster to parse (20k paragraphs: ~90 /
+  ~132 ms vs ~210 ms), but the XPath 1.0 library cannot run on slimdom and
+  is two orders of magnitude slower on xmldom.
+- XPath 1.0: **xpath** 0.1.0 (MIT), through its parse/evaluate API (its DOM-3
+  shim switches to case-insensitive HTML matching under jsdom). Unlike
+  jsdom's own `evaluate` it runs prefixed and `local-name()` rules, so every
+  Schematron fixture gives the browser's (Chromium's) verdict in Node,
+  including the `browserOnly` ones.
+- XPath 2.0: fontoxpath with a DOM facade that caches child lists for one
+  run (uncached, `//x` over 20,000 elements took minutes on jsdom).
+- The core no longer finds parse errors with `querySelector('parsererror')`
+  but with `getElementsByTagNameNS('*', 'parsererror')` (same element):
+  jsdom's selector engine keeps every document it has queried alive
+  (~135 MB per 20,000-paragraph file, so a corpus run grew without bound).
+- Minimum Node: 22.12 (`engines`: `^22.12.0 || >=24.0.0`, as jsdom 28).
+
+### Tests
+
+- `nodePlatformParity` (identical diagnostics — message, severity,
+  position, notice, order — from the Node platform and the default path on
+  every repo fixture, accuracy case, mutation and engine-fix case, each
+  side compiling its own grammars; 0 Schematron diagnostics from the TEI
+  built-ins' embedded rules on the valid accuracy documents),
+  `nodeSchematronFixtures` (all 23 fixtures vs the browser verdicts),
+  `xmlPlatform` (the seam), `coreImports` (the core and Node entries never
+  reach React, CodeMirror, idb-keyval or the UI folders), `libApi`, `cli`
+  (options, discovery incl. Windows-style patterns, formats against their
+  schemas, exit statuses) and `cliBuilt` (the built bin as a child process).
+- `groupedDiagnosticList`: the 1,000-row test gets a 20 s timeout; it timed
+  out under coverage on a loaded machine on v0.8.1 too.
+
 ## [0.8.1] - 2026-12-17 — Maintenance
 
 No change in behaviour: validator diagnostics, the interface and the shipped

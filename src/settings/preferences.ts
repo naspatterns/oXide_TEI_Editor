@@ -10,9 +10,9 @@
  * (private mode) the values live for the session only.
  */
 import { useSyncExternalStore } from 'react';
+import { LOCALES, type Locale } from '../i18n/translate';
 
-export type Locale = 'en' | 'ko';
-export const LOCALES: readonly Locale[] = ['en', 'ko'];
+export { LOCALES, type Locale };
 
 export interface Preferences {
   /** UI language. Default: from navigator.language (Korean → 'ko'), else 'en'. */

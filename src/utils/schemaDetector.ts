@@ -5,7 +5,7 @@
  * - <!DOCTYPE ... SYSTEM "..."> declarations
  */
 
-import { t } from '../i18n/i18n';
+import { t } from '../i18n/translate';
 
 export interface SchemaDeclaration {
   type: 'xml-model' | 'doctype';

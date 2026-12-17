@@ -13,6 +13,7 @@
  */
 
 import { XSD_LIBRARY } from './datatypes';
+import { parseErrorElement, parseXml } from '../platform';
 import { flattenRng, hasExternalReferences, type RngResolver } from './includes';
 import {
   PatternBuilder,
@@ -107,9 +108,8 @@ export function compileGrammar(source: string, options: CompileOptions = {}): Gr
     options.resolve && hasExternalReferences(source)
       ? flattenRng(source, options.path ?? 'schema.rng', options.resolve)
       : source;
-  const doc = new DOMParser().parseFromString(rngXml, 'application/xml');
-  if (doc.querySelector('parsererror'))
-    throw new GrammarUnsupportedError('Schema is not well-formed XML');
+  const doc = parseXml(rngXml);
+  if (parseErrorElement(doc)) throw new GrammarUnsupportedError('Schema is not well-formed XML');
   const root = doc.documentElement;
   if (root.namespaceURI !== RNG_NS) throw new GrammarUnsupportedError('Not a RELAX NG 1.0 schema');
 

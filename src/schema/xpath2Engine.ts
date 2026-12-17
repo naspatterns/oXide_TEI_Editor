@@ -31,7 +31,18 @@ let pending: Promise<FontoXPath | null> | null = null;
 let snapshot: XPath2EngineSnapshot = { status: 'idle', version: 0 };
 const listeners = new Set<() => void>();
 
-let importer: () => Promise<FontoXPath> = () => import('fontoxpath');
+/**
+ * The module as imported. Node (v0.9.0 library) loads fontoxpath's CommonJS
+ * build, whose functions are then only on `default`; bundlers give the ESM
+ * build with named exports.
+ */
+function fontoxpathModule(mod: FontoXPath | { default: FontoXPath }): FontoXPath {
+  return 'evaluateXPath' in mod ? mod : mod.default;
+}
+
+const importFontoxpath = (): Promise<FontoXPath> => import('fontoxpath').then(fontoxpathModule);
+
+let importer: () => Promise<FontoXPath> = importFontoxpath;
 
 function publish(next: Omit<XPath2EngineSnapshot, 'version'>): void {
   snapshot = { ...next, version: snapshot.version + 1 };
@@ -84,7 +95,7 @@ export function loadXPath2Engine(options: { retry?: boolean } = {}): Promise<Fon
 
 /** Tests: replace the importer and forget the loaded engine. */
 export function __setXPath2ImporterForTests(next: (() => Promise<FontoXPath>) | null): void {
-  importer = next ?? (() => import('fontoxpath'));
+  importer = next ?? importFontoxpath;
   engine = null;
   pending = null;
   publish({ status: 'idle' });

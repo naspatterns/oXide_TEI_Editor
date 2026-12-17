@@ -1,4 +1,5 @@
 import type { ElementSpec, AttrSpec, ContentModel, ContentItem } from '../types/schema';
+import { parseErrorElement, parseXml } from './platform';
 
 /**
  * Parse a RelaxNG (.rng) XML document and extract ElementSpec[] and AttrSpec[].
@@ -108,10 +109,9 @@ function isNameClassNode(el: Element): boolean {
 }
 
 export function parseRng(rngXml: string): ElementSpec[] {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(rngXml, 'application/xml');
+  const doc = parseXml(rngXml);
 
-  const errorNode = doc.querySelector('parsererror');
+  const errorNode = parseErrorElement(doc);
   if (errorNode) {
     throw new Error(`RNG parse error: ${errorNode.textContent}`);
   }

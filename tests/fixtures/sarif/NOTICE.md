@@ -1,0 +1,54 @@
+# SARIF 2.1.0 JSON schema (vendored)
+
+`sarif-schema-2.1.0.json` is the official JSON schema of the Static Analysis
+Results Interchange Format (SARIF) Version 2.1.0, Errata 01, unmodified:
+
+- Source: https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json
+  (byte-identical to `sarif-2.1/schema/sarif-schema-2.1.0.json` in
+  https://github.com/oasis-tcs/sarif-spec)
+- SHA-256: `c3b4bb2d6093897483348925aaa73af03b3e3f4bd4ca38cef26dcb4212a2682e`
+- Retrieved: 2026-12-18
+
+It is used only by `tests/cli.test.ts` and `tests/cliBuilt.test.ts`, which validate the CLI's
+`--format sarif` output against it (offline; nothing is fetched at test
+time). It is not part of the web app or of the library build.
+
+## OASIS notice
+
+The schema is part of an OASIS Standards Final Deliverable. The
+specification's notice, which applies to it:
+
+> Copyright © OASIS Open 2023. All Rights Reserved.
+>
+> All capitalized terms in the following text have the meanings assigned to
+> them in the OASIS Intellectual Property Rights Policy (the "OASIS IPR
+> Policy"). The full Policy may be found at the OASIS website:
+> [https://www.oasis-open.org/policies-guidelines/ipr/].
+>
+> This document and translations of it may be copied and furnished to
+> others, and derivative works that comment on or otherwise explain it or
+> assist in its implementation may be prepared, copied, published, and
+> distributed, in whole or in part, without restriction of any kind, provided
+> that the above copyright notice and this section are included on all such
+> copies and derivative works. However, this document itself may not be
+> modified in any way, including by removing the copyright notice or
+> references to OASIS, except as needed for the purpose of developing any
+> document or deliverable produced by an OASIS Technical Committee (in which
+> case the rules applicable to copyrights, as set forth in the OASIS IPR
+> Policy, must be followed) or as required to translate it into languages
+> other than English.
+>
+> The limited permissions granted above are perpetual and will not be revoked
+> by OASIS or its successors or assigns.
+>
+> This document and the information contained herein is provided on an "AS
+> IS" basis and OASIS DISCLAIMS ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING
+> BUT NOT LIMITED TO ANY WARRANTY THAT THE USE OF THE INFORMATION HEREIN WILL
+> NOT INFRINGE ANY OWNERSHIP RIGHTS OR ANY IMPLIED WARRANTIES OF
+> MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE. OASIS AND ITS MEMBERS
+> WILL NOT BE LIABLE FOR ANY DIRECT, INDIRECT, SPECIAL OR CONSEQUENTIAL
+> DAMAGES ARISING OUT OF ANY USE OF THIS DOCUMENT OR ANY PART THEREOF.
+
+The full notice (including the paragraphs on patent claims that apply to
+OASIS Standards Final Deliverables) is in the specification:
+https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/sarif-v2.1.0-errata01-os-complete.html

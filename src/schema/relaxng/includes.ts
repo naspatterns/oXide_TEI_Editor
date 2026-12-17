@@ -20,6 +20,8 @@
  * against xmllint).
  */
 
+import { getXmlPlatform } from '../platform';
+
 const RNG_NS = 'http://relaxng.org/ns/structure/1.0';
 const XML_NS = 'http://www.w3.org/XML/1998/namespace';
 
@@ -180,7 +182,7 @@ function findReferences(root: Element, docPath: string): Reference[] {
 }
 
 function parse(text: string, path: string): Document {
-  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  const doc = getXmlPlatform().parseXml(text);
   if (doc.getElementsByTagName('parsererror').length > 0) {
     throw new IncludeError('not-well-formed', `${rngFileName(path)} is not well-formed XML`, [
       path,
@@ -416,7 +418,7 @@ export function flattenRng(mainText: string, mainPath: string, resolve: RngResol
   // Namespace declarations travel with the imported roots / inner <div>s
   // (copied as xmlns attributes), so QNames keep resolving in their own file's
   // context.
-  return new XMLSerializer().serializeToString(mainDoc);
+  return getXmlPlatform().serializeXml(mainDoc);
 }
 
 /** Supplied companion files (an upload set or files read from a folder). */

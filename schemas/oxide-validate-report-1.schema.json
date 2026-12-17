@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/naspatterns/oXide_TEI_Editor/schemas/oxide-validate-report-1.schema.json",
+  "title": "oxide-validate JSON report, version 1",
+  "description": "Written by `oxide-validate --format json`. A new major version of this file is published, with a new `version` number, whenever a field is removed or changes meaning; fields may be ADDED within version 1, so consumers should ignore properties they do not know.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "tool",
+    "exitCode",
+    "options",
+    "summary",
+    "ruleSets",
+    "skippedSchemaFiles",
+    "files"
+  ],
+  "properties": {
+    "format": { "const": "oxide-validate-report" },
+    "version": { "const": 1 },
+    "tool": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "const": "oxide-validate" },
+        "version": { "type": "string" }
+      }
+    },
+    "exitCode": {
+      "description": "The process exit status: 0 all valid at the required level, 1 problems, 2 usage or I/O error (an unreadable input), 3 no problem but some file not checked at the required level (--min-level, default full).",
+      "enum": [0, 1, 2, 3]
+    },
+    "options": {
+      "type": "object",
+      "required": [
+        "schema",
+        "schematron",
+        "embeddedRules",
+        "references",
+        "maxWarnings",
+        "minLevel",
+        "quiet"
+      ],
+      "properties": {
+        "schema": {
+          "description": "--schema as given ('tei_all', 'tei_lite' or a path), null when each file's own declaration was used.",
+          "type": ["string", "null"]
+        },
+        "schematron": {
+          "description": "The --schematron files, relative to the working directory.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "embeddedRules": { "type": "boolean" },
+        "references": { "type": "boolean" },
+        "maxWarnings": { "type": ["integer", "null"], "minimum": 0 },
+        "minLevel": { "$ref": "#/$defs/checkingLevel" },
+        "quiet": {
+          "description": "With --quiet only errors are listed in `diagnostics`; the counts still include everything.",
+          "type": "boolean"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "files",
+        "valid",
+        "errors",
+        "warnings",
+        "referenceWarnings",
+        "skippedChecks",
+        "unreadable",
+        "levels"
+      ],
+      "properties": {
+        "files": { "$ref": "#/$defs/count" },
+        "valid": { "$ref": "#/$defs/count" },
+        "errors": { "$ref": "#/$defs/count" },
+        "warnings": { "$ref": "#/$defs/count" },
+        "referenceWarnings": { "$ref": "#/$defs/count" },
+        "skippedChecks": { "$ref": "#/$defs/count" },
+        "unreadable": { "$ref": "#/$defs/count" },
+        "levels": {
+          "description": "Number of readable files per checking level.",
+          "type": "object",
+          "required": ["full", "limited", "basic", "none"],
+          "properties": {
+            "full": { "$ref": "#/$defs/count" },
+            "limited": { "$ref": "#/$defs/count" },
+            "basic": { "$ref": "#/$defs/count" },
+            "none": { "$ref": "#/$defs/count" }
+          }
+        }
+      }
+    },
+    "ruleSets": {
+      "description": "The --schematron rule sets, with the assertions that cannot be evaluated.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "name", "queryBinding", "active", "skipped", "skips"],
+        "properties": {
+          "file": { "type": "string" },
+          "name": { "type": "string" },
+          "queryBinding": { "type": ["string", "null"] },
+          "active": { "$ref": "#/$defs/count" },
+          "skipped": { "$ref": "#/$defs/count" },
+          "skips": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["where", "reason", "count"],
+              "properties": {
+                "where": { "type": "string" },
+                "reason": { "type": "string" },
+                "count": { "$ref": "#/$defs/count" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "skippedSchemaFiles": {
+      "description": "RELAX NG schema files found among the inputs; not validated as documents.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "files": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/file" }
+    }
+  },
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0 },
+    "checkingLevel": {
+      "description": "full: the document was checked against a compiled grammar; limited: the grammar or the document's entities could not be used (well-formedness and Schematron only); basic: heuristic checks for a schema the grammar compiler does not support; none: no schema (well-formedness only).",
+      "enum": ["full", "limited", "basic", "none"]
+    },
+    "source": {
+      "description": "What produced a diagnostic. 'checker' = a note about the check itself (schema not loaded, file unreadable).",
+      "enum": ["well-formedness", "relaxng", "schematron", "reference", "checker"]
+    },
+    "file": {
+      "type": "object",
+      "required": [
+        "path",
+        "valid",
+        "wellFormed",
+        "checkingLevel",
+        "schema",
+        "errorCount",
+        "warningCount",
+        "referenceWarningCount",
+        "skippedChecks",
+        "diagnostics"
+      ],
+      "properties": {
+        "path": {
+          "description": "Relative to the working directory, '/'-separated on every OS.",
+          "type": "string"
+        },
+        "valid": {
+          "description": "No error, no warning, well-formed and checked at the full level. Reference warnings do not count.",
+          "type": "boolean"
+        },
+        "wellFormed": { "type": "boolean" },
+        "checkingLevel": { "$ref": "#/$defs/checkingLevel" },
+        "schema": {
+          "type": "object",
+          "required": ["id", "name", "source"],
+          "properties": {
+            "id": { "type": "string" },
+            "name": { "type": ["string", "null"] },
+            "source": {
+              "description": "declared: the file's own xml-model; assumed: none declared, TEI Lite assumed; option: --schema.",
+              "enum": ["declared", "assumed", "option"]
+            },
+            "href": { "type": "string" },
+            "error": {
+              "description": "Why the schema could not be used.",
+              "type": "string"
+            }
+          }
+        },
+        "readError": { "type": "string" },
+        "errorCount": { "$ref": "#/$defs/count" },
+        "warningCount": { "$ref": "#/$defs/count" },
+        "referenceWarningCount": { "$ref": "#/$defs/count" },
+        "skippedChecks": { "$ref": "#/$defs/count" },
+        "diagnostics": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/diagnostic" }
+        }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "required": ["severity", "source", "message", "line", "column"],
+      "properties": {
+        "severity": { "enum": ["error", "warning"] },
+        "source": { "$ref": "#/$defs/source" },
+        "message": { "type": "string" },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": {
+          "description": "1-based, in UTF-16 code units of the line.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "endLine": { "type": "integer", "minimum": 1 },
+        "endColumn": { "type": "integer", "minimum": 1 },
+        "notice": {
+          "description": "Present when the entry is a note about the check, not a problem in the document: skipped Schematron checks, a document not checked against its schema because of its entities (limited), the 1,000-problem cut-off (truncated), or a schema that could not be loaded (not-checked).",
+          "enum": ["skipped", "limited", "truncated", "not-checked"]
+        },
+        "checks": { "$ref": "#/$defs/count" }
+      }
+    }
+  }
+}

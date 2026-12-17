@@ -65,5 +65,19 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-This file was started in v0.7.0 and so far lists only the libraries added
-then; the other runtime dependencies are listed in package.json.
+Node library and oxide-validate (v0.9.0, `npm run build:lib` → dist-lib/)
+--------------------------------------------------------------------------
+
+The Node build bundles only oXide's own code. It imports its dependencies
+from node_modules, where npm installs them with their own licence files;
+none of them is part of the web application above. The ones added for the
+Node build:
+
+  jsdom  — https://github.com/jsdom/jsdom  (MIT; XML parser and DOM)
+  xpath  — https://github.com/goto100/xpath (MIT; XPath 1.0 for Schematron)
+           Copyright (c) 2018 Cameron McCormack
+
+fontoxpath (above) is used by the Node build too.
+
+This file was started in v0.7.0 and lists the libraries added since then;
+the other runtime dependencies are listed in package.json.

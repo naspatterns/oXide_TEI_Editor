@@ -45,6 +45,16 @@
 
 import type { ValidationError } from '../types/schema';
 import { createNodeLocator, type SourceSpan } from './xmlTokenizer';
+import {
+  DOCUMENT_POSITION_FOLLOWING,
+  getXmlPlatform,
+  NODE_TYPE,
+  parseErrorElement,
+  parseXml,
+  XPATH_RESULT,
+  type XmlPlatform,
+  type XPath1Result,
+} from './platform';
 import { rewriteUnprefixedNamesToLocalName, splitTopLevelUnion } from './xpathLocalName';
 import {
   analyzeXPath,
@@ -231,8 +241,8 @@ export function parseSchematron(
   name: string,
   options: SchematronParseOptions = {},
 ): SchematronSchema {
-  const doc = new DOMParser().parseFromString(schXml, 'application/xml');
-  if (doc.querySelector('parsererror')) {
+  const doc = parseXml(schXml);
+  if (parseErrorElement(doc)) {
     throw new Error('Not well-formed XML');
   }
   const root = doc.documentElement;
@@ -278,14 +288,14 @@ export function parseSchematron(
  * null when the schema embeds no rule.
  */
 export function extractEmbeddedSchematron(rngXml: string, name: string): SchematronSchema | null {
-  const doc = new DOMParser().parseFromString(rngXml, 'application/xml');
-  if (doc.querySelector('parsererror')) return null;
+  const doc = parseXml(rngXml);
+  if (parseErrorElement(doc)) return null;
 
   const all: Element[] = [];
   for (const ns of SCH_NAMESPACES) all.push(...Array.from(doc.getElementsByTagNameNS(ns, '*')));
   if (all.length === 0) return null;
   // Document order (the two namespace lists were concatenated).
-  all.sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  all.sort((a, b) => (a.compareDocumentPosition(b) & DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
 
   const skips: SchematronSkip[] = [];
   for (const inc of all.filter((el) => el.localName === 'include')) {
@@ -362,8 +372,8 @@ function resolveIncludes(
       fail('include cycle');
       continue;
     }
-    const incDoc = new DOMParser().parseFromString(text, 'application/xml');
-    if (incDoc.querySelector('parsererror')) {
+    const incDoc = parseXml(text);
+    if (parseErrorElement(incDoc)) {
       fail('included file is not well-formed XML');
       continue;
     }
@@ -436,21 +446,11 @@ function substituteParams(text: string, params: Map<string, string> | null): str
 }
 
 function nativeCompileCheck(nsMap: Record<string, string>): (expr: string) => boolean {
-  if (typeof document === 'undefined' || typeof document.createExpression !== 'function')
-    return () => true;
+  // The platform's XPath 1.0 engine, when it can tell (v0.9.0: the seam);
+  // otherwise the static analysis alone decides.
+  const platform = getXmlPlatform();
   const resolver = makeNativeResolver(nsMap);
-  const compiles = (expr: string): boolean => {
-    try {
-      document.createExpression(expr, resolver);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  // An engine that cannot even compile a trivial prefixed step (jsdom) tells
-  // us nothing — then the static analysis alone decides.
-  const usable = compiles('tei:a[@b]') && !compiles('a b');
-  return usable ? compiles : () => true;
+  return (expr) => platform.compilesXPath1(expr, resolver) ?? true;
 }
 
 function makeNativeResolver(
@@ -879,9 +879,9 @@ function build(input: BuildInput): SchematronSchema {
 function flattenMessage(el: Element): string {
   let out = '';
   for (const node of Array.from(el.childNodes)) {
-    if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE)
+    if (node.nodeType === NODE_TYPE.TEXT_NODE || node.nodeType === NODE_TYPE.CDATA_SECTION_NODE)
       out += node.textContent ?? '';
-    else if (node.nodeType === Node.ELEMENT_NODE) {
+    else if (node.nodeType === NODE_TYPE.ELEMENT_NODE) {
       const child = node as Element;
       if (isSch(child, 'name')) out += '<name>';
       else if (isSch(child, 'value-of')) out += `{${child.getAttribute('select') ?? ''}}`;
@@ -899,10 +899,10 @@ function messageParts(
   const parts: MessagePart[] = [];
   const walk = (parent: Element) => {
     for (const node of Array.from(parent.childNodes)) {
-      if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) {
+      if (node.nodeType === NODE_TYPE.TEXT_NODE || node.nodeType === NODE_TYPE.CDATA_SECTION_NODE) {
         // Abstract-pattern parameters are substituted in message text too.
         parts.push(text(node.textContent ?? ''));
-      } else if (node.nodeType === Node.ELEMENT_NODE) {
+      } else if (node.nodeType === NODE_TYPE.ELEMENT_NODE) {
         const child = node as Element;
         if (isSch(child, 'name')) {
           const path = child.getAttribute('path');
@@ -1005,7 +1005,7 @@ export async function prepareSchematron(
   const fx = await loadXPath2Engine();
   if (!fx || staticFailures.has(schema)) return;
   const failures = new Map<string, string>();
-  const probe = new DOMParser().parseFromString('<oxide-probe/>', 'application/xml');
+  const probe = parseXml('<oxide-probe/>');
   forEachExpr(schema, (e) => {
     if (e.engine !== 'xpath2' || failures.has(e.code)) return;
     try {
@@ -1153,8 +1153,8 @@ export function validateSchematron(
 ): ValidationError[] {
   // `parsed`: the caller's DOMParser result for exactly this text (v0.7.1 —
   // one parse per lint pass). Evaluation only reads the DOM.
-  const doc = parsed ?? new DOMParser().parseFromString(xmlContent, 'application/xml');
-  if (doc.querySelector('parsererror')) {
+  const doc = parsed ?? parseXml(xmlContent);
+  if (parseErrorElement(doc)) {
     // Not well-formed — the main validator already reports this.
     return [];
   }
@@ -1175,6 +1175,11 @@ class SchematronRun {
   private readonly elementCount = new Map<string, number>();
   private pattern: SchematronPattern | null = null;
   private patternIndex = 0;
+  private readonly platform: XmlPlatform = getXmlPlatform();
+  /** fontoxpath's DOM facade for this run (null: it reads the DOM itself). */
+  private readonly facade = this.platform.createXPath2DomFacade() as Parameters<
+    FontoXPath['evaluateXPathToNodes']
+  >[2];
 
   constructor(
     private readonly xml: string,
@@ -1306,6 +1311,10 @@ class SchematronRun {
 
   // ── native evaluation ──
 
+  private evaluate1(text: string, ctx: Node, type: number): XPath1Result {
+    return this.platform.evaluateXPath1(this.doc, text, ctx, this.nativeResolver, type);
+  }
+
   private nativeCode(e: SchematronExpr): string {
     if (this.defaultNs === null) return e.code;
     let hit = this.rewritten.get(e.code);
@@ -1348,13 +1357,13 @@ class SchematronRun {
         const ctx: Node = ruleLet ? node : this.doc;
         try {
           const text = this.nativeText(letDef.expr, ruleLet ? rule : null, ctx, ruleValues);
-          const r = this.doc.evaluate(text, ctx, this.nativeResolver, XPathResult.ANY_TYPE, null);
+          const r = this.evaluate1(text, ctx, XPATH_RESULT.ANY_TYPE);
           const lit =
-            r.resultType === XPathResult.NUMBER_TYPE
+            r.resultType === XPATH_RESULT.NUMBER_TYPE
               ? xpath1Literal(r.numberValue)
-              : r.resultType === XPathResult.STRING_TYPE
+              : r.resultType === XPATH_RESULT.STRING_TYPE
                 ? xpath1Literal(r.stringValue)
-                : r.resultType === XPathResult.BOOLEAN_TYPE
+                : r.resultType === XPATH_RESULT.BOOLEAN_TYPE
                   ? xpath1Literal(r.booleanValue)
                   : null;
           v =
@@ -1378,19 +1387,13 @@ class SchematronRun {
       return this.fx!.evaluateXPathToNodes(
         e.code,
         ctx,
-        null,
+        this.facade,
         { [CURRENT_VAR]: ctx },
         this.fxOptions,
       ) as unknown as Node[];
     }
     const text = this.nativeText(e, null, ctx, new Map());
-    const snap = this.doc.evaluate(
-      text,
-      ctx,
-      this.nativeResolver,
-      XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,
-      null,
-    );
+    const snap = this.evaluate1(text, ctx, XPATH_RESULT.ORDERED_NODE_SNAPSHOT_TYPE);
     const out: Node[] = [];
     for (let i = 0; i < snap.snapshotLength; i++) out.push(snap.snapshotItem(i) as Node);
     return out;
@@ -1406,14 +1409,13 @@ class SchematronRun {
       return this.fx!.evaluateXPathToBoolean(
         e.code,
         node,
-        null,
+        this.facade,
         { [CURRENT_VAR]: node },
         this.fxOptions,
       );
     }
     const text = this.nativeText(e, rule, node, ruleValues);
-    return this.doc.evaluate(text, node, this.nativeResolver, XPathResult.BOOLEAN_TYPE, null)
-      .booleanValue;
+    return this.evaluate1(text, node, XPATH_RESULT.BOOLEAN_TYPE).booleanValue;
   }
 
   private evalString(
@@ -1427,7 +1429,7 @@ class SchematronRun {
       return this.fx!.evaluateXPathToStrings(
         e.code,
         node,
-        null,
+        this.facade,
         { [CURRENT_VAR]: node },
         this.fxOptions,
       ).join(' ');
@@ -1435,20 +1437,13 @@ class SchematronRun {
     const text = this.nativeText(e, rule, node, ruleValues);
     if (e.nodes && this.schema.semantics === '2.0') {
       // xsl:value-of in XSLT 2.0 joins every item with a space.
-      const snap = this.doc.evaluate(
-        text,
-        node,
-        this.nativeResolver,
-        XPathResult.ORDERED_NODE_SNAPSHOT_TYPE,
-        null,
-      );
+      const snap = this.evaluate1(text, node, XPATH_RESULT.ORDERED_NODE_SNAPSHOT_TYPE);
       const out: string[] = [];
       for (let i = 0; i < snap.snapshotLength; i++)
         out.push(snap.snapshotItem(i)?.textContent ?? '');
       return out.join(' ');
     }
-    return this.doc.evaluate(text, node, this.nativeResolver, XPathResult.STRING_TYPE, null)
-      .stringValue;
+    return this.evaluate1(text, node, XPATH_RESULT.STRING_TYPE).stringValue;
   }
 
   private renderMessage(

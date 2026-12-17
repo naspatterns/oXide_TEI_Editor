@@ -3,6 +3,7 @@
 
 # Build output and dependencies
 dist
+dist-lib
 coverage
 node_modules
 package-lock.json

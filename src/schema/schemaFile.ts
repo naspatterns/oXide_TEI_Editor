@@ -11,7 +11,7 @@
  * works on large documents when deciding whether an opened file is a schema.
  */
 
-import { t } from '../i18n/i18n';
+import { t } from '../i18n/translate';
 
 export const RNG_NS = 'http://relaxng.org/ns/structure/1.0';
 const RNG_OLD_NS = 'http://relaxng.org/ns/structure/0.9';

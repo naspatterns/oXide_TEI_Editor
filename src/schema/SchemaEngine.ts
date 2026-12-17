@@ -3,7 +3,7 @@ import { schemaSourceFingerprint } from '../utils/contentFingerprint';
 import { getTeiLiteElements, getTeiAllElements, getElementCounts } from './teiStaticSchema';
 import { parseRng } from './rngParser';
 import { extractEmbeddedSchematron } from './schematron';
-import { t } from '../i18n/i18n';
+import { t } from '../i18n/translate';
 import {
   exactPathResolver,
   fileSetResolver,
