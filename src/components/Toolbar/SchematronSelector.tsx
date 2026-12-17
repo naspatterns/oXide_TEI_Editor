@@ -4,7 +4,7 @@ import { Tooltip } from '../Tooltip/Tooltip';
 import { AlertDialog } from '../FileDialog/AlertDialog';
 import { classifySchemaFile } from '../../schema/schemaFile';
 import { useSchematronStatus } from '../../hooks/useSchematronStatus';
-import { formatRuleSetCounts } from '../../utils/schematronLabels';
+import { localizedRuleSetCounts } from '../../utils/schematronLabels';
 import { SchematronRulesDialog } from '../Schematron/SchematronRulesDialog';
 import { t, useLocale } from '../../i18n/i18n';
 
@@ -68,30 +68,43 @@ export function SchematronSelector() {
       {schematron ? (
         <>
           <Tooltip
-            content={`Schematron rules: ${project ? formatRuleSetCounts(project.summary) : `${schematron.testCount} checks`}${schematron.title ? ` — ${schematron.title}` : ''}. Click to remove.`}
+            content={t(
+              'app.rulesSelector.activeTip',
+              project
+                ? localizedRuleSetCounts(t, project.summary)
+                : t('app.schemaSelector.checks', schematron.testCount),
+              schematron.title ?? '',
+            )}
           >
             <button
               className="toolbar-btn-active"
               onClick={clearSchematron}
               data-testid="schematron-rules-remove"
             >
-              Rules: {schematron.name} ✕
+              {t('app.rulesSelector.active', schematron.name)}
             </button>
           </Tooltip>
-          <Tooltip content="Which rules run, which are skipped and why">
+          <Tooltip content={t('app.rulesSelector.detailsTip')}>
             <button
               onClick={() => setDetails(true)}
               aria-haspopup="dialog"
-              aria-label={`Rule details: ${project ? formatRuleSetCounts(project.summary) : ''}`}
+              aria-label={t(
+                'app.rulesSelector.detailsLabel',
+                project ? localizedRuleSetCounts(t, project.summary) : '',
+              )}
               data-testid="schematron-rules-details"
             >
-              {project ? formatRuleSetCounts(project.summary) : 'Details'}
+              {project
+                ? localizedRuleSetCounts(t, project.summary)
+                : t('app.rulesSelector.details')}
             </button>
           </Tooltip>
         </>
       ) : (
-        <Tooltip content="Load Schematron project rules (.sch) — validated on top of the schema. Choose included files together with it.">
-          <button onClick={() => fileInputRef.current?.click()}>Rules...</button>
+        <Tooltip content={t('app.rulesSelector.loadTip')}>
+          <button onClick={() => fileInputRef.current?.click()}>
+            {t('app.rulesSelector.load')}
+          </button>
         </Tooltip>
       )}
       <input

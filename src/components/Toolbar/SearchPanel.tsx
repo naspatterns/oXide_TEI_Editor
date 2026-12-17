@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useEditor } from '../../store/useEditor';
+import { useT } from '../../i18n/i18n';
 import './SearchPanel.css';
 
 interface Props {
@@ -20,6 +21,7 @@ interface SearchResult {
  */
 export function SearchPanel({ open, onClose }: Props) {
   const { state, scrollToLine } = useEditor();
+  const t = useT();
   const [query, setQuery] = useState('');
   const [searchMode, setSearchMode] = useState<'tag' | 'attr' | 'text'>('tag');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -117,7 +119,7 @@ export function SearchPanel({ open, onClose }: Props) {
   return (
     <div className="search-panel" onKeyDown={handleKeyDown}>
       <div className="search-panel-header">
-        <h3>Search</h3>
+        <h3>{t('app.search.title')}</h3>
         <button className="search-panel-close" onClick={onClose}>
           ×
         </button>
@@ -129,37 +131,37 @@ export function SearchPanel({ open, onClose }: Props) {
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search..."
+          placeholder={t('app.search.placeholder')}
           className="search-input"
         />
         <div className="search-mode-group">
           <button
             className={`search-mode-btn ${searchMode === 'tag' ? 'search-mode-active' : ''}`}
             onClick={() => setSearchMode('tag')}
-            title="Search by tag name"
+            title={t('app.search.tagTip')}
           >
-            Tag
+            {t('app.search.tag')}
           </button>
           <button
             className={`search-mode-btn ${searchMode === 'attr' ? 'search-mode-active' : ''}`}
             onClick={() => setSearchMode('attr')}
-            title="Search by attribute"
+            title={t('app.search.attrTip')}
           >
-            Attr
+            {t('app.search.attr')}
           </button>
           <button
             className={`search-mode-btn ${searchMode === 'text' ? 'search-mode-active' : ''}`}
             onClick={() => setSearchMode('text')}
-            title="Search text content"
+            title={t('app.search.textTip')}
           >
-            Text
+            {t('app.search.text')}
           </button>
         </div>
       </div>
 
       <div className="search-panel-results">
         {query && results.length === 0 ? (
-          <div className="search-no-results">No matches found</div>
+          <div className="search-no-results">{t('app.search.noMatches')}</div>
         ) : (
           results.map((result, idx) => (
             <div
@@ -167,21 +169,21 @@ export function SearchPanel({ open, onClose }: Props) {
               className="search-result-item"
               onClick={() => handleResultClick(result)}
             >
-              <span className="search-result-line">Ln {result.line}</span>
-              <span className="search-result-tag">&lt;{result.tagName}&gt;</span>
+              <span className="search-result-line">{t('app.search.line', result.line)}</span>
+              <span className="search-result-tag">
+                {'<'}
+                {result.tagName}
+                {'>'}
+              </span>
               <span className="search-result-preview">{result.preview}</span>
             </div>
           ))
         )}
-        {results.length >= 100 && (
-          <div className="search-truncated">Results limited to 100 matches</div>
-        )}
+        {results.length >= 100 && <div className="search-truncated">{t('app.search.limited')}</div>}
       </div>
 
       <div className="search-panel-footer">
-        <span className="search-count">
-          {results.length} match{results.length !== 1 ? 'es' : ''}
-        </span>
+        <span className="search-count">{t('app.search.count', results.length)}</span>
       </div>
     </div>
   );

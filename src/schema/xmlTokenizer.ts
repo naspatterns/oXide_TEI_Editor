@@ -336,7 +336,7 @@ export function createElementLineResolver(xml: string, doc: Document): (el: Elem
   // occ: element → its 0-based index among same-local-name elements (doc order)
   const occ = new Map<Element, number>();
   const counters = new Map<string, number>();
-  for (const el of Array.from(doc.getElementsByTagName('*'))) {
+  for (const el of elementsInOrder(doc)) {
     const n = counters.get(el.localName) ?? 0;
     occ.set(el, n);
     counters.set(el.localName, n + 1);
@@ -375,7 +375,7 @@ export interface SourceSpan {
 export function createNodeLocator(xml: string, doc: Document): (node: Node) => SourceSpan | null {
   const occ = new Map<Element, number>();
   const counters = new Map<string, number>();
-  for (const el of Array.from(doc.getElementsByTagName('*'))) {
+  for (const el of elementsInOrder(doc)) {
     const n = counters.get(el.localName) ?? 0;
     occ.set(el, n);
     counters.set(el.localName, n + 1);
@@ -512,6 +512,22 @@ export function parseAttributes(attributesText: string): Record<string, string> 
   let m: RegExpExecArray | null;
   while ((m = ATTR_PAIR_REGEX.exec(attributesText)) !== null) {
     out[m[1]] = m[2] ?? m[3] ?? '';
+  }
+  return out;
+}
+
+/** Every element of `doc` in document order, by a tree walk (jsdom's live HTMLCollection is O(n) per item). */
+function elementsInOrder(doc: Document): Element[] {
+  const out: Element[] = [];
+  let el: Element | null = doc.documentElement;
+  while (el) {
+    out.push(el);
+    if (el.firstElementChild) {
+      el = el.firstElementChild;
+      continue;
+    }
+    while (el && !el.nextElementSibling) el = el.parentElement;
+    if (el) el = el.nextElementSibling;
   }
   return out;
 }

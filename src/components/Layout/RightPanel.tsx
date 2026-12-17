@@ -1,5 +1,6 @@
 import { useState, useCallback, lazy, Suspense } from 'react';
 import { OutlinePanel } from '../Outline/OutlinePanel';
+import { useT } from '../../i18n/i18n';
 import './RightPanel.css';
 
 // Lazy load heavy panels to reduce initial bundle size
@@ -15,10 +16,11 @@ type PanelMode = 'outline' | 'preview' | 'problems' | 'ai';
 
 /** Loading fallback for lazy-loaded panels */
 function PanelLoader() {
+  const t = useT();
   return (
     <div className="panel-loader">
       <span className="loader-spinner" />
-      <span>Loading...</span>
+      <span>{t('panels.right.loading')}</span>
     </div>
   );
 }
@@ -30,6 +32,7 @@ function PanelLoader() {
  */
 export function RightPanel() {
   const [mode, setMode] = useState<PanelMode>('outline');
+  const t = useT();
 
   const handleModeChange = useCallback((newMode: PanelMode) => {
     setMode(newMode);
@@ -41,31 +44,31 @@ export function RightPanel() {
         <button
           className={`right-panel-tab ${mode === 'outline' ? 'right-panel-tab-active' : ''}`}
           onClick={() => handleModeChange('outline')}
-          title="XML structure tree"
+          title={t('panels.right.outlineTitle')}
         >
-          Outline
+          {t('panels.outline')}
         </button>
         <button
           className={`right-panel-tab ${mode === 'preview' ? 'right-panel-tab-active' : ''}`}
           onClick={() => handleModeChange('preview')}
-          title="Rendered HTML preview"
+          title={t('panels.right.previewTitle')}
         >
-          Preview
+          {t('panels.preview')}
         </button>
         <button
           className={`right-panel-tab ${mode === 'problems' ? 'right-panel-tab-active' : ''}`}
           onClick={() => handleModeChange('problems')}
-          title="Validate every file in the workspace"
+          title={t('panels.right.problemsTitle')}
         >
-          Problems
+          {t('panels.problems')}
         </button>
         <button
           className={`right-panel-tab ${mode === 'ai' ? 'right-panel-tab-active' : ''}`}
           onClick={() => handleModeChange('ai')}
-          title="Demo of an AI assistant — canned sample answers, not an AI model"
-          aria-label="AI demo (sample answers, not an AI model)"
+          title={t('panels.right.aiTitle')}
+          aria-label={t('panels.right.aiLabel')}
         >
-          AI (demo)
+          {t('panels.right.ai')}
         </button>
       </div>
       <div className="right-panel-content">

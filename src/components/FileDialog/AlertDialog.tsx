@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
+import { useT } from '../../i18n/i18n';
 import './AlertDialog.css';
 
 interface Props {
@@ -17,6 +18,7 @@ interface Props {
  * - Styled consistently with the app theme
  */
 export function AlertDialog({ open, title, message, logo, onClose }: Props) {
+  const t = useT();
   const dialogRef = useDialogFocus(open, onClose);
   const titleId = useId();
   const messageId = useId();
@@ -34,7 +36,7 @@ export function AlertDialog({ open, title, message, logo, onClose }: Props) {
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
-        aria-label={title ? undefined : 'oXide TEI Editor'}
+        aria-label={title ? undefined : t('files.dialog.appName')}
         aria-describedby={messageId}
         tabIndex={-1}
       >
@@ -76,7 +78,7 @@ export function AlertDialog({ open, title, message, logo, onClose }: Props) {
         </div>
         <div className="dialog-actions">
           <button className="dialog-primary" onClick={onClose} data-autofocus>
-            OK
+            {t('files.dialog.ok')}
           </button>
         </div>
       </div>

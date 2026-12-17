@@ -65,6 +65,6 @@ test('a multi-file schema with files missing: names them, registers nothing', as
   await expect(dialog).toContainText('header.rng');
   await expect(dialog).toContainText('note.rng');
   await expect(dialog).toContainText('함께 고르세요');
-  await dialog.getByRole('button', { name: 'OK' }).click();
+  await dialog.getByRole('button', { name: '확인' }).click();
   await expect(page.getByRole('button', { name: /Manage uploaded schemas/ })).toHaveCount(0);
 });

@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { TEMPLATES, getTemplateContent } from '../../file/templates';
 import { useEditor } from '../../store/useEditor';
+import { useT } from '../../i18n/i18n';
 import './NewDocumentDialog.css';
 
 interface Props {
@@ -11,6 +12,7 @@ interface Props {
 
 export function NewDocumentDialog({ open, onClose }: Props) {
   const [selected, setSelected] = useState('minimal');
+  const t = useT();
   const { createNewTab } = useEditor();
   const dialogRef = useDialogFocus(open, onClose);
   const titleId = useId();
@@ -27,7 +29,7 @@ export function NewDocumentDialog({ open, onClose }: Props) {
           : 0;
     if (delta === 0) return;
     e.preventDefault();
-    const index = TEMPLATES.findIndex((t) => t.id === selected);
+    const index = TEMPLATES.findIndex((tpl) => tpl.id === selected);
     const next = TEMPLATES[(index + delta + TEMPLATES.length) % TEMPLATES.length];
     setSelected(next.id);
     e.currentTarget.querySelector<HTMLElement>(`[data-template="${next.id}"]`)?.focus();
@@ -54,7 +56,7 @@ export function NewDocumentDialog({ open, onClose }: Props) {
         tabIndex={-1}
       >
         <h2 id={titleId} className="dialog-title">
-          New TEI Document
+          {t('files.newDoc.title')}
         </h2>
         <div
           className="template-grid"
@@ -62,27 +64,27 @@ export function NewDocumentDialog({ open, onClose }: Props) {
           aria-labelledby={titleId}
           onKeyDown={handleGridKeyDown}
         >
-          {TEMPLATES.map((t) => (
+          {TEMPLATES.map((tpl) => (
             <button
-              key={t.id}
-              className={`template-card ${selected === t.id ? 'template-selected' : ''}`}
-              onClick={() => setSelected(t.id)}
+              key={tpl.id}
+              className={`template-card ${selected === tpl.id ? 'template-selected' : ''}`}
+              onClick={() => setSelected(tpl.id)}
               onDoubleClick={handleCreate}
               role="radio"
-              aria-checked={selected === t.id}
-              tabIndex={selected === t.id ? 0 : -1}
-              data-template={t.id}
-              data-autofocus={selected === t.id ? '' : undefined}
+              aria-checked={selected === tpl.id}
+              tabIndex={selected === tpl.id ? 0 : -1}
+              data-template={tpl.id}
+              data-autofocus={selected === tpl.id ? '' : undefined}
             >
-              <div className="template-name">{t.name}</div>
-              <div className="template-desc">{t.description}</div>
+              <div className="template-name">{t(tpl.nameKey)}</div>
+              <div className="template-desc">{t(tpl.descriptionKey)}</div>
             </button>
           ))}
         </div>
         <div className="dialog-actions">
-          <button onClick={onClose}>Cancel</button>
+          <button onClick={onClose}>{t('files.dialog.cancel')}</button>
           <button className="dialog-primary" onClick={handleCreate}>
-            Create
+            {t('files.newDoc.create')}
           </button>
         </div>
       </div>

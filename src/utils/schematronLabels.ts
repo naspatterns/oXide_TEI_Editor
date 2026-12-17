@@ -1,5 +1,6 @@
 import type { SchematronSummary } from '../schema/schematron';
 import type { RuleSetStatus } from '../hooks/useSchematronStatus';
+import type { MessageKey, MessageParams } from '../i18n/translate';
 
 /** "12 active · 3 skipped" — the one wording used everywhere (v0.7.0). */
 export function formatRuleSetCounts(
@@ -43,4 +44,40 @@ export function semanticsLabel(
   return summary.semantics === '2.0'
     ? `XPath 2.0 rules (${binding})`
     : `XPath 1.0 rules (${binding})`;
+}
+
+// ─── In the UI language (v0.10.1) ───
+// The functions above stay English: the problem report (problemReport.ts)
+// uses them and is read by the maintainer. UI call sites pass their `t`
+// (from `useT()`), so they re-render on a language switch.
+
+/** A `t` function — `useT()` in components, `t` from i18n elsewhere. */
+export type Translate = <K extends MessageKey>(key: K, ...params: MessageParams<K>) => string;
+
+/** `formatRuleSetCounts` in the UI language. */
+export function localizedRuleSetCounts(
+  t: Translate,
+  summary: Pick<SchematronSummary, 'active' | 'skipped'>,
+): string {
+  return t('panels.rules.counts', summary.active, summary.skipped);
+}
+
+/** `ruleSetLabel` in the UI language. */
+export function localizedRuleSetLabel(
+  t: Translate,
+  set: Pick<RuleSetStatus, 'source' | 'schema'>,
+): string {
+  return set.source === 'embedded'
+    ? t('panels.rules.schemaRules', set.schema.name)
+    : t('panels.rules.projectRules', set.schema.name);
+}
+
+/** `semanticsLabel` in the UI language. */
+export function localizedSemanticsLabel(
+  t: Translate,
+  summary: Pick<SchematronSummary, 'semantics' | 'queryBinding'>,
+): string {
+  return summary.semantics === '2.0'
+    ? t('panels.rules.xpath2', summary.queryBinding)
+    : t('panels.rules.xpath1', summary.queryBinding);
 }

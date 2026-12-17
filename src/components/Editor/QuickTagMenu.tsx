@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { useActiveSchema } from '../../hooks/useActiveSchema';
 import { storageAllowed } from '../../embed/embedMode';
+import { useT } from '../../i18n/i18n';
 import './QuickTagMenu.css';
 
 interface Props {
@@ -120,6 +121,7 @@ function getTagScore(tagName: string, usageData: UsageData): number {
 
 export function QuickTagMenu({ position, selectedText, onSelectTag, onClose, onEscape }: Props) {
   const schema = useActiveSchema();
+  const t = useT();
   const menuRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -339,12 +341,12 @@ export function QuickTagMenu({ position, selectedText, onSelectTag, onClose, onE
   // Show count info
   const tagCountInfo = filter
     ? `${filteredTags.length} / ${allTags.length}`
-    : `${allTags.length} tags`;
+    : t('panels.quickTag.count', allTags.length);
 
   return (
     <div ref={menuRef} className="quick-tag-menu" style={{ left, top }}>
       <div className="quick-tag-header">
-        <span className="quick-tag-title">Wrap with tag</span>
+        <span className="quick-tag-title">{t('panels.quickTag.title')}</span>
         <span className="quick-tag-selection">"{displayText}"</span>
       </div>
 
@@ -355,7 +357,7 @@ export function QuickTagMenu({ position, selectedText, onSelectTag, onClose, onE
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           onKeyDown={handleInputKeyDown}
-          placeholder="Filter tags... (↑↓ to navigate)"
+          placeholder={t('panels.quickTag.filter')}
           className="quick-tag-input"
         />
         <span className="quick-tag-count">{tagCountInfo}</span>
@@ -374,15 +376,15 @@ export function QuickTagMenu({ position, selectedText, onSelectTag, onClose, onE
               onMouseEnter={() => setSelectedIndex(index)}
               title={
                 tag.requiredAttrs.length > 0
-                  ? `Required: @${tag.requiredAttrs.join(', @')}`
+                  ? t('panels.quickTag.required', `@${tag.requiredAttrs.join(', @')}`)
                   : undefined
               }
             >
-              <span className="quick-tag-name">&lt;{tag.name}&gt;</span>
+              <span className="quick-tag-name">{`<${tag.name}>`}</span>
               {tag.requiredAttrs.length > 0 && (
                 <span
                   className="quick-tag-required"
-                  title={`Required: @${tag.requiredAttrs.join(', @')}`}
+                  title={t('panels.quickTag.required', `@${tag.requiredAttrs.join(', @')}`)}
                 >
                   @{tag.requiredAttrs.length}
                 </span>
@@ -398,12 +400,12 @@ export function QuickTagMenu({ position, selectedText, onSelectTag, onClose, onE
         })}
 
         {filteredTags.length === 0 && filter && (
-          <div className="quick-tag-custom">Press Enter to wrap with &lt;{filter}&gt;</div>
+          <div className="quick-tag-custom">{t('panels.quickTag.custom', filter)}</div>
         )}
 
         {filteredTags.length > MAX_VISIBLE_TAGS && (
           <div className="quick-tag-more">
-            +{filteredTags.length - MAX_VISIBLE_TAGS} more tags...
+            {t('panels.quickTag.more', filteredTags.length - MAX_VISIBLE_TAGS)}
           </div>
         )}
       </div>

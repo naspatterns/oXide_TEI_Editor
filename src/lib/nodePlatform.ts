@@ -13,6 +13,10 @@
  *   It is called through its parse/evaluate API, never through the DOM-3
  *   `evaluate` shim: that one switches to case-insensitive HTML matching
  *   whenever `implementation.hasFeature('HTML')` is true — always, in jsdom.
+ *   Node-set sorting and the attribute axis take the faster paths of
+ *   `xpathFastPaths.ts` (one walk per document instead of jsdom's
+ *   `compareDocumentPosition` per comparison and its attribute Proxy per
+ *   read; same results).
  * - XPath 2.0+: fontoxpath, as in the browser, given a DOM facade that
  *   caches child lists for one validation run: reading `childNodes` from
  *   jsdom on every step made `//x` over 20,000 elements take minutes
@@ -27,6 +31,9 @@ import {
   type XmlPlatform,
   type XPath1Result,
 } from '../schema/platform';
+import { installXPathFastPaths, trackDocument } from './xpathFastPaths';
+
+installXPathFastPaths();
 
 type XValue = ReturnType<ReturnType<typeof xpath.parse>['evaluate']>;
 
@@ -123,6 +130,11 @@ export function createNodePlatform(): XmlPlatform {
     parseXml: (text) => parser.parseFromString(text, 'application/xml') as unknown as Document,
     serializeXml: (node) => serializer.serializeToString(node as never),
     evaluateXPath1(_doc, expression, contextNode, resolver: NamespaceResolver, resultType) {
+      const doc =
+        contextNode.nodeType === NODE_TYPE.DOCUMENT_NODE
+          ? (contextNode as Document)
+          : contextNode.ownerDocument;
+      if (doc) trackDocument(doc, window.MutationObserver);
       const value = compile(expression).evaluate({
         node: contextNode,
         namespaces: (prefix: string) => resolver(prefix),

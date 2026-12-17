@@ -130,7 +130,9 @@ describe('multi-file schema upload', () => {
       'stanza',
       'title',
     ]);
-    expect(await screen.findByText(/Schema loaded: poem — 7 elements from 6 files/)).toBeTruthy();
+    expect(
+      await screen.findByText(/스키마를 불러왔습니다: poem — 요소 7개 \(파일 6개\)/),
+    ).toBeTruthy();
 
     await waitFor(async () => expect((await loadStoredSchemas()).length).toBe(1));
     const [record] = await loadStoredSchemas();

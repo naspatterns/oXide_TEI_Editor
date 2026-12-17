@@ -2,10 +2,12 @@ import { useMemo, useCallback, useDeferredValue } from 'react';
 import { useEditor } from '../../store/useEditor';
 import { useCursor } from '../../store/useCursor';
 import { type PathElement, offsetOf, getElementPathAtOffset } from './breadcrumbPath';
+import { useT } from '../../i18n/i18n';
 import './BreadcrumbBar.css';
 
 export function BreadcrumbBar() {
   const { getActiveDocument, scrollToLine } = useEditor();
+  const t = useT();
   // Live cursor (CursorContext) — updates without re-rendering EditorContext
   // consumers. See C7 in CHANGELOG.
   const { line: cursorLine, column: cursorColumn } = useCursor();
@@ -45,7 +47,7 @@ export function BreadcrumbBar() {
   if (elementPath.length === 0) {
     return (
       <div className="breadcrumb-bar">
-        <span className="breadcrumb-empty">No document path</span>
+        <span className="breadcrumb-empty">{t('panels.breadcrumb.empty')}</span>
       </div>
     );
   }
@@ -58,7 +60,7 @@ export function BreadcrumbBar() {
           <button
             className="breadcrumb-element"
             onClick={() => handleElementClick(element)}
-            title={`Line ${element.line}`}
+            title={t('panels.line', element.line)}
           >
             {element.name}
           </button>

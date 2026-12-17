@@ -5,6 +5,66 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.1] - 2026-12-18 — The whole interface in Korean, and four leftovers
+
+The interface is now fully translated (English and Korean), and four defects
+left from v0.8.0–v0.10.0 are fixed. The validator, the library, the
+`oxide-validate` CLI and the embedding protocol are unchanged: their messages
+stay English, and the CLI output on the committed fixtures is byte-identical
+in all three formats (only the tool version in JSON/SARIF changed). The
+diagnostics of the 155-case snapshot are identical (references off and on).
+
+### Changed
+
+- **Every user-visible string goes through the message table** — menus,
+  toolbar, dialogs, panels, status bar, Problems panel, outline, preview
+  labels, command palette, tab bar, toasts, file explorer, snippets and
+  character palette, AI demo panel, CodeMirror's search/lint/fold panels.
+  557 new keys (643 in all), each with parameters instead of string
+  concatenation. The Korean table has a glossary at the top.
+- **Validator messages are shown in the UI language.** The engine keeps
+  English; the UI recognises each message shape and re-renders it, but only
+  when the English rendering gives back the original exactly — anything
+  else (Schematron rule text, the browser's XML parser errors) is shown
+  unchanged. Grouping keys and the problem report are not affected.
+- **Switching the language needs no reload**: open dialogs, the status bar,
+  CodeMirror's panels and the lint tooltips, and `<html lang>` follow at once.
+- **The Korean table is a lazy chunk** (48.58 KB, gzip 14.15), precached by
+  the service worker and loaded before the first render when Korean is
+  chosen, so a reload never shows English first. Main chunk 416.85 →
+  452.88 KB (gzip 133.28 → 140.62): the English text of the whole UI moved
+  into one table.
+
+### Fixed
+
+- **First keystrokes lost when a lazy dialog opened** (character palette,
+  snippets, command palette). Typing right after the shortcut went into the
+  document (reproduced: Cmd+K then "save" ended up in the text). The dialog
+  chunks are now preloaded when the browser is idle, and while one is still
+  loading a placeholder dialog holds focus and passes what was typed to the
+  real dialog's search field; Escape closes it.
+- **A schema removed right before a reload came back** (reproduced: the
+  IndexedDB transaction is aborted by the reload). Removals, and snippet
+  creation, editing and deletion, are first written to a small journal in
+  `localStorage` and replayed on the next start. Storing a newly added
+  schema (it can be megabytes) is not journalled: the status bar shows
+  "Saving to this browser…" until it has committed, and the page asks
+  before it is closed or reloaded meanwhile.
+- **Schematron in Node** (library and CLI) was slow on large documents. The
+  `xpath` package sorted node-sets through jsdom's `compareDocumentPosition`;
+  the Node platform now gives it document order from one numbering walk (it
+  falls back to the package's own code for anything unusual). Embedded TEI
+  rules on a 20,000-paragraph document: 7.1 → 3.5 s wall time for the CLI
+  (grammar only: 1.1 s, unchanged). A Schematron rule that fires on such a
+  document took minutes, because locating each finding iterated jsdom's
+  live element list (quadratic): now a tree walk — 8,000 paragraphs with
+  83 findings 9.3 → 0.9 s, 20,000 with 207 findings over 4.5 min → 1.4 s.
+  The browser uses the same code; results are identical.
+- `scripts/serveEmbedExample.mjs` imported `esbuild`, which is only a
+  transitive dependency: it now bundles the host helper with Vite.
+- The embed example (`examples/embed/`) defaults to the local build
+  (`http://localhost:4173/`) when it is itself served from localhost.
+
 ## [0.10.0] - 2026-12-18 — Embedding, links and opening files from the system
 
 Three new ways in: other web pages can embed the editor, a link can carry a

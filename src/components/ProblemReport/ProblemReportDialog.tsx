@@ -5,6 +5,7 @@ import { useActiveSchema } from '../../hooks/useActiveSchema';
 import { useEditor } from '../../store/useEditor';
 import { useToast } from '../Toast/useToast';
 import { buildIssueUrl, buildProblemReport, composeReport } from '../../utils/problemReport';
+import { useT } from '../../i18n/i18n';
 import '../FileDialog/AlertDialog.css';
 import './ProblemReportDialog.css';
 
@@ -34,6 +35,7 @@ function ProblemReportContent({ onClose }: { onClose: () => void }) {
   const schema = useActiveSchema();
   const { schematron } = useSchema();
   const toast = useToast();
+  const t = useT();
   const [description, setDescription] = useState('');
 
   const [report] = useState(() => {
@@ -58,9 +60,9 @@ function ProblemReportContent({ onClose }: { onClose: () => void }) {
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(composeReport(description, report));
-      toast.success('Report copied to the clipboard');
+      toast.success(t('panels.report.copied'));
     } catch {
-      toast.error('Could not copy — select the text and copy it manually');
+      toast.error(t('panels.report.copyFailed'));
     }
   };
 
@@ -76,10 +78,10 @@ function ProblemReportContent({ onClose }: { onClose: () => void }) {
         tabIndex={-1}
       >
         <h2 id={titleId} className="dialog-title">
-          Report a Problem
+          {t('panels.report.title')}
         </h2>
         <label className="problem-report-label" htmlFor={descriptionId}>
-          What happened, and what did you expect?
+          {t('panels.report.question')}
         </label>
         <textarea
           id={descriptionId}
@@ -88,10 +90,10 @@ function ProblemReportContent({ onClose }: { onClose: () => void }) {
           onChange={(e) => setDescription(e.target.value)}
           rows={4}
           data-autofocus
-          placeholder="e.g. I loaded my .rng file and a valid document shows errors…"
+          placeholder={t('panels.report.placeholder')}
         />
         <label className="problem-report-label" htmlFor={detailsId}>
-          Details that will be included
+          {t('panels.report.details')}
         </label>
         <textarea
           id={detailsId}
@@ -100,16 +102,13 @@ function ProblemReportContent({ onClose }: { onClose: () => void }) {
           readOnly
           rows={10}
         />
-        <p className="problem-report-note">
-          Your document&apos;s text and file name are not included. Nothing is sent until you copy
-          the report or open the issue form yourself.
-        </p>
+        <p className="problem-report-note">{t('panels.report.note')}</p>
         <div className="dialog-actions">
           <button className="dialog-secondary" onClick={onClose}>
-            Close
+            {t('panels.close')}
           </button>
           <button className="dialog-secondary" onClick={handleCopy}>
-            Copy report
+            {t('panels.report.copy')}
           </button>
           <a
             className="problem-report-link"
@@ -117,7 +116,7 @@ function ProblemReportContent({ onClose }: { onClose: () => void }) {
             target="_blank"
             rel="noopener noreferrer"
           >
-            Open GitHub issue…
+            {t('panels.report.openIssue')}
           </a>
         </div>
       </div>

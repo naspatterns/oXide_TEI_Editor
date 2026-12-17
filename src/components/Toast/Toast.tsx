@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect, useMemo, type ReactNode } from 'react';
 import { ToastContext, type ToastContextValue, type ToastItem } from './useToast';
+import { useT } from '../../i18n/i18n';
 import './Toast.css';
 
 // ═══════════════════════════════════════════════════════════
@@ -84,8 +85,9 @@ interface ToastContainerProps {
 }
 
 function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
+  const t = useT();
   return (
-    <div className="toast-container" role="region" aria-label="Notifications">
+    <div className="toast-container" role="region" aria-label={t('files.toast.region')}>
       {toasts.map((toast) => (
         <ToastNotification key={toast.id} toast={toast} onDismiss={onDismiss} />
       ))}
@@ -103,6 +105,7 @@ interface ToastNotificationProps {
 }
 
 function ToastNotification({ toast, onDismiss }: ToastNotificationProps) {
+  const t = useT();
   const [isExiting, setIsExiting] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const timeoutRef = useRef<number | null>(null);
@@ -183,7 +186,7 @@ function ToastNotification({ toast, onDismiss }: ToastNotificationProps) {
           {toast.action.label}
         </button>
       )}
-      <button className="toast-close" onClick={handleDismiss} aria-label="Dismiss notification">
+      <button className="toast-close" onClick={handleDismiss} aria-label={t('files.toast.dismiss')}>
         ×
       </button>
     </div>

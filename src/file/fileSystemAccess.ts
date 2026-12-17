@@ -5,10 +5,12 @@
 
 import { hasFileSystemAccess, hasDirectoryPicker } from '../utils/browserCompat';
 import type { FileTreeNode } from '../types/workspace';
+import { t } from '../i18n/translate';
 
-const XML_FILE_TYPES = [
+/** The picker's file type (its name in the UI language when the picker opens). */
+const xmlFileTypes = () => [
   {
-    description: 'XML Files',
+    description: t('files.picker.xmlFiles'),
     accept: { 'application/xml': ['.xml', '.tei', '.rng'] },
   },
 ];
@@ -79,7 +81,7 @@ async function openWithFSA(): Promise<{
   fileHandle: FileSystemFileHandle;
 }> {
   const [handle] = await window.showOpenFilePicker({
-    types: XML_FILE_TYPES,
+    types: xmlFileTypes(),
     multiple: false,
   });
   const file = await handle.getFile();
@@ -103,7 +105,7 @@ async function saveAsWithFSA(
   suggestedName: string | null,
 ): Promise<{ fileName: string; fileHandle: FileSystemFileHandle }> {
   const handle = await window.showSaveFilePicker({
-    types: XML_FILE_TYPES,
+    types: xmlFileTypes(),
     suggestedName: suggestedName ?? 'document.xml',
   });
   const writable = await handle.createWritable();
@@ -175,10 +177,7 @@ export function supportsDirectoryPicker(): boolean {
 /** Error thrown when directory picker is not supported */
 export class DirectoryPickerNotSupportedError extends Error {
   constructor() {
-    super(
-      'Folder opening requires Chrome or Edge browser. ' +
-        'In Firefox or Safari, you can still open individual XML files.',
-    );
+    super(t('files.picker.noFolders'));
     this.name = 'DirectoryPickerNotSupportedError';
   }
 }
@@ -213,17 +212,23 @@ export function describeTreeScanProblems(report: FileTreeScanReport): string | n
   if (report.unreadable.length > 0) {
     const names = report.unreadable.slice(0, 3).join(', ');
     parts.push(
-      `${report.unreadable.length} folder${report.unreadable.length === 1 ? '' : 's'} could not be read (${names}${report.unreadable.length > 3 ? ', …' : ''})`,
+      t(
+        'files.tree.unreadable',
+        report.unreadable.length,
+        `${names}${report.unreadable.length > 3 ? ', …' : ''}`,
+      ),
     );
   }
   if (report.tooDeep.length > 0) {
     parts.push(
-      `${report.tooDeep.length} folder${report.tooDeep.length === 1 ? ' is' : 's are'} nested too deeply to scan (${report.tooDeep[0]}${report.tooDeep.length > 1 ? ', …' : ''})`,
+      t(
+        'files.tree.tooDeep',
+        report.tooDeep.length,
+        `${report.tooDeep[0]}${report.tooDeep.length > 1 ? ', …' : ''}`,
+      ),
     );
   }
-  return parts.length > 0
-    ? `The file tree is incomplete: ${parts.join('; ')}. Files there are not shown and not validated.`
-    : null;
+  return parts.length > 0 ? t('files.tree.incomplete', parts.join('; ')) : null;
 }
 
 /**

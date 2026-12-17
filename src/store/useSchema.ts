@@ -23,7 +23,7 @@ export interface UnrestoredSchema {
   id: string;
   name: string;
   fileName: string;
-  /** Short English reason for the list. */
+  /** Short reason for the list (in the UI language at the time of the restore). */
   reason: string;
 }
 

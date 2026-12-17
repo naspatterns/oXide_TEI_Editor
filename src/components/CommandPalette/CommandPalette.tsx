@@ -1,14 +1,31 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { takeTypeAhead, typeInto } from '../../hooks/typeAhead';
 import './CommandPalette.css';
+import { useT } from '../../i18n/i18n';
+import type { TextKey } from '../../utils/appShortcuts';
 
 // ═══════════════════════════════════════════════════════════
 // Command Types
 // ═══════════════════════════════════════════════════════════
 
+export type CommandCategory = 'File' | 'Edit' | 'View' | 'Search' | 'Schema' | 'Insert' | 'Help';
+
+const CATEGORY_TEXT: Record<CommandCategory | 'Other', TextKey> = {
+  File: 'app.category.file',
+  Edit: 'app.category.edit',
+  View: 'app.category.view',
+  Search: 'app.category.search',
+  Schema: 'app.category.schema',
+  Insert: 'app.category.insert',
+  Help: 'app.category.help',
+  Other: 'app.category.other',
+};
+
 export interface Command {
   id: string;
   label: string;
-  category?: 'File' | 'Edit' | 'View' | 'Search' | 'Schema' | 'Insert' | 'Help';
+  /** Group id (English); shown and searched in the UI language. */
+  category?: CommandCategory;
   shortcut?: string;
   icon?: string;
   action: () => void;
@@ -100,6 +117,7 @@ export function CommandPalette({ open, onClose, commands }: CommandPaletteProps)
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const t = useT();
 
   // Filter and sort commands
   const filteredCommands = useMemo(() => {
@@ -107,7 +125,7 @@ export function CommandPalette({ open, onClose, commands }: CommandPaletteProps)
       .map((cmd) => {
         const labelMatch = fuzzyMatch(query, cmd.label);
         const categoryMatch = cmd.category
-          ? fuzzyMatch(query, cmd.category)
+          ? fuzzyMatch(query, t(CATEGORY_TEXT[cmd.category]))
           : { matches: false, score: 0, indices: [] };
         const shortcutMatch = cmd.shortcut
           ? fuzzyMatch(query, cmd.shortcut)
@@ -126,7 +144,7 @@ export function CommandPalette({ open, onClose, commands }: CommandPaletteProps)
       })
       .filter((item) => item.matches && !item.command.disabled)
       .sort((a, b) => b.score - a.score);
-  }, [commands, query]);
+  }, [commands, query, t]);
 
   // Reset selection when query changes (render-time pattern, see React docs:
   // "Adjusting state when a prop changes")
@@ -146,11 +164,17 @@ export function CommandPalette({ open, onClose, commands }: CommandPaletteProps)
     }
   }
 
-  // Focus input shortly after opening (DOM side-effect — keep in effect)
+  // Focus the input as soon as it is there (DOM side-effect — keep in
+  // effect). v0.10.1: at once, not after a 50 ms timer (keys typed meanwhile
+  // went to the editor), and text typed while the palette's code was
+  // loading (LazyDialog placeholder) is handed over.
   useEffect(() => {
     if (!open) return;
-    const t = setTimeout(() => inputRef.current?.focus(), 50);
-    return () => clearTimeout(t);
+    const input = inputRef.current;
+    if (!input) return;
+    input.focus();
+    const typed = takeTypeAhead();
+    if (typed && input.value === '') typeInto(input, typed);
   }, [open]);
 
   // Scroll selected item into view
@@ -211,7 +235,7 @@ export function CommandPalette({ open, onClose, commands }: CommandPaletteProps)
   if (!open) return null;
 
   // Group commands by category for display
-  const groupedCommands = new Map<string, typeof filteredCommands>();
+  const groupedCommands = new Map<CommandCategory | 'Other', typeof filteredCommands>();
   filteredCommands.forEach((item) => {
     const category = item.command.category ?? 'Other';
     if (!groupedCommands.has(category)) {
@@ -231,11 +255,11 @@ export function CommandPalette({ open, onClose, commands }: CommandPaletteProps)
             ref={inputRef}
             type="text"
             className="command-input"
-            placeholder="Type a command or search..."
+            placeholder={t('app.palette.placeholder')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            aria-label="Command search"
+            aria-label={t('app.palette.searchLabel')}
             aria-autocomplete="list"
             aria-controls="command-list"
             aria-activedescendant={filteredCommands[selectedIndex]?.command.id}
@@ -248,14 +272,14 @@ export function CommandPalette({ open, onClose, commands }: CommandPaletteProps)
           id="command-list"
           className="command-list"
           role="listbox"
-          aria-label="Commands"
+          aria-label={t('app.palette.listLabel')}
         >
           {filteredCommands.length === 0 ? (
-            <div className="command-empty">No matching commands</div>
+            <div className="command-empty">{t('app.palette.empty')}</div>
           ) : (
             Array.from(groupedCommands.entries()).map(([category, items]) => (
               <div key={category} className="command-group">
-                <div className="command-category">{category}</div>
+                <div className="command-category">{t(CATEGORY_TEXT[category])}</div>
                 {items.map((item) => {
                   globalIndex++;
                   const isSelected = globalIndex === selectedIndex;
@@ -287,9 +311,9 @@ export function CommandPalette({ open, onClose, commands }: CommandPaletteProps)
         </div>
 
         <div className="command-footer">
-          <span>↑↓ Navigate</span>
-          <span>↵ Select</span>
-          <span>esc Close</span>
+          <span>{t('app.palette.navigate')}</span>
+          <span>{t('app.palette.select')}</span>
+          <span>{t('app.palette.close')}</span>
         </div>
       </div>
     </div>

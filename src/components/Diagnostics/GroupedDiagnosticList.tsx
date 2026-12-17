@@ -1,6 +1,8 @@
 import { useCallback, useId, useMemo, useState } from 'react';
 import type { ValidationError } from '../../types/schema';
 import { groupDiagnostics } from '../../utils/diagnosticGroups';
+import { useT } from '../../i18n/i18n';
+import { useDiagnosticText } from '../../i18n/diagnosticText';
 import './GroupedDiagnosticList.css';
 
 interface Props {
@@ -9,14 +11,11 @@ interface Props {
   onSelect: (error: ValidationError) => void;
   /** Accessible name of the list. */
   label: string;
-  /** Location text of one diagnostic. Default "Ln 3, Col 7". */
+  /** Location text of one diagnostic. Default "Ln 3, Col 7" (in the UI language). */
   formatLocation?: (error: ValidationError) => string;
   /** Tooltip of one diagnostic. Default "Go to line 3". */
   itemTitle?: (error: ValidationError) => string;
 }
-
-const defaultLocation = (e: ValidationError) => `Ln ${e.line}, Col ${e.column}`;
-const defaultTitle = (e: ValidationError) => `Go to line ${e.line}`;
 
 /**
  * Diagnostics list with identical kinds grouped (v0.5.2).
@@ -30,9 +29,15 @@ export function GroupedDiagnosticList({
   errors,
   onSelect,
   label,
-  formatLocation = defaultLocation,
-  itemTitle = defaultTitle,
+  formatLocation,
+  itemTitle,
 }: Props) {
+  const t = useT();
+  const diag = useDiagnosticText();
+  // Defaults "Ln 3, Col 7" / "Go to line 3", in the UI language.
+  const locationOf =
+    formatLocation ?? ((e: ValidationError) => t('panels.lineColumn', e.line, e.column));
+  const titleOf = itemTitle ?? ((e: ValidationError) => t('panels.goToLine', e.line));
   const groups = useMemo(() => groupDiagnostics(errors), [errors]);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const baseId = useId();
@@ -55,8 +60,8 @@ export function GroupedDiagnosticList({
             <li key={group.key}>
               <DiagnosticButton
                 error={error}
-                location={formatLocation(error)}
-                title={itemTitle(error)}
+                location={locationOf(error)}
+                title={titleOf(error)}
                 onSelect={onSelect}
               />
             </li>
@@ -72,7 +77,7 @@ export function GroupedDiagnosticList({
               aria-expanded={isOpen}
               aria-controls={regionId}
               onClick={() => toggle(group.key)}
-              title={isOpen ? 'Hide the locations' : 'Show every location'}
+              title={isOpen ? t('panels.diag.hide') : t('panels.diag.show')}
             >
               <span className="diag-chevron" aria-hidden="true">
                 {isOpen ? '▾' : '▸'}
@@ -80,8 +85,11 @@ export function GroupedDiagnosticList({
               <span className="diag-icon" aria-hidden="true">
                 {group.severity === 'error' ? '✕' : '⚠'}
               </span>
-              <span className="diag-message">{group.label}</span>
-              <span className="diag-count" aria-label={`${group.items.length} occurrences`}>
+              <span className="diag-message">{diag(group.label)}</span>
+              <span
+                className="diag-count"
+                aria-label={t('panels.diag.occurrences', group.items.length)}
+              >
                 ×{group.items.length}
               </span>
             </button>
@@ -89,14 +97,14 @@ export function GroupedDiagnosticList({
               <ul
                 id={regionId}
                 className="diag-group-items"
-                aria-label={`Locations of: ${group.label}`}
+                aria-label={t('panels.diag.locationsOf', diag(group.label))}
               >
                 {group.items.map((error, i) => (
                   <li key={i}>
                     <DiagnosticButton
                       error={error}
-                      location={formatLocation(error)}
-                      title={itemTitle(error)}
+                      location={locationOf(error)}
+                      title={titleOf(error)}
                       onSelect={onSelect}
                       // The group header already says what it is; show the
                       // message again only where it carries more (a hint).
@@ -129,13 +137,14 @@ function DiagnosticButton({
   hideMessage?: boolean;
   nested?: boolean;
 }) {
+  const diag = useDiagnosticText();
   return (
     <button
       type="button"
       className={`diag-row diag-item diag-${error.severity}${nested ? ' diag-item-nested' : ''}`}
       onClick={() => onSelect(error)}
       title={title}
-      aria-label={hideMessage ? `${location}: ${error.message}` : undefined}
+      aria-label={hideMessage ? `${location}: ${diag(error.message)}` : undefined}
     >
       {!nested && (
         <span className="diag-icon" aria-hidden="true">
@@ -143,7 +152,7 @@ function DiagnosticButton({
         </span>
       )}
       <span className="diag-location">{location}</span>
-      {!hideMessage && <span className="diag-message">{error.message}</span>}
+      {!hideMessage && <span className="diag-message">{diag(error.message)}</span>}
     </button>
   );
 }

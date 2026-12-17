@@ -5,6 +5,7 @@ import { useConfirmedTabClose } from '../../hooks/useConfirmedTabClose';
 import { ContextMenu, type MenuItem, type MenuDivider } from '../ContextMenu/ContextMenu';
 import { useContextMenu } from '../ContextMenu/useContextMenu';
 import { ConfirmDialog } from '../FileDialog/ConfirmDialog';
+import { useT } from '../../i18n/i18n';
 import './EditorTabBar.css';
 
 const MIN_FONT_SIZE = 10;
@@ -15,6 +16,7 @@ export function EditorTabBar() {
   const { multiTabState, setActiveTab, closeTab, getDocument, setEditorFontSize } = useEditor();
   const { tabOrder, activeDocumentId } = multiTabState;
   const { isDragOver, dragProps } = useFileDrop();
+  const t = useT();
 
   const {
     pending: closeConfirm,
@@ -140,28 +142,28 @@ export function EditorTabBar() {
     ? [
         {
           id: 'close',
-          label: 'Close',
+          label: t('panels.tabs.close'),
           shortcut: 'Ctrl+W',
           icon: '✕',
           action: () => requestClose(contextTabId),
         },
         {
           id: 'close-others',
-          label: 'Close Others',
+          label: t('panels.tabs.closeOthers'),
           icon: '⊟',
           action: handleCloseOthers,
           disabled: tabOrder.length <= 1,
         },
         {
           id: 'close-all',
-          label: 'Close All',
+          label: t('panels.tabs.closeAll'),
           icon: '⊠',
           action: handleCloseAll,
         },
         { type: 'divider' as const },
         {
           id: 'copy-path',
-          label: 'Copy Path',
+          label: t('panels.tabs.copyPath'),
           icon: '📋',
           action: handleCopyPath,
           disabled: !getDocument(contextTabId)?.filePath,
@@ -176,7 +178,7 @@ export function EditorTabBar() {
 
   return (
     <div className={`editor-tab-bar ${isDragOver ? 'drag-over' : ''}`} {...dragProps}>
-      <div className="editor-tabs" role="tablist" aria-label="Open documents">
+      <div className="editor-tabs" role="tablist" aria-label={t('panels.tabs.list')}>
         {tabOrder.map((id) => {
           const doc = getDocument(id);
           if (!doc) return null;
@@ -193,7 +195,7 @@ export function EditorTabBar() {
               title={doc.filePath || doc.fileName}
               role="tab"
               aria-selected={isActive}
-              aria-label={doc.isDirty ? `${doc.fileName} (unsaved changes)` : doc.fileName}
+              aria-label={doc.isDirty ? t('panels.tabs.unsaved', doc.fileName) : doc.fileName}
               tabIndex={isActive ? 0 : -1}
               data-tab-id={id}
             >
@@ -202,8 +204,8 @@ export function EditorTabBar() {
               <button
                 className="tab-close-btn"
                 onClick={(e) => handleCloseTab(e, id)}
-                title="Close tab"
-                aria-label={`Close ${doc.fileName}`}
+                title={t('panels.tabs.closeTab')}
+                aria-label={t('panels.tabs.closeNamed', doc.fileName)}
                 tabIndex={-1}
               >
                 ×
@@ -217,8 +219,8 @@ export function EditorTabBar() {
           className="font-btn"
           onClick={() => adjustEditorFont(-FONT_STEP)}
           disabled={multiTabState.editorFontSize <= MIN_FONT_SIZE}
-          title="Decrease editor font size"
-          aria-label="Decrease editor font size"
+          title={t('panels.tabs.fontSmaller')}
+          aria-label={t('panels.tabs.fontSmaller')}
         >
           A−
         </button>
@@ -227,8 +229,8 @@ export function EditorTabBar() {
           className="font-btn"
           onClick={() => adjustEditorFont(FONT_STEP)}
           disabled={multiTabState.editorFontSize >= MAX_FONT_SIZE}
-          title="Increase editor font size"
-          aria-label="Increase editor font size"
+          title={t('panels.tabs.fontLarger')}
+          aria-label={t('panels.tabs.fontLarger')}
         >
           A+
         </button>
@@ -247,10 +249,10 @@ export function EditorTabBar() {
       {/* Close Confirmation Dialog */}
       <ConfirmDialog
         open={closeConfirm !== null}
-        title="Unsaved Changes"
-        message={`"${closeConfirm?.fileName}" has unsaved changes. Close anyway?`}
-        confirmLabel="Close"
-        cancelLabel="Cancel"
+        title={t('panels.tabs.unsavedTitle')}
+        message={t('panels.tabs.unsavedMessage', closeConfirm?.fileName ?? '')}
+        confirmLabel={t('panels.close')}
+        cancelLabel={t('panels.cancel')}
         variant="danger"
         onConfirm={confirmClose}
         onCancel={cancelClose}

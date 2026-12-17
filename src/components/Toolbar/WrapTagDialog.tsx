@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useActiveSchema } from '../../hooks/useActiveSchema';
+import { useT } from '../../i18n/i18n';
 import './WrapTagDialog.css';
 
 interface Props {
@@ -48,6 +49,7 @@ const COMMON_INLINE_TAGS = [
 
 export function WrapTagDialog({ open, onClose, onWrap, selectedText }: Props) {
   const schema = useActiveSchema();
+  const t = useT();
   const [tagName, setTagName] = useState('');
   const [filter, setFilter] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -66,7 +68,7 @@ export function WrapTagDialog({ open, onClose, onWrap, selectedText }: Props) {
 
   // Filter tags based on input
   const filteredTags = filter
-    ? availableTags.filter((t) => t.toLowerCase().includes(filter.toLowerCase()))
+    ? availableTags.filter((tag) => tag.toLowerCase().includes(filter.toLowerCase()))
     : availableTags;
 
   const handleSubmit = useCallback(
@@ -111,7 +113,7 @@ export function WrapTagDialog({ open, onClose, onWrap, selectedText }: Props) {
     <div className="dialog-overlay" onClick={onClose}>
       <div className="wrap-dialog" onClick={(e) => e.stopPropagation()} onKeyDown={handleKeyDown}>
         <div className="wrap-dialog-header">
-          <h2 className="dialog-title">Wrap Selection with Tag</h2>
+          <h2 className="dialog-title">{t('app.wrap.title')}</h2>
           <button className="wrap-dialog-close" onClick={onClose}>
             ×
           </button>
@@ -119,7 +121,7 @@ export function WrapTagDialog({ open, onClose, onWrap, selectedText }: Props) {
 
         <form onSubmit={handleSubmit} className="wrap-dialog-form">
           <div className="wrap-preview">
-            <span className="wrap-preview-label">Selected:</span>
+            <span className="wrap-preview-label">{t('app.wrap.selected')}</span>
             <span className="wrap-preview-text">"{preview}"</span>
           </div>
 
@@ -129,7 +131,7 @@ export function WrapTagDialog({ open, onClose, onWrap, selectedText }: Props) {
               type="text"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              placeholder="Type tag name or filter..."
+              placeholder={t('app.wrap.placeholder')}
               className="wrap-input"
             />
           </div>
@@ -142,21 +144,28 @@ export function WrapTagDialog({ open, onClose, onWrap, selectedText }: Props) {
                 className="wrap-tag-btn"
                 onClick={() => handleTagClick(tag)}
               >
-                &lt;{tag}&gt;
+                {'<'}
+                {tag}
+                {'>'}
               </button>
             ))}
           </div>
 
           {filter && !availableTags.includes(filter) && (
             <div className="wrap-custom-hint">
-              Press Enter to wrap with custom tag: <code>&lt;{filter}&gt;</code>
+              {t('app.wrap.customHint')}{' '}
+              <code>
+                {'<'}
+                {filter}
+                {'>'}
+              </code>
             </div>
           )}
         </form>
 
         <div className="wrap-dialog-footer">
           <button type="button" onClick={onClose}>
-            Cancel
+            {t('app.common.cancel')}
           </button>
           <button
             type="button"
@@ -164,7 +173,7 @@ export function WrapTagDialog({ open, onClose, onWrap, selectedText }: Props) {
             onClick={handleSubmit}
             disabled={!filter.trim() && !tagName.trim()}
           >
-            Wrap
+            {t('app.toolbar.wrap')}
           </button>
         </div>
       </div>

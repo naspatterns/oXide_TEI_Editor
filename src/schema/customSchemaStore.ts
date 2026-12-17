@@ -13,6 +13,8 @@
 import { get, update } from 'idb-keyval';
 import type { RngFile } from './relaxng';
 import { storageAllowed } from '../embed/embedMode';
+import { journalBegin, journalDiscard, journalDone, journalEntries } from '../file/storageJournal';
+import { trackPendingWrite } from '../file/pendingWrites';
 
 const STORE_KEY = 'tei-editor-custom-schemas';
 /** Keep the most recently used schemas only. */
@@ -74,6 +76,8 @@ export function upsertStoredSchema(list: StoredSchema[], record: StoredSchema): 
 export async function loadStoredSchemas(): Promise<StoredSchema[]> {
   // Embed mode (v0.10.0): schemas uploaded in normal sessions stay private.
   if (!storageAllowed()) return [];
+  // v0.10.1: removals that had not committed when the page went away.
+  await replayRemovals();
   try {
     const raw = await get<unknown>(STORE_KEY);
     return Array.isArray(raw) ? raw.filter(isStoredSchema) : [];
@@ -130,31 +134,58 @@ export async function saveStoredSchema(
   if (!storageAllowed()) return { stored: false, reason: 'disabled', evicted: [] };
   if (storedSchemaSize(record) > MAX_SOURCE_LENGTH)
     return { stored: false, reason: 'too-large', evicted: [] };
-  return enqueueWrite(async (): Promise<SaveStoredSchemaResult> => {
-    let evicted: StoredSchemaRef[] = [];
+  // Uploaded again after a removal: that removal must not be replayed.
+  journalDiscard((op) => op.kind === 'schema-remove' && op.schemaId === record.id);
+  // Not journalled (it can be megabytes): tracked as pending instead, so the
+  // page asks before closing while it is still being written (v0.10.1).
+  return trackPendingWrite(
+    enqueueWrite(async (): Promise<SaveStoredSchemaResult> => {
+      let evicted: StoredSchemaRef[] = [];
+      try {
+        await update<unknown>(STORE_KEY, (raw) => {
+          const list = asList(raw);
+          const next = upsertStoredSchema(list, { ...record, savedAt: Date.now() });
+          const kept = new Set(next.map((s) => s.id));
+          evicted = list.filter((s) => !kept.has(s.id)).map(refOf);
+          return next;
+        });
+        return { stored: true, evicted };
+      } catch {
+        return { stored: false, reason: 'storage', evicted: [] };
+      }
+    }),
+  );
+}
+
+/**
+ * Forget a stored schema. The intent is journalled first (synchronously, in
+ * localStorage), so a reload before the IndexedDB write commits cannot bring
+ * the schema back (v0.10.1): the next start replays it.
+ */
+export async function removeStoredSchema(id: string): Promise<void> {
+  if (!storageAllowed()) return;
+  const entry = journalBegin({ kind: 'schema-remove', schemaId: id });
+  return enqueueWrite(async () => {
     try {
-      await update<unknown>(STORE_KEY, (raw) => {
-        const list = asList(raw);
-        const next = upsertStoredSchema(list, { ...record, savedAt: Date.now() });
-        const kept = new Set(next.map((s) => s.id));
-        evicted = list.filter((s) => !kept.has(s.id)).map(refOf);
-        return next;
-      });
-      return { stored: true, evicted };
+      await update<unknown>(STORE_KEY, (raw) => asList(raw).filter((s) => s.id !== id));
+      journalDone(entry);
     } catch {
-      return { stored: false, reason: 'storage', evicted: [] };
+      // storage unavailable — nothing to forget (the entry stays for the next start)
     }
   });
 }
 
-/** Forget a stored schema. */
-export async function removeStoredSchema(id: string): Promise<void> {
-  if (!storageAllowed()) return;
-  return enqueueWrite(async () => {
+/** Apply journalled removals that never committed (see storageJournal.ts). */
+async function replayRemovals(): Promise<void> {
+  const removals = journalEntries().filter((e) => e.kind === 'schema-remove');
+  if (removals.length === 0) return;
+  const ids = new Set(removals.map((e) => (e.kind === 'schema-remove' ? e.schemaId : '')));
+  await enqueueWrite(async () => {
     try {
-      await update<unknown>(STORE_KEY, (raw) => asList(raw).filter((s) => s.id !== id));
+      await update<unknown>(STORE_KEY, (raw) => asList(raw).filter((s) => !ids.has(s.id)));
+      for (const e of removals) journalDone(e.entry);
     } catch {
-      // storage unavailable — nothing to forget
+      // storage unavailable: try again next time
     }
   });
 }

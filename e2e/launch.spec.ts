@@ -112,7 +112,7 @@ test.describe('launch by URL', () => {
   test('parameters: language (not remembered), view, place; junk ignored', async ({ page }) => {
     await page.goto('./?lang=ko&view=code&line=5&col=3&foo=%3Cscript%3E&schema=bogus');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
-    await expect(statusBar(page)).toContainText('Ln 5');
+    await expect(statusBar(page)).toContainText('5행, 3열');
     await expect(page.locator('.right-panel, [aria-label="Outline"]')).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem('oxide-locale'))).toBe(null);
     // The schema of the start-up document is unchanged by an unknown value.

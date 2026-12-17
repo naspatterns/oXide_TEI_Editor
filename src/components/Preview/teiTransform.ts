@@ -362,16 +362,30 @@ export function safeImgSrc(url: string): string {
   return '';
 }
 
-export function teiToHtml(xmlStr: string): string {
+/**
+ * The preview's own messages (not document content). English by default;
+ * the Preview panel passes them in the UI language (v0.10.1).
+ */
+export interface PreviewLabels {
+  parseError: (detail: string) => string;
+  unparsable: string;
+}
+
+const ENGLISH_LABELS: PreviewLabels = {
+  parseError: (detail) => `XML Parse Error: ${detail}`,
+  unparsable: 'Unable to parse XML',
+};
+
+export function teiToHtml(xmlStr: string, labels: PreviewLabels = ENGLISH_LABELS): string {
   try {
     const parser = new DOMParser();
     const doc = parser.parseFromString(xmlStr, 'application/xml');
     const errorNode = doc.querySelector('parsererror');
     if (errorNode) {
-      return `<div class="preview-error">XML Parse Error: ${escapeHtml(errorNode.textContent ?? '')}</div>`;
+      return `<div class="preview-error">${escapeHtml(labels.parseError(errorNode.textContent ?? ''))}</div>`;
     }
     return transformNode(doc.documentElement);
   } catch {
-    return '<div class="preview-error">Unable to parse XML</div>';
+    return `<div class="preview-error">${escapeHtml(labels.unparsable)}</div>`;
   }
 }

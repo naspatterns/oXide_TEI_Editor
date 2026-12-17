@@ -1,4 +1,6 @@
 import { linter, type Diagnostic } from '@codemirror/lint';
+import { localizeDiagnostic } from '../../i18n/diagnosticText';
+import { currentLocale } from '../../i18n/translate';
 import type { Extension } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import type { SchemaInfo } from '../../types/schema';
@@ -120,6 +122,8 @@ function validationErrorToDiagnostic(
     from: Math.min(from, lineInfo.to),
     to: Math.min(to, lineInfo.to),
     severity: error.severity === 'error' ? 'error' : 'warning',
-    message: error.message,
+    // Shown in the UI language; the errors handed to `onErrors` (status
+    // bar, problems list, embedding host) keep the validator's English.
+    message: localizeDiagnostic(currentLocale(), error.message),
   };
 }

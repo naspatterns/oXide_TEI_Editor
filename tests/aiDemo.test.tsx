@@ -60,17 +60,18 @@ describe('AI demo', () => {
   it('the panel always says it is a demo with canned answers', () => {
     ai.state.messages = [answer];
     render(<AIPanel />);
+    // The UI language here is Korean (beforeEach) — since v0.10.1 the panel is too.
     expect(screen.getByTestId('ai-demo-notice')).toHaveTextContent(
-      'Demo only — answers are canned samples, not from an AI model.',
+      '데모 전용 — 답변은 미리 준비된 예시이며 AI 모델이 만든 것이 아닙니다.',
     );
-    expect(screen.getByText('Demo')).toBeInTheDocument();
+    expect(screen.getByText('데모')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /삽입|교체|래핑|Apply/ })).toBeNull();
   });
 
   it('the tab is labelled as a demo', () => {
     render(<RightPanel />);
     expect(
-      screen.getByRole('button', { name: 'AI demo (sample answers, not an AI model)' }),
-    ).toHaveTextContent('AI (demo)');
+      screen.getByRole('button', { name: 'AI 데모 (예시 답변, AI 모델 아님)' }),
+    ).toHaveTextContent('AI (데모)'); // the UI language here is Korean
   });
 });

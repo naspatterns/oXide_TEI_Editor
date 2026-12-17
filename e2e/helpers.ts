@@ -20,7 +20,7 @@ ${order === 'normal' ? `${header}\n${text}` : `${text}\n${header}`}
 
 export async function gotoApp(page: Page): Promise<void> {
   await page.goto('./');
-  await expect(page.getByRole('status', { name: 'Editor status' })).toContainText('TEI Lite (140)');
+  await expect(statusBar(page)).toContainText('TEI Lite (140)');
 }
 
 /** Open a document the way a file drop does (the app's own drop event). */
@@ -64,7 +64,9 @@ export const storedSchemaIds = (page: Page): Promise<string[]> =>
       }),
   );
 
-export const statusBar = (page: Page) => page.getByRole('status', { name: 'Editor status' });
+/** The status bar, in either UI language ("Editor status" / "편집기 상태"). */
+export const statusBar = (page: Page) =>
+  page.getByRole('status', { name: /^(Editor status|편집기 상태)$/ });
 
 /**
  * Korean UI from the first load (v0.8.0: English is the default; tests that
@@ -76,7 +78,10 @@ export async function koreanUi(page: Page): Promise<void> {
 
 /** Switch the UI language the way a user does: View › Language: … */
 export async function switchUiLanguage(page: Page, name: 'English' | '한국어'): Promise<void> {
-  await page.getByRole('menubar').getByRole('menuitem', { name: 'View' }).click();
+  await page
+    .getByRole('menubar')
+    .getByRole('menuitem', { name: /^(View|보기)$/ })
+    .click();
   // The label is in the CURRENT language ("Language: 한국어" / "언어: English").
   await page.getByRole('menuitemradio', { name: new RegExp(`^(Language|언어): ${name}$`) }).click();
 }

@@ -26,7 +26,7 @@ export const AIActions = memo(function AIActions({
   const quickActions = useMemo(() => getQuickActions(locale), [locale]);
   return (
     <div className="ai-quick-actions">
-      <div className="quick-actions-label">Quick Actions:</div>
+      <div className="quick-actions-label">{translate(locale, 'files.ai.quickActions')}</div>
       <div className="quick-actions-buttons">
         {quickActions.map((action) => {
           const isDisabled = disabled || (action.requiresSelection && !hasSelection);

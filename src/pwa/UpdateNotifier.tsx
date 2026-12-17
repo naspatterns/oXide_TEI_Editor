@@ -1,12 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { useToast } from '../components/Toast/useToast';
 import { watchServiceWorkerUpdates, type UpdateReason } from './serviceWorkerUpdates';
+import { t } from '../i18n/i18n';
 
-const MESSAGES: Record<UpdateReason, string> = {
-  waiting: 'A new version of oXide is ready. Save your work, then reload to update.',
-  'activated-elsewhere':
-    'oXide was updated in another tab. Save your work, then reload this tab to use the new version.',
-};
+/** The notice, in the UI language at the time it is shown. */
+const message = (reason: UpdateReason): string =>
+  reason === 'waiting' ? t('files.update.waiting') : t('files.update.activatedElsewhere');
 
 /**
  * Registers the service worker (production builds only — in dev its
@@ -29,12 +28,12 @@ export function UpdateNotifier() {
     let shownId: string | null = null;
     return watchServiceWorkerUpdates(
       (update, reason) => {
-        if (shownId && toastsRef.current.some((t) => t.id === shownId)) return; // still on screen
+        if (shownId && toastsRef.current.some((toast) => toast.id === shownId)) return; // still on screen
         shownId = showToast({
           type: 'info',
-          message: MESSAGES[reason],
+          message: message(reason),
           duration: 0, // stays until dismissed
-          action: { label: 'Reload', onClick: update.apply },
+          action: { label: t('files.update.reload'), onClick: update.apply },
         });
       },
       { generation: `oxide-tei-v${__BUILD_STAMP__}` },

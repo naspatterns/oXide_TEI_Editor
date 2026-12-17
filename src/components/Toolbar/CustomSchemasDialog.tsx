@@ -2,6 +2,7 @@ import { useId } from 'react';
 import type { SchemaInfo } from '../../types/schema';
 import type { UnrestoredSchema } from '../../store/useSchema';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
+import { useT } from '../../i18n/i18n';
 import './CustomSchemasDialog.css';
 
 interface Props {
@@ -31,6 +32,7 @@ export function CustomSchemasDialog({
   const dialogRef = useDialogFocus(open, onClose);
   const titleId = useId();
   const descId = useId();
+  const t = useT();
   if (!open) return null;
 
   return (
@@ -46,13 +48,13 @@ export function CustomSchemasDialog({
         aria-describedby={descId}
       >
         <h2 id={titleId} className="dialog-title">
-          Uploaded schemas
+          {t('app.customSchemas.title')}
         </h2>
         <p id={descId} className="custom-schemas-intro">
-          Schemas you loaded are remembered in this browser. Remove one you no longer need.
+          {t('app.customSchemas.intro')}
         </p>
         {schemas.length === 0 && unrestored.length === 0 ? (
-          <p className="custom-schemas-empty">No uploaded schemas.</p>
+          <p className="custom-schemas-empty">{t('app.customSchemas.empty')}</p>
         ) : (
           <ul className="custom-schemas-list">
             {schemas.map((schema) => {
@@ -62,9 +64,12 @@ export function CustomSchemasDialog({
                   <div className="custom-schemas-info">
                     <span className="custom-schemas-name">{schema.name}</span>
                     <span className="custom-schemas-meta">
-                      {schema.sourceFileName ?? `${schema.name}.rng`} · {schema.elements.length}{' '}
-                      element{schema.elements.length === 1 ? '' : 's'}
-                      {inUse > 0 && ` · used by ${inUse} open document${inUse === 1 ? '' : 's'}`}
+                      {t(
+                        'app.customSchemas.meta',
+                        schema.sourceFileName ?? `${schema.name}.rng`,
+                        schema.elements.length,
+                        inUse,
+                      )}
                     </span>
                   </div>
                   <button
@@ -77,9 +82,9 @@ export function CustomSchemasDialog({
                         fileName: schema.sourceFileName ?? `${schema.name}.rng`,
                       })
                     }
-                    aria-label={`Remove schema ${schema.name}`}
+                    aria-label={t('app.customSchemas.removeLabel', schema.name)}
                   >
-                    Remove…
+                    {t('app.customSchemas.remove')}
                   </button>
                 </li>
               );
@@ -93,7 +98,9 @@ export function CustomSchemasDialog({
                 <div className="custom-schemas-info">
                   <span className="custom-schemas-name">
                     {stored.name}{' '}
-                    <span className="custom-schemas-badge">could not be restored</span>
+                    <span className="custom-schemas-badge">
+                      {t('app.customSchemas.unrestored')}
+                    </span>
                   </span>
                   <span className="custom-schemas-meta">
                     {stored.fileName} · {stored.reason}
@@ -103,9 +110,9 @@ export function CustomSchemasDialog({
                   type="button"
                   className="custom-schemas-remove"
                   onClick={() => onRemove(stored)}
-                  aria-label={`Remove schema ${stored.name}`}
+                  aria-label={t('app.customSchemas.removeLabel', stored.name)}
                 >
-                  Remove…
+                  {t('app.customSchemas.remove')}
                 </button>
               </li>
             ))}
@@ -113,7 +120,7 @@ export function CustomSchemasDialog({
         )}
         <div className="dialog-actions">
           <button type="button" data-autofocus className="dialog-primary" onClick={onClose}>
-            Close
+            {t('app.common.close')}
           </button>
         </div>
       </div>

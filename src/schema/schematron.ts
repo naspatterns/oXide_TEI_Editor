@@ -1271,12 +1271,20 @@ class SchematronRun {
       const ns = colon === -1 ? this.defaultNs : this.nativeResolver(name.slice(0, colon));
       if (colon !== -1 && ns === null) return false; // unknown prefix: let the engine decide
       const key = `${ns ?? ''}\u0000${local}`;
-      let n = this.elementCount.get(key);
-      if (n === undefined) {
-        n = this.doc.getElementsByTagNameNS(ns, local).length;
-        this.elementCount.set(key, n);
+      if (this.elementCount.size === 0) {
+        // One walk counts every element name (getElementsByTagNameNS walks
+        // the whole tree per name in jsdom).
+        this.elementCount.set('', 0);
+        for (
+          let el: Element | null = this.doc.documentElement;
+          el;
+          el = el.firstElementChild ?? nextAfter(el)
+        ) {
+          const k = `${el.namespaceURI ?? ''}\u0000${el.localName}`;
+          this.elementCount.set(k, (this.elementCount.get(k) ?? 0) + 1);
+        }
       }
-      if (n > 0) return false;
+      if ((this.elementCount.get(key) ?? 0) > 0) return false;
     }
     return true;
   }
@@ -1485,4 +1493,10 @@ function nodeName(node: Node): string {
 function errorText(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
   return msg.split('\n')[0].slice(0, 160);
+}
+
+function nextAfter(el: Element): Element | null {
+  let e: Element | null = el;
+  while (e && !e.nextElementSibling) e = e.parentElement;
+  return e ? e.nextElementSibling : null;
 }

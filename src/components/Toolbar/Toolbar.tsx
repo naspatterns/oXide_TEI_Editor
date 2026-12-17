@@ -12,13 +12,20 @@ import { Tooltip } from '../Tooltip/Tooltip';
 import logoUrl from '../../../imgs/logo-oxygen-style.svg';
 import './Toolbar.css';
 
-import { shortcutLabel } from '../../utils/appShortcuts';
+import { shortcutLabel, type TextKey } from '../../utils/appShortcuts';
 import { setPreference, usePreference } from '../../settings/preferences';
 import { LOCALES, LOCALE_NAMES, setLocale, useLocale, useT } from '../../i18n/i18n';
 import { isEmbedMode } from '../../embed/embedMode';
 
 /** Embed mode (v0.10.0): no file pickers, no new/closed documents, no workspace. */
 const EMBED = isEmbedMode();
+
+/** View-mode buttons: tooltip and label keys (resolved at render). */
+const VIEW_MODE_TEXT: Record<ViewMode, { tipKey: TextKey; labelKey: TextKey }> = {
+  editor: { tipKey: 'app.toolbar.editorViewTip', labelKey: 'app.toolbar.code' },
+  split: { tipKey: 'app.toolbar.splitViewTip', labelKey: 'app.toolbar.split' },
+  preview: { tipKey: 'app.toolbar.previewViewTip', labelKey: 'app.toolbar.preview' },
+};
 
 const IS_MAC = typeof navigator !== 'undefined' && navigator.platform.toUpperCase().includes('MAC');
 
@@ -97,62 +104,74 @@ export function Toolbar({
   const menus = useMemo<MenuDefinition[]>(
     () => [
       {
-        label: 'File',
+        label: t('app.menu.file'),
         items: EMBED
-          ? [{ label: 'Save', shortcut: shortcutLabel('save'), action: onSave }]
+          ? [{ label: t('app.menu.save'), shortcut: shortcutLabel('save'), action: onSave }]
           : [
               {
-                label: 'New Document',
+                label: t('app.menu.newDocument'),
                 shortcut: shortcutLabel('newDocument'),
                 action: onNewDocument,
               },
               {
-                label: 'New Empty Tab',
+                label: t('app.menu.newEmptyTab'),
                 shortcut: shortcutLabel('newEmptyTab'),
                 action: onNewEmptyTab,
               },
               { divider: true, label: '' },
-              { label: 'Open File', shortcut: shortcutLabel('openFile'), action: onOpenFile },
+              {
+                label: t('app.menu.openFile'),
+                shortcut: shortcutLabel('openFile'),
+                action: onOpenFile,
+              },
               { divider: true, label: '' },
-              { label: 'Save', shortcut: shortcutLabel('save'), action: onSave },
-              { label: 'Save As...', shortcut: shortcutLabel('saveAs'), action: onSaveAs },
+              { label: t('app.menu.save'), shortcut: shortcutLabel('save'), action: onSave },
+              { label: t('app.menu.saveAs'), shortcut: shortcutLabel('saveAs'), action: onSaveAs },
               ...(onCopyLink ? [{ label: t('link.copy'), action: onCopyLink }] : []),
               { divider: true, label: '' },
-              { label: 'Close Tab', shortcut: shortcutLabel('closeTab'), action: onCloseTab },
+              {
+                label: t('app.menu.closeTab'),
+                shortcut: shortcutLabel('closeTab'),
+                action: onCloseTab,
+              },
             ],
       },
       {
-        label: 'Edit',
+        label: t('app.menu.edit'),
         items: [
-          { label: 'Undo', shortcut: 'Ctrl+Z', action: onUndo },
+          { label: t('app.menu.undo'), shortcut: 'Ctrl+Z', action: onUndo },
           // The keys the editor really binds (v0.6.3): Ctrl+Y / ⇧⌘Z.
-          { label: 'Redo', shortcut: IS_MAC ? 'Cmd+Shift+Z' : 'Ctrl+Y', action: onRedo },
+          {
+            label: t('app.menu.redo'),
+            shortcut: IS_MAC ? 'Cmd+Shift+Z' : 'Ctrl+Y',
+            action: onRedo,
+          },
           { divider: true, label: '' },
-          { label: 'Find', shortcut: 'Ctrl+F', action: onFind },
+          { label: t('app.menu.find'), shortcut: 'Ctrl+F', action: onFind },
           // No key of its own: Ctrl+F opens the same panel (with Replace).
-          { label: 'Replace', action: onReplace },
+          { label: t('app.menu.replace'), action: onReplace },
         ],
       },
       {
-        label: 'View',
+        label: t('app.menu.view'),
         items: [
           ...(EMBED
             ? []
             : [
                 {
-                  label: 'Toggle File Explorer',
+                  label: t('app.menu.toggleExplorer'),
                   shortcut: shortcutLabel('toggleExplorer'),
                   action: onToggleExplorer,
                 },
                 { divider: true, label: '' },
               ]),
-          { label: 'Code View', action: () => setViewMode('editor') },
-          { label: 'Split View', action: () => setViewMode('split') },
-          { label: 'Preview', action: () => setViewMode('preview') },
+          { label: t('app.menu.codeView'), action: () => setViewMode('editor') },
+          { label: t('app.menu.splitView'), action: () => setViewMode('split') },
+          { label: t('app.menu.preview'), action: () => setViewMode('preview') },
           { divider: true, label: '' },
-          { label: 'Toggle Dark/Light Theme', action: onToggleTheme },
+          { label: t('app.menu.toggleTheme'), action: onToggleTheme },
           {
-            label: 'Check References (#id pointers, URIs)',
+            label: t('app.menu.referenceChecks'),
             checked: referenceChecks,
             action: () => setPreference('referenceChecks', !referenceChecks),
           },
@@ -165,30 +184,30 @@ export function Toolbar({
           })),
           { divider: true, label: '' },
           {
-            label: 'Command Palette',
+            label: t('app.menu.commandPalette'),
             shortcut: shortcutLabel('commandPalette'),
             action: onCommandPalette,
           },
         ],
       },
       {
-        label: 'Insert',
+        label: t('app.menu.insert'),
         items: [
           {
-            label: 'Special Character…',
+            label: t('app.menu.specialCharacter'),
             shortcut: shortcutLabel('specialCharacters'),
             action: onSpecialCharacters,
           },
-          { label: 'Snippet…', action: onSnippets },
+          { label: t('app.menu.snippet'), action: onSnippets },
         ],
       },
       {
-        label: 'Help',
+        label: t('app.menu.help'),
         items: [
-          { label: 'Keyboard Shortcuts', action: onKeyboardShortcuts },
-          { label: 'Report a Problem…', action: onReportProblem },
+          { label: t('app.menu.keyboardShortcuts'), action: onKeyboardShortcuts },
+          { label: t('app.menu.reportProblem'), action: onReportProblem },
           { divider: true, label: '' },
-          { label: 'About oXide TEI Editor', action: onAbout },
+          { label: t('app.menu.about'), action: onAbout },
         ],
       },
     ],
@@ -230,7 +249,7 @@ export function Toolbar({
       {/* Center section: Schema (emphasized) + Edit tools */}
       <div className="toolbar-section toolbar-center">
         <div className="toolbar-group schema-group">
-          <span className="schema-label">Schema</span>
+          <span className="schema-label">{t('app.toolbar.schema')}</span>
           <SchemaSelector />
           {/* Rule files come from a file picker; the host supplies them in embed mode. */}
           {!EMBED && <SchematronSelector />}
@@ -241,15 +260,15 @@ export function Toolbar({
         </div>
         <div className="toolbar-separator" />
         <div className="toolbar-group">
-          <Tooltip content="Wrap selection with tag" shortcut="Select text first">
-            <button onClick={handleWrapClick}>Wrap</button>
+          <Tooltip content={t('app.toolbar.wrapTip')} shortcut={t('app.toolbar.wrapHint')}>
+            <button onClick={handleWrapClick}>{t('app.toolbar.wrap')}</button>
           </Tooltip>
-          <Tooltip content="Search for tags" shortcut="Ctrl+Shift+F">
+          <Tooltip content={t('app.toolbar.searchTip')} shortcut="Ctrl+Shift+F">
             <button
               onClick={() => setSearchOpen((prev) => !prev)}
               className={searchOpen ? 'toolbar-btn-active' : ''}
             >
-              Search
+              {t('app.toolbar.search')}
             </button>
           </Tooltip>
         </div>
@@ -259,12 +278,12 @@ export function Toolbar({
       <div className="toolbar-section toolbar-right">
         <div className="toolbar-group">
           {(['editor', 'split', 'preview'] as ViewMode[]).map((mode) => (
-            <Tooltip key={mode} content={`${mode.charAt(0).toUpperCase() + mode.slice(1)} view`}>
+            <Tooltip key={mode} content={t(VIEW_MODE_TEXT[mode].tipKey)}>
               <button
                 className={state.viewMode === mode ? 'toolbar-btn-active' : ''}
                 onClick={() => setViewMode(mode)}
               >
-                {mode === 'editor' ? 'Code' : mode === 'split' ? 'Split' : 'Preview'}
+                {t(VIEW_MODE_TEXT[mode].labelKey)}
               </button>
             </Tooltip>
           ))}

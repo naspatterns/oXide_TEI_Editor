@@ -1,6 +1,15 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useEditor } from '../../store/useEditor';
-import { evaluateXPath } from './xpathEvaluator';
+import { evaluateXPath, type XPathErrorKind } from './xpathEvaluator';
+import { useT } from '../../i18n/i18n';
+import type { TextKey } from '../../utils/appShortcuts';
+
+/** The evaluator's own error messages, shown in the UI language. */
+const ERROR_TEXT: Record<Exclude<XPathErrorKind, 'engine'>, TextKey> = {
+  xml: 'app.xpath.invalidXml',
+  syntax: 'app.xpath.invalidSyntax',
+  expression: 'app.xpath.invalidExpression',
+};
 import './XPathSearch.css';
 
 // ═══════════════════════════════════════════════════════════
@@ -9,6 +18,7 @@ import './XPathSearch.css';
 
 export function XPathSearch() {
   const { state, goToLine } = useEditor();
+  const t = useT();
   const [expression, setExpression] = useState('');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showResults, setShowResults] = useState(false);
@@ -16,7 +26,7 @@ export function XPathSearch() {
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Evaluate XPath expression
-  const { matches, error } = useMemo(() => {
+  const { matches, error, errorKind } = useMemo(() => {
     return evaluateXPath(state.content, expression);
   }, [state.content, expression]);
 
@@ -117,14 +127,14 @@ export function XPathSearch() {
             <button
               className="xpath-nav-btn"
               onClick={() => navigateToMatch(currentIndex - 1)}
-              title="Previous (Shift+Enter)"
+              title={t('app.xpath.previous')}
             >
               ▲
             </button>
             <button
               className="xpath-nav-btn"
               onClick={() => navigateToMatch(currentIndex + 1)}
-              title="Next (Enter)"
+              title={t('app.xpath.next')}
             >
               ▼
             </button>
@@ -140,7 +150,7 @@ export function XPathSearch() {
               setShowResults(false);
               inputRef.current?.focus();
             }}
-            title="Clear"
+            title={t('app.xpath.clear')}
           >
             ×
           </button>
@@ -151,14 +161,14 @@ export function XPathSearch() {
       {showResults && expression.trim() && (
         <div className="xpath-results-dropdown">
           {error ? (
-            <div className="xpath-error-msg">{error}</div>
+            <div className="xpath-error-msg">
+              {errorKind && errorKind !== 'engine' ? t(ERROR_TEXT[errorKind]) : error}
+            </div>
           ) : matches.length === 0 ? (
-            <div className="xpath-no-results">No matches found</div>
+            <div className="xpath-no-results">{t('app.search.noMatches')}</div>
           ) : (
             <>
-              <div className="xpath-results-header">
-                {matches.length} match{matches.length !== 1 ? 'es' : ''}
-              </div>
+              <div className="xpath-results-header">{t('app.search.count', matches.length)}</div>
               <div className="xpath-results-list">
                 {matches.slice(0, 50).map((match, idx) => (
                   <button
@@ -169,15 +179,21 @@ export function XPathSearch() {
                       goToLine(match.line, match.column);
                     }}
                   >
-                    <span className="xpath-result-line">Ln {match.line}</span>
-                    <span className="xpath-result-tag">&lt;{match.nodeName}&gt;</span>
+                    <span className="xpath-result-line">{t('app.search.line', match.line)}</span>
+                    <span className="xpath-result-tag">
+                      {'<'}
+                      {match.nodeName}
+                      {'>'}
+                    </span>
                     {match.textContent && (
                       <span className="xpath-result-preview">{match.textContent}</span>
                     )}
                   </button>
                 ))}
                 {matches.length > 50 && (
-                  <div className="xpath-results-more">+{matches.length - 50} more results</div>
+                  <div className="xpath-results-more">
+                    {t('app.xpath.more', matches.length - 50)}
+                  </div>
                 )}
               </div>
             </>

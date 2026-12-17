@@ -8,6 +8,7 @@ import {
   type OpenElementFrame,
 } from '../../schema/xmlTokenizer';
 import { getAttribute, getAttributes, getElement } from '../../schema/schemaQuery';
+import { t } from '../../i18n/i18n';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 정규식 캐싱 (모듈 레벨)
@@ -306,7 +307,7 @@ function completeAttributeName(
         label: a.name,
         type: 'property',
         detail: a.required
-          ? '(required) ' + (a.documentation?.substring(0, 40) ?? '')
+          ? t('panels.completion.required', a.documentation?.substring(0, 40) ?? '')
           : a.documentation?.substring(0, 60),
         boost: a.required ? 10 : 0,
       }),
@@ -352,7 +353,7 @@ function completeClosingTag(
       options.push({
         label: name,
         type: 'type' as const,
-        detail: 'Close tag',
+        detail: t('panels.completion.closeTag'),
         boost: 100 - i, // Most recent open tag gets highest boost
         apply: `${name}>`,
       });

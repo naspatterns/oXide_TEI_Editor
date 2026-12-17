@@ -1,4 +1,5 @@
-import { APP_SHORTCUTS, type AppShortcut } from '../../utils/appShortcuts';
+import { translate } from '../../i18n/translate';
+import { APP_SHORTCUTS, type AppShortcut, type TextKey } from '../../utils/appShortcuts';
 
 /**
  * The keyboard shortcuts listed in Help → Keyboard Shortcuts (v0.6.3).
@@ -10,6 +11,9 @@ import { APP_SHORTCUTS, type AppShortcut } from '../../utils/appShortcuts';
  * writes it — tests/helpShortcuts.test.ts checks each one against those
  * keymaps). The old list advertised Ctrl+H (replace) and Ctrl+[ / ] (fold),
  * which do something else or nothing.
+ *
+ * v0.10.1: titles and descriptions are message keys, resolved at render
+ * (`description` keeps the English text for lookups and tests).
  */
 
 export interface Shortcut {
@@ -17,6 +21,9 @@ export interface Shortcut {
   keys: string;
   /** Display form on macOS when it differs (CodeMirror's `mac` binding). */
   macKeys?: string;
+  /** What it does, in the UI language: `t(descriptionKey)` at render. */
+  descriptionKey: TextKey;
+  /** The same in English (fixed; for lookups and tests, never shown). */
   description: string;
   /** The CodeMirror binding (key or mac form) that provides it, if any. */
   cm?: string;
@@ -29,79 +36,115 @@ export interface Shortcut {
 const appShortcuts = (section: AppShortcut['section']): Shortcut[] =>
   APP_SHORTCUTS.filter((s) => s.section === section).map((s) => ({
     keys: s.keys,
+    descriptionKey: s.descriptionKey,
     description: s.description,
     app: s,
   }));
 
+/** An editor (CodeMirror) shortcut; `description` is filled in from the key. */
+const editorShortcut = (entry: Omit<Shortcut, 'description' | 'app'>): Shortcut => ({
+  ...entry,
+  description: translate('en', entry.descriptionKey),
+});
+
 export interface ShortcutSection {
-  title: string;
+  /** Section title (message key, resolved at render). */
+  titleKey: TextKey;
   shortcuts: Shortcut[];
 }
 
 export const SHORTCUT_SECTIONS: ShortcutSection[] = [
-  { title: 'File and tabs', shortcuts: appShortcuts('file') },
-  { title: 'View', shortcuts: appShortcuts('view') },
+  { titleKey: 'app.help.section.file', shortcuts: appShortcuts('file') },
+  { titleKey: 'app.help.section.view', shortcuts: appShortcuts('view') },
   {
-    title: 'Edit',
+    titleKey: 'app.help.section.edit',
     shortcuts: [
-      { keys: 'Mod+Z', description: 'Undo', cm: 'Mod-z' },
-      {
+      editorShortcut({ keys: 'Mod+Z', descriptionKey: 'app.shortcut.undo', cm: 'Mod-z' }),
+      editorShortcut({
         keys: 'Mod+Y',
         macKeys: 'Mod+Shift+Z',
-        description: 'Redo',
+        descriptionKey: 'app.shortcut.redo',
         cm: 'Mod-y',
         cmMac: 'Mod-Shift-z',
-      },
-      { keys: 'Mod+F', description: 'Find and replace (search panel)', cm: 'Mod-f' },
-      { keys: 'Mod+G', description: 'Find next', cm: 'Mod-g' },
-      { keys: 'Mod+Shift+G', description: 'Find previous', cm: 'Mod-g' },
-      { keys: 'Mod+Alt+G', description: 'Go to line', cm: 'Mod-Alt-g' },
-      { keys: 'Mod+D', description: 'Select next occurrence', cm: 'Mod-d' },
+      }),
+      editorShortcut({ keys: 'Mod+F', descriptionKey: 'app.shortcut.find', cm: 'Mod-f' }),
+      editorShortcut({ keys: 'Mod+G', descriptionKey: 'app.shortcut.findNext', cm: 'Mod-g' }),
+      editorShortcut({
+        keys: 'Mod+Shift+G',
+        descriptionKey: 'app.shortcut.findPrevious',
+        cm: 'Mod-g',
+      }),
+      editorShortcut({
+        keys: 'Mod+Alt+G',
+        descriptionKey: 'app.shortcut.goToLine',
+        cm: 'Mod-Alt-g',
+      }),
+      editorShortcut({ keys: 'Mod+D', descriptionKey: 'app.shortcut.selectNext', cm: 'Mod-d' }),
     ],
   },
   {
-    title: 'Editor',
+    titleKey: 'app.help.section.editor',
     shortcuts: [
-      { keys: 'Mod+/', description: 'Toggle comment', cm: 'Mod-/' },
-      { keys: 'Tab', description: 'Indent', cm: 'Tab' },
-      { keys: 'Shift+Tab', description: 'Outdent', cm: 'Tab' },
-      { keys: 'Mod+]', description: 'Indent line', cm: 'Mod-]' },
-      { keys: 'Mod+[', description: 'Outdent line', cm: 'Mod-[' },
-      { keys: 'Alt+↑', description: 'Move line up', cm: 'Alt-ArrowUp' },
-      { keys: 'Alt+↓', description: 'Move line down', cm: 'Alt-ArrowDown' },
-      {
+      editorShortcut({ keys: 'Mod+/', descriptionKey: 'app.shortcut.toggleComment', cm: 'Mod-/' }),
+      editorShortcut({ keys: 'Tab', descriptionKey: 'app.shortcut.indent', cm: 'Tab' }),
+      editorShortcut({ keys: 'Shift+Tab', descriptionKey: 'app.shortcut.outdent', cm: 'Tab' }),
+      editorShortcut({ keys: 'Mod+]', descriptionKey: 'app.shortcut.indentLine', cm: 'Mod-]' }),
+      editorShortcut({ keys: 'Mod+[', descriptionKey: 'app.shortcut.outdentLine', cm: 'Mod-[' }),
+      editorShortcut({
+        keys: 'Alt+↑',
+        descriptionKey: 'app.shortcut.moveLineUp',
+        cm: 'Alt-ArrowUp',
+      }),
+      editorShortcut({
+        keys: 'Alt+↓',
+        descriptionKey: 'app.shortcut.moveLineDown',
+        cm: 'Alt-ArrowDown',
+      }),
+      editorShortcut({
         keys: 'Ctrl+Shift+[',
         macKeys: 'Mod+Alt+[',
-        description: 'Fold block',
+        descriptionKey: 'app.shortcut.fold',
         cm: 'Ctrl-Shift-[',
         cmMac: 'Cmd-Alt-[',
-      },
-      {
+      }),
+      editorShortcut({
         keys: 'Ctrl+Shift+]',
         macKeys: 'Mod+Alt+]',
-        description: 'Unfold block',
+        descriptionKey: 'app.shortcut.unfold',
         cm: 'Ctrl-Shift-]',
         cmMac: 'Cmd-Alt-]',
-      },
+      }),
     ],
   },
   {
-    title: 'Problems',
+    titleKey: 'app.help.section.problems',
     shortcuts: [
       ...appShortcuts('problems'),
-      { keys: 'F8', description: 'Go to the next problem', cm: 'F8' },
+      editorShortcut({ keys: 'F8', descriptionKey: 'app.shortcut.nextProblem', cm: 'F8' }),
     ],
   },
   {
-    title: 'Insert',
+    titleKey: 'app.help.section.insert',
     shortcuts: appShortcuts('insert'),
   },
   {
-    title: 'Autocomplete',
+    titleKey: 'app.help.section.autocomplete',
     shortcuts: [
-      { keys: 'Ctrl+Space', description: 'Show suggestions', cm: 'Ctrl-Space' },
-      { keys: 'Enter', description: 'Accept suggestion', cm: 'Enter' },
-      { keys: 'Esc', description: 'Dismiss suggestions', cm: 'Escape' },
+      editorShortcut({
+        keys: 'Ctrl+Space',
+        descriptionKey: 'app.shortcut.showSuggestions',
+        cm: 'Ctrl-Space',
+      }),
+      editorShortcut({
+        keys: 'Enter',
+        descriptionKey: 'app.shortcut.acceptSuggestion',
+        cm: 'Enter',
+      }),
+      editorShortcut({
+        keys: 'Esc',
+        descriptionKey: 'app.shortcut.dismissSuggestions',
+        cm: 'Escape',
+      }),
     ],
   },
 ];

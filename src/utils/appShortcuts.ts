@@ -15,7 +15,14 @@
  * - An event a handler already took (`defaultPrevented` — the editor, a
  *   dialog, the quick tag menu) is left alone.
  * - Nothing fires while an IME composition is in progress.
+ *
+ * Descriptions are message keys (v0.10.1), resolved when Help is shown.
  */
+import { translate } from '../i18n/translate';
+import type { MessageKey, Messages } from '../i18n/messages';
+
+/** A key of a message without parameters (a label read as-is). */
+export type TextKey = { [K in MessageKey]: Messages[K] extends string ? K : never }[MessageKey];
 
 export type AppCommand =
   | 'newDocument'
@@ -34,6 +41,9 @@ export interface AppShortcut {
   command: AppCommand;
   /** Display form; "Mod" becomes ⌘ on macOS and Ctrl elsewhere. */
   keys: string;
+  /** What it does, in the UI language: `t(descriptionKey)` at render. */
+  descriptionKey: TextKey;
+  /** The same in English (fixed; for lookups and tests, never shown). */
   description: string;
   /** Help section. */
   section: 'file' | 'view' | 'problems' | 'insert';
@@ -42,11 +52,11 @@ export interface AppShortcut {
   shift: boolean;
 }
 
-export const APP_SHORTCUTS: readonly AppShortcut[] = [
+const SHORTCUT_TABLE: readonly Omit<AppShortcut, 'description'>[] = [
   {
     command: 'newDocument',
     keys: 'Mod+N',
-    description: 'New document (from a template)',
+    descriptionKey: 'app.shortcut.newDocument',
     section: 'file',
     eventKeys: ['n'],
     shift: false,
@@ -54,7 +64,7 @@ export const APP_SHORTCUTS: readonly AppShortcut[] = [
   {
     command: 'newEmptyTab',
     keys: 'Mod+Shift+N',
-    description: 'New empty tab',
+    descriptionKey: 'app.shortcut.newEmptyTab',
     section: 'file',
     eventKeys: ['n'],
     shift: true,
@@ -62,7 +72,7 @@ export const APP_SHORTCUTS: readonly AppShortcut[] = [
   {
     command: 'openFile',
     keys: 'Mod+O',
-    description: 'Open file',
+    descriptionKey: 'app.shortcut.openFile',
     section: 'file',
     eventKeys: ['o'],
     shift: false,
@@ -70,7 +80,7 @@ export const APP_SHORTCUTS: readonly AppShortcut[] = [
   {
     command: 'save',
     keys: 'Mod+S',
-    description: 'Save',
+    descriptionKey: 'app.shortcut.save',
     section: 'file',
     eventKeys: ['s'],
     shift: false,
@@ -78,7 +88,7 @@ export const APP_SHORTCUTS: readonly AppShortcut[] = [
   {
     command: 'saveAs',
     keys: 'Mod+Shift+S',
-    description: 'Save as…',
+    descriptionKey: 'app.shortcut.saveAs',
     section: 'file',
     eventKeys: ['s'],
     shift: true,
@@ -86,7 +96,7 @@ export const APP_SHORTCUTS: readonly AppShortcut[] = [
   {
     command: 'closeTab',
     keys: 'Mod+W',
-    description: 'Close tab',
+    descriptionKey: 'app.shortcut.closeTab',
     section: 'file',
     eventKeys: ['w'],
     shift: false,
@@ -94,7 +104,7 @@ export const APP_SHORTCUTS: readonly AppShortcut[] = [
   {
     command: 'goToTab',
     keys: 'Mod+1 … Mod+8',
-    description: 'Go to tab 1 … 8',
+    descriptionKey: 'app.shortcut.goToTab',
     section: 'file',
     eventKeys: ['1', '2', '3', '4', '5', '6', '7', '8'],
     shift: false,
@@ -102,7 +112,7 @@ export const APP_SHORTCUTS: readonly AppShortcut[] = [
   {
     command: 'commandPalette',
     keys: 'Mod+K',
-    description: 'Command palette',
+    descriptionKey: 'app.shortcut.commandPalette',
     section: 'view',
     eventKeys: ['k'],
     shift: false,
@@ -110,7 +120,7 @@ export const APP_SHORTCUTS: readonly AppShortcut[] = [
   {
     command: 'commandPalette',
     keys: 'Mod+Shift+P',
-    description: 'Command palette',
+    descriptionKey: 'app.shortcut.commandPalette',
     section: 'view',
     eventKeys: ['p'],
     shift: true,
@@ -118,7 +128,7 @@ export const APP_SHORTCUTS: readonly AppShortcut[] = [
   {
     command: 'toggleExplorer',
     keys: 'Mod+B',
-    description: 'Show/hide the file explorer',
+    descriptionKey: 'app.shortcut.toggleExplorer',
     section: 'view',
     eventKeys: ['b'],
     shift: false,
@@ -126,7 +136,7 @@ export const APP_SHORTCUTS: readonly AppShortcut[] = [
   {
     command: 'problems',
     keys: 'Mod+Shift+M',
-    description: 'List all problems, grouped by kind',
+    descriptionKey: 'app.shortcut.problems',
     section: 'problems',
     eventKeys: ['m'],
     shift: true,
@@ -136,12 +146,17 @@ export const APP_SHORTCUTS: readonly AppShortcut[] = [
   {
     command: 'specialCharacters',
     keys: 'Mod+Shift+X',
-    description: 'Insert a special character',
+    descriptionKey: 'app.shortcut.specialCharacters',
     section: 'insert',
     eventKeys: ['x'],
     shift: true,
   },
 ];
+
+export const APP_SHORTCUTS: readonly AppShortcut[] = SHORTCUT_TABLE.map((s) => ({
+  ...s,
+  description: translate('en', s.descriptionKey),
+}));
 
 export const IS_MAC_PLATFORM =
   typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform ?? '');

@@ -116,12 +116,16 @@ export function AIPanel() {
       <div className="ai-panel-header">
         <div className="ai-panel-title">
           <span className="ai-icon">🤖</span>
-          <span>TEI Assistant</span>
-          <span className="mock-indicator">Demo</span>
+          <span>{t('files.ai.title')}</span>
+          <span className="mock-indicator">{t('files.ai.demo')}</span>
         </div>
         <div className="ai-panel-actions">
           {aiState.messages.length > 0 && (
-            <button className="ai-header-button" onClick={clearMessages} title="Clear chat history">
+            <button
+              className="ai-header-button"
+              onClick={clearMessages}
+              title={t('files.ai.clear')}
+            >
               🗑️
             </button>
           )}
@@ -130,18 +134,15 @@ export function AIPanel() {
 
       {/* Always visible: this is not an AI model (v0.6.3). */}
       <div className="ai-demo-notice" role="note" data-testid="ai-demo-notice">
-        Demo only — answers are canned samples, not from an AI model. Nothing you type is sent
-        anywhere, and nothing here changes your document.
+        {t('files.ai.demoNotice')}
       </div>
 
       {/* Messages */}
       <div className="ai-messages">
         {totalMessages === 0 ? (
           <div className="ai-welcome">
-            <p>This panel shows what a TEI encoding assistant could look like.</p>
-            <p className="ai-welcome-hint">
-              Type a question or use a Quick Action to see a sample answer.
-            </p>
+            <p>{t('files.ai.welcome')}</p>
+            <p className="ai-welcome-hint">{t('files.ai.welcomeHint')}</p>
           </div>
         ) : (
           <>
@@ -150,10 +151,16 @@ export function AIPanel() {
                 type="button"
                 className="ai-load-older"
                 onClick={loadOlder}
-                aria-label={`Load ${Math.min(MESSAGE_WINDOW_STEP, hiddenOlderCount)} older messages`}
+                aria-label={t(
+                  'files.ai.loadOlderLabel',
+                  Math.min(MESSAGE_WINDOW_STEP, hiddenOlderCount),
+                )}
               >
-                ↑ Load {Math.min(MESSAGE_WINDOW_STEP, hiddenOlderCount)} older messages
-                <span className="ai-load-older-total"> ({hiddenOlderCount} hidden)</span>
+                {t('files.ai.loadOlder', Math.min(MESSAGE_WINDOW_STEP, hiddenOlderCount))}
+                <span className="ai-load-older-total">
+                  {' '}
+                  {t('files.ai.hidden', hiddenOlderCount)}
+                </span>
               </button>
             )}
             {visibleMessages.map((message) => (

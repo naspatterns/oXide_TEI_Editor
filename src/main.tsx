@@ -4,6 +4,9 @@ import './embed/embedBoot';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
+import { prepareLocale } from './i18n/i18n';
+import { installPendingWriteGuard } from './file/pendingWrites';
+import { journalEntries } from './file/storageJournal';
 import './index.css';
 
 // Apply saved theme preference (with Private Mode fallback)
@@ -23,11 +26,25 @@ try {
   }
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+// Closing or reloading while a schema is still being stored asks first
+// (v0.10.1). Nothing is stored in embed mode.
+if (storageAllowed()) {
+  installPendingWriteGuard();
+  // Snippet writes a reload interrupted: finish them now (the store is a
+  // lazy chunk, fetched only when there is something to replay).
+  if (journalEntries().some((e) => e.kind === 'snippet-put' || e.kind === 'snippet-delete'))
+    void import('./file/snippetStore').then((m) => m.replayJournal()).catch(() => undefined);
+}
+
+// The chosen language's table is loaded before the first render (v0.10.1),
+// so a Korean UI never starts in English. English needs no load.
+void prepareLocale().then(() => {
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
+});
 
 // The service worker is registered by <UpdateNotifier> (src/pwa/), which also
 // handles the "new version available" hand-over.

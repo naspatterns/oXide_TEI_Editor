@@ -31,7 +31,7 @@ test('a layered schema uploaded flat (common.rng includes base/common.rng): miss
   await expect(dialog).toContainText('불러오는 파일 1개가 없습니다', { timeout: 5000 });
   await expect(dialog).toContainText('base/common.rng');
   expect(Date.now() - started).toBeLessThan(5000);
-  await dialog.getByRole('button', { name: 'OK' }).click();
+  await dialog.getByRole('button', { name: '확인' }).click();
   // The page still responds.
   await expect(statusBar(page)).toContainText('TEI Lite (140)');
 });

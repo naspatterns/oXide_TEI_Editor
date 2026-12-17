@@ -6,6 +6,7 @@ import {
   type AutosavedDocument,
   type RecoverableSnapshot,
 } from '../../file/autoSave';
+import { useT } from '../../i18n/i18n';
 
 /** What happened when the documents were opened (see `onRecover`). */
 export interface RecoverOutcome {
@@ -28,11 +29,11 @@ interface Props {
   onClose: () => void;
 }
 
-function describe(snapshots: RecoverableSnapshot[]): string {
+function describe(snapshots: RecoverableSnapshot[], untitled: string): string {
   return snapshots
     .map(
       (s) =>
-        `${s.documents.map((d) => d.fileName ?? 'Untitled').join(', ')} (${new Date(s.timestamp).toLocaleString()})`,
+        `${s.documents.map((d) => d.fileName ?? untitled).join(', ')} (${new Date(s.timestamp).toLocaleString()})`,
     )
     .join('; ');
 }
@@ -51,6 +52,7 @@ function describe(snapshots: RecoverableSnapshot[]): string {
  *   deleted for their age.
  */
 export function RecoveryDialog({ snapshots, onRecover, onClose }: Props) {
+  const t = useT();
   const recover = useCallback(() => {
     if (snapshots.length === 0) return;
     const offered = snapshots;
@@ -73,19 +75,18 @@ export function RecoveryDialog({ snapshots, onRecover, onClose }: Props) {
   }, [snapshots, onClose]);
 
   const count = snapshots.reduce((n, s) => n + s.documents.length, 0);
-  const plural = count > 1;
 
   return (
     <ConfirmDialog
       open={snapshots.length > 0}
-      title={plural ? 'Recover Documents' : 'Recover Document'}
+      title={t('files.recovery.title', count)}
       message={
         snapshots.length > 0
-          ? `Found ${count} autosaved document${plural ? 's' : ''} that ${plural ? 'were' : 'was'} not saved: ${describe(snapshots)}. Recover ${plural ? 'them' : 'it'} into new tab${plural ? 's' : ''}? Discard deletes ${plural ? 'these copies' : 'this copy'}; closing this prompt keeps ${plural ? 'them' : 'it'} for next time.`
+          ? t('files.recovery.message', count, describe(snapshots, t('files.recovery.untitled')))
           : ''
       }
-      confirmLabel="Recover"
-      cancelLabel="Discard"
+      confirmLabel={t('files.recovery.recover')}
+      cancelLabel={t('files.recovery.discard')}
       onConfirm={recover}
       onCancel={discard}
       onDismiss={onClose}

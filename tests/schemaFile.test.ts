@@ -136,7 +136,7 @@ describe('SchemaEngine.loadCustomRng never registers an unusable file', () => {
     ['odd', ODD, 'project.odd', /ODD/],
     ['rnc', RNC, 'schema.rnc', /Compact/],
     ['dtd', DTD, 'tei.dtd', /DTD/],
-    ['schematron', SCHEMATRON, 'rules.sch', /Rules/],
+    ['schematron', SCHEMATRON, 'rules.sch', /규칙\.\.\./],
     ['other-xml', '<html/>', 'page.xml', /RELAX NG 스키마가 아닙니다/],
     ['not-xml', 'hello', 'readme.txt', /XML 파일이 아닙니다/],
   ])('%s → explained, not registered', async (code, source, fileName, pattern) => {

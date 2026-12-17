@@ -54,14 +54,38 @@ import { useT } from './i18n/i18n';
 import { insertCharacters, insertSnippet } from './utils/insertText';
 import { isEmbedMode, requestHostSave, storageAllowed } from './embed/embedMode';
 import { useLaunchHandling } from './launch/useLaunchHandling';
+import { LazyDialog } from './components/LazyDialog/LazyDialog';
+import { preloadable } from './components/LazyDialog/preloadable';
 
-// Lazy load CommandPalette (only shown when user presses Ctrl+K)
-const CommandPalette = lazy(() =>
-  import('./components/CommandPalette/CommandPalette').then((m) => ({ default: m.CommandPalette })),
-);
-// v0.8.0: loaded when first opened (the character table is its own chunk).
-const CharacterPalette = lazy(() => import('./components/Insert/CharacterPalette'));
-const SnippetsDialog = lazy(() => import('./components/Insert/SnippetsDialog'));
+// Dialogs whose code is a lazy chunk: the command palette, and (v0.8.0) the
+// character palette (its table is a chunk of its own) and the snippets.
+// v0.10.1: they open through <LazyDialog> (a placeholder takes the keys
+// typed before the chunk arrives) and are preloaded once the app is idle.
+const commandPalette = preloadable(async () => {
+  const { CommandPalette } = await import('./components/CommandPalette/CommandPalette');
+  return { default: CommandPalette };
+});
+const characterPalette = preloadable(() => import('./components/Insert/CharacterPalette'));
+const snippetsDialog = preloadable(() => import('./components/Insert/SnippetsDialog'));
+const CommandPalette = commandPalette.Component;
+const CharacterPalette = characterPalette.Component;
+const SnippetsDialog = snippetsDialog.Component;
+
+/** Fetch the lazy dialogs' code when the browser is idle (no UI change). */
+function preloadLazyDialogs(): () => void {
+  const run = () => {
+    for (const dialog of [commandPalette, characterPalette, snippetsDialog])
+      dialog.preload().catch(() => {
+        // Offline or blocked: the dialog loads (or reports) when opened.
+      });
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    const id = window.requestIdleCallback(run, { timeout: 5000 });
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = window.setTimeout(run, 2000);
+  return () => window.clearTimeout(id);
+}
 // v0.10.0: only `?embed=1` pages load the embedding bridge.
 const EmbedController = lazy(() => import('./embed/EmbedController'));
 
@@ -87,6 +111,9 @@ function EditorLayout() {
   const toast = useToast();
   const t = useT();
   const panelLabel = t('errorBoundary.panel');
+  // v0.10.1: fetch the lazy dialogs' code once the app is idle (embed mode
+  // has no Insert dialogs or palette worth the download).
+  useEffect(() => (EMBED ? undefined : preloadLazyDialogs()), []);
   const { openDocument, openFileHandle, pickSchemaFile } = useSchemaIntake();
   // URL parameters, a document in the link, files from the OS (v0.10.0).
   const { copyLink: handleCopyLink } = useLaunchHandling();
@@ -141,21 +168,20 @@ function EditorLayout() {
       // file that is already open is switched to instead of opened twice.
       if (result.fileHandle) {
         const outcome = await openFileHandle(result.fileHandle, { content: result.content });
-        if (outcome === 'opened') toast.info(`Opened ${result.fileName}`);
-        else if (outcome === 'activated')
-          toast.info(`${result.fileName} is already open — switched to its tab`);
+        if (outcome === 'opened') toast.info(t('app.opened', result.fileName));
+        else if (outcome === 'activated') toast.info(t('app.alreadyOpen', result.fileName));
       } else if (openDocument(result.content, result.fileName, null, null)) {
-        toast.info(`Opened ${result.fileName}`);
+        toast.info(t('app.opened', result.fileName));
       }
     } catch (error) {
       if (!isUserCancelledError(error)) {
         toast.error(
-          `Could not open file: ${error instanceof Error ? error.message : 'unknown error'}`,
+          t('app.openFailed', error instanceof Error ? error.message : t('intake.unknownError')),
           8000,
         );
       }
     }
-  }, [openDocument, openFileHandle, toast]);
+  }, [openDocument, openFileHandle, toast, t]);
 
   const handleCloseTab = useCallback(() => {
     if (EMBED) return;
@@ -249,13 +275,13 @@ function EditorLayout() {
   const openInsertDialog = useCallback(
     (which: 'characters' | 'snippets') => {
       if (!editorViewRef.current) {
-        toast.info('Open a document in the code editor first.');
+        toast.info(t('app.insertNeedsEditor'));
         return;
       }
       if (which === 'characters') setCharPaletteOpen(true);
       else setSnippetsOpen(true);
     },
-    [editorViewRef, toast],
+    [editorViewRef, toast, t],
   );
   const handleSpecialCharacters = useCallback(
     () => openInsertDialog('characters'),
@@ -356,7 +382,7 @@ function EditorLayout() {
         : ([
             {
               id: 'file:new',
-              label: 'New Document',
+              label: t('app.menu.newDocument'),
               category: 'File',
               shortcut: shortcutLabel('newDocument'),
               icon: '📄',
@@ -369,7 +395,7 @@ function EditorLayout() {
         : ([
             {
               id: 'file:new-empty',
-              label: 'New Empty Tab',
+              label: t('app.menu.newEmptyTab'),
               category: 'File',
               shortcut: shortcutLabel('newEmptyTab'),
               icon: '➕',
@@ -382,7 +408,7 @@ function EditorLayout() {
         : ([
             {
               id: 'file:open',
-              label: 'Open File',
+              label: t('app.menu.openFile'),
               category: 'File',
               shortcut: shortcutLabel('openFile'),
               icon: '📂',
@@ -391,7 +417,7 @@ function EditorLayout() {
           ] satisfies Command[])),
       {
         id: 'file:save',
-        label: 'Save',
+        label: t('app.menu.save'),
         category: 'File',
         shortcut: shortcutLabel('save'),
         icon: '💾',
@@ -403,7 +429,7 @@ function EditorLayout() {
         : ([
             {
               id: 'file:save-as',
-              label: 'Save As...',
+              label: t('app.menu.saveAs'),
               category: 'File',
               shortcut: shortcutLabel('saveAs'),
               icon: '💾',
@@ -428,7 +454,7 @@ function EditorLayout() {
         : ([
             {
               id: 'schema:load',
-              label: 'Load Schema (.rng)...',
+              label: t('app.cmd.loadSchema'),
               category: 'Schema',
               icon: '📋',
               action: pickSchemaFile,
@@ -440,7 +466,7 @@ function EditorLayout() {
         : ([
             {
               id: 'edit:close-tab',
-              label: 'Close Tab',
+              label: t('app.menu.closeTab'),
               category: 'Edit',
               shortcut: shortcutLabel('closeTab'),
               icon: '✕',
@@ -453,7 +479,7 @@ function EditorLayout() {
         : ([
             {
               id: 'view:toggle-explorer',
-              label: 'Toggle File Explorer',
+              label: t('app.menu.toggleExplorer'),
               category: 'View',
               shortcut: shortcutLabel('toggleExplorer'),
               icon: '📁',
@@ -462,7 +488,7 @@ function EditorLayout() {
           ] satisfies Command[])),
       {
         id: 'view:problems',
-        label: 'Show All Problems',
+        label: t('app.cmd.showProblems'),
         category: 'View',
         shortcut: shortcutLabel('problems'),
         icon: '⚠',
@@ -470,7 +496,7 @@ function EditorLayout() {
       },
       {
         id: 'insert:character',
-        label: 'Insert Special Character…',
+        label: t('app.cmd.insertCharacter'),
         category: 'Insert',
         shortcut: shortcutLabel('specialCharacters'),
         icon: 'Ω',
@@ -478,28 +504,28 @@ function EditorLayout() {
       },
       {
         id: 'insert:snippet',
-        label: 'Insert Snippet…',
+        label: t('app.cmd.insertSnippet'),
         category: 'Insert',
         icon: '✂',
         action: handleSnippets,
       },
       {
         id: 'help:shortcuts',
-        label: 'Keyboard Shortcuts',
+        label: t('app.menu.keyboardShortcuts'),
         category: 'Help',
         icon: '⌨️',
         action: handleKeyboardShortcuts,
       },
       {
         id: 'help:report',
-        label: 'Report a Problem…',
+        label: t('app.menu.reportProblem'),
         category: 'Help',
         icon: '🐞',
         action: handleReportProblem,
       },
       {
         id: 'help:about',
-        label: 'About oXide TEI Editor',
+        label: t('app.menu.about'),
         category: 'Help',
         icon: 'ℹ️',
         action: handleAbout,
@@ -537,12 +563,10 @@ function EditorLayout() {
       if (autosaveErrorNotified.current) return;
       autosaveErrorNotified.current = true;
       const message =
-        phase === 'save'
-          ? 'Autosave unavailable in this browser session (often Private/Incognito mode). Save manually before closing.'
-          : 'Could not check for recoverable autosaves (storage unavailable).';
+        phase === 'save' ? t('app.autosave.saveUnavailable') : t('app.autosave.loadUnavailable');
       toast.warning(message, 8000);
     },
-    [toast],
+    [toast, t],
   );
 
   // Autosave — snapshot ALL dirty tabs. The snapshot reader goes through a
@@ -646,21 +670,20 @@ function EditorLayout() {
         persist: (snapshot) => saveSnapshotToIDB(snapshot, handleAutosaveError),
       });
       if (opened.length > 0) {
-        toast.success(
-          opened.length === 1
-            ? 'Document recovered successfully'
-            : `${opened.length} documents recovered successfully`,
-        );
+        toast.success(t('app.recovery.recovered', opened.length));
       }
       if (failed.length > 0) {
         toast.error(
-          `Could not recover ${failed.map((d) => d.fileName ?? 'Untitled').join(', ')} — the autosaved copy is kept and offered again next time.`,
+          t(
+            'app.recovery.failed',
+            failed.map((d) => d.fileName ?? t('app.recovery.untitled')).join(', '),
+          ),
           12000,
         );
       }
       return { failed, persisted };
     },
-    [openTab, toast, collectDirtySnapshot, handleAutosaveError],
+    [openTab, toast, t, collectDirtySnapshot, handleAutosaveError],
   );
 
   const closeRecovery = useCallback(() => setRecoveryData([]), []);
@@ -734,7 +757,7 @@ function EditorLayout() {
                   fallback={
                     <div className="panel-loader">
                       <span className="loader-spinner" />
-                      <span>Loading...</span>
+                      <span>{t('app.loading')}</span>
                     </div>
                   }
                 >
@@ -761,7 +784,7 @@ function EditorLayout() {
       <AlertDialog
         open={aboutOpen}
         logo={logoUrl}
-        message={`v${__APP_VERSION__}\n\nA lightweight, browser-based TEI XML editor for Digital Humanities researchers.\n\n• Schema-aware autocomplete\n• Real-time validation\n• Multiple document tabs\n• Dark/Light themes`}
+        message={t('app.about.message', __APP_VERSION__)}
         onClose={() => setAboutOpen(false)}
       />
       <RecoveryDialog
@@ -771,50 +794,53 @@ function EditorLayout() {
       />
       <ConfirmDialog
         open={saveConflict !== null}
-        title="File Changed on Disk"
-        message={`"${saveConflict?.fileName}" was changed on disk after this tab opened or last saved it — by another program or another tab. Overwrite the file with this tab's text? (Cancel writes nothing; use Save As to keep both.)`}
-        confirmLabel="Overwrite"
-        cancelLabel="Cancel"
+        title={t('app.conflict.title')}
+        message={t('app.conflict.message', saveConflict?.fileName ?? '')}
+        confirmLabel={t('app.conflict.overwrite')}
+        cancelLabel={t('app.common.cancel')}
         variant="danger"
         onConfirm={overwriteOnDisk}
         onCancel={cancelSaveConflict}
       />
       <ConfirmDialog
         open={pendingTabClose !== null}
-        title="Unsaved Changes"
-        message={`"${pendingTabClose?.fileName}" has unsaved changes. Close anyway?`}
-        confirmLabel="Close"
-        cancelLabel="Cancel"
+        title={t('app.unsaved.title')}
+        message={t('app.unsaved.message', pendingTabClose?.fileName ?? '')}
+        confirmLabel={t('app.common.close')}
+        cancelLabel={t('app.common.cancel')}
         variant="danger"
         onConfirm={confirmTabClose}
         onCancel={cancelTabClose}
       />
       {charPaletteOpen && (
-        <Suspense fallback={null}>
+        <LazyDialog label={t('files.palette.title')} onClose={() => setCharPaletteOpen(false)}>
           <CharacterPalette
             open
             onClose={() => setCharPaletteOpen(false)}
             onInsert={handleInsertCharacters}
           />
-        </Suspense>
+        </LazyDialog>
       )}
       {snippetsOpen && (
-        <Suspense fallback={null}>
+        <LazyDialog label={t('files.snippets.title')} onClose={() => setSnippetsOpen(false)}>
           <SnippetsDialog
             open
             onClose={() => setSnippetsOpen(false)}
             onInsert={handleInsertSnippet}
           />
-        </Suspense>
+        </LazyDialog>
       )}
       {commandPaletteOpen && (
-        <Suspense fallback={null}>
+        <LazyDialog
+          label={t('app.palette.searchLabel')}
+          onClose={() => setCommandPaletteOpen(false)}
+        >
           <CommandPalette
             open={commandPaletteOpen}
             onClose={() => setCommandPaletteOpen(false)}
             commands={commands}
           />
-        </Suspense>
+        </LazyDialog>
       )}
     </>
   );

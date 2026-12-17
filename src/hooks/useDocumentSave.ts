@@ -5,6 +5,7 @@ import { useToast } from '../components/Toast/useToast';
 import { saveFile, saveAsFile, isUserCancelledError } from '../file/fileSystemAccess';
 import { hasChangedOnDisk, workspacePathOf } from '../file/fileIdentity';
 import { hasFileSystemAccess } from '../utils/browserCompat';
+import { t } from '../i18n/i18n';
 
 /** A save that was held back because the file changed on disk. */
 export interface SaveConflict {
@@ -63,19 +64,25 @@ export function useDocumentSave(): DocumentSave {
       fileName: string,
       written: string,
       downloaded: boolean | undefined,
-      verb: string,
+      as: 'save' | 'saveAs',
     ) => {
       if (downloaded) {
         // No File System Access API (Firefox/Safari): the only save is a
         // best-effort download that cannot be confirmed (audit #14).
-        toast.success(`Downloaded ${fileName} — check your Downloads folder`);
+        toast.success(t('files.save.downloaded', fileName));
         return;
       }
       const now = latest.current.tabs.openDocuments.find((d) => d.id === docId);
       if (now && now.content !== written) {
-        toast.success(`${verb} ${fileName} — edits made while saving are not saved yet`);
+        toast.success(
+          as === 'save'
+            ? t('files.save.savedPending', fileName)
+            : t('files.save.savedAsPending', fileName),
+        );
       } else {
-        toast.success(`${verb} ${fileName}`);
+        toast.success(
+          as === 'save' ? t('files.save.saved', fileName) : t('files.save.savedAs', fileName),
+        );
       }
     },
     [toast],
@@ -87,7 +94,7 @@ export function useDocumentSave(): DocumentSave {
         // Real failure (revoked permission, locked/removed file, disk full):
         // the document stays dirty.
         toast.error(
-          `Save failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+          t('files.save.failed', error instanceof Error ? error.message : t('intake.unknownError')),
           8000,
         );
       }
@@ -115,7 +122,7 @@ export function useDocumentSave(): DocumentSave {
             ? await workspacePathOf(latest.current.root, result.fileHandle)
             : undefined;
         applySaveResult(doc.id, { ...result, filePath, savedContent: content });
-        report(doc.id, result.fileName, content, result.downloaded, 'Saved');
+        report(doc.id, result.fileName, content, result.downloaded, 'save');
       } catch (error) {
         reportError(error);
       }
@@ -136,7 +143,7 @@ export function useDocumentSave(): DocumentSave {
           ? await workspacePathOf(latest.current.root, result.fileHandle)
           : undefined;
         applySaveResult(doc.id, { ...result, filePath, savedContent: content });
-        report(doc.id, result.fileName, content, result.downloaded, 'Saved as');
+        report(doc.id, result.fileName, content, result.downloaded, 'saveAs');
       } catch (error) {
         reportError(error);
       }

@@ -4,11 +4,28 @@ import { useBatchValidation } from '../../hooks/useBatchValidation';
 import { useSchemaIntake } from '../SchemaIntake/useSchemaIntake';
 import { useToast } from '../Toast/useToast';
 import { countCheckingLevels, type BatchFileResult } from '../../file/batchValidation';
-import { CHECKING_LEVEL_LABEL, type CheckingLevel } from '../../schema/schemaQuery';
+import type { CheckingLevel } from '../../schema/schemaQuery';
 import type { ValidationError } from '../../types/schema';
 import { GroupedDiagnosticList } from '../Diagnostics/GroupedDiagnosticList';
 import { SchematronCountsButton } from '../Schematron/SchematronCountsButton';
+import { useT } from '../../i18n/i18n';
 import './ProblemsPanel.css';
+
+type Translate = ReturnType<typeof useT>;
+
+/** The UI's name of a checking level (schemaQuery's English labels stay for other uses). */
+function levelLabel(t: Translate, level: CheckingLevel): string {
+  switch (level) {
+    case 'full':
+      return t('panels.level.full');
+    case 'limited':
+      return t('panels.level.limited');
+    case 'basic':
+      return t('panels.level.basic');
+    case 'none':
+      return t('panels.level.none');
+  }
+}
 
 /**
  * Corpus-wide validation results (P2 batch validation).
@@ -23,15 +40,13 @@ export function ProblemsPanel() {
   const { openFileHandle } = useSchemaIntake();
   const toast = useToast();
   const runBatch = useBatchValidation();
+  const t = useT();
 
   const handleDiagnosticClick = useCallback(
     async (result: BatchFileResult, error: ValidationError) => {
       const node = findFileNode(result.path);
       if (!node || node.type !== 'file') {
-        toast.warning(
-          `${result.path} is no longer in the open folder — refresh the file tree or validate again.`,
-          8000,
-        );
+        toast.warning(t('panels.problems.gone', result.path), 8000);
         return;
       }
 
@@ -46,12 +61,16 @@ export function ProblemsPanel() {
         });
       } catch (err) {
         toast.error(
-          `Could not open ${result.path}: ${err instanceof Error ? err.message : 'unknown error'}`,
+          t(
+            'panels.problems.openFailed',
+            result.path,
+            err instanceof Error ? err.message : t('intake.unknownError'),
+          ),
           8000,
         );
       }
     },
-    [findFileNode, openFileHandle, toast],
+    [findFileNode, openFileHandle, toast, t],
   );
 
   const hasWorkspace = state.rootHandle !== null;
@@ -76,74 +95,58 @@ export function ProblemsPanel() {
   const levelBreakdown = levels
     ? (['full', 'limited', 'basic', 'none'] as CheckingLevel[])
         .filter((l) => levels[l] > 0)
-        .map((l) => `${levels[l]} ${CHECKING_LEVEL_LABEL[l]}`)
+        .map((l) => t('panels.problems.levelCount', levels[l], levelLabel(t, l)))
         .join(', ')
     : '';
 
   return (
     <div className="problems-panel">
       <div className="problems-header">
-        <span className="problems-title">Problems</span>
+        <span className="problems-title">{t('panels.problems')}</span>
         <button
           className="problems-run-btn"
           onClick={() => void runBatch()}
           disabled={!hasWorkspace || batch.running}
-          title={
-            hasWorkspace
-              ? 'Validate every XML file in the workspace'
-              : 'Open a project folder first'
-          }
+          title={hasWorkspace ? t('panels.problems.runTitle') : t('panels.problems.needsFolder')}
         >
-          {batch.running ? `Validating… ${batch.done}/${batch.total}` : 'Validate workspace'}
+          {batch.running
+            ? t('panels.problems.validating', batch.done, batch.total)
+            : t('panels.problems.validate')}
         </button>
         {batch.running && (
           <button
             className="problems-run-btn problems-cancel-btn"
             onClick={cancelBatch}
-            aria-label="Cancel workspace validation"
+            aria-label={t('panels.problems.cancelAria')}
           >
-            Cancel
+            {t('panels.cancel')}
           </button>
         )}
       </div>
 
-      {!hasWorkspace && (
-        <div className="problems-empty">Open a project folder to validate the whole corpus.</div>
-      )}
+      {!hasWorkspace && <div className="problems-empty">{t('panels.problems.noFolder')}</div>}
 
       {hasWorkspace && !batch.running && results === null && (
-        <div className="problems-empty">
-          Run “Validate workspace” to check every XML file against its schema and the active
-          Schematron rules.
-        </div>
+        <div className="problems-empty">{t('panels.problems.intro')}</div>
       )}
 
       {results !== null && !batch.running && (
         <>
           {batch.cancelled && (
             <div className="problems-partial" role="status">
-              Cancelled — partial results: only {results.length} of {batch.total} file
-              {batch.total === 1 ? '' : 's'} were checked.
+              {t('panels.problems.cancelled', results.length, batch.total)}
             </div>
           )}
           <div className="problems-summary">
-            {results.length} file{results.length === 1 ? '' : 's'} checked
-            {batch.skipped > 0 &&
-              ` (${batch.skipped} schema file${batch.skipped === 1 ? '' : 's'} skipped)`}{' '}
-            ·{' '}
-            <span className="problems-count-error">
-              {totalErrors} error{totalErrors === 1 ? '' : 's'}
-            </span>{' '}
-            ·{' '}
-            <span className="problems-count-warning">
-              {totalWarnings} warning{totalWarnings === 1 ? '' : 's'}
-            </span>
+            {t('panels.problems.filesChecked', results.length)}
+            {batch.skipped > 0 && t('panels.problems.schemaFilesSkipped', batch.skipped)} ·{' '}
+            <span className="problems-count-error">{t('panels.errors', totalErrors)}</span> ·{' '}
+            <span className="problems-count-warning">{t('panels.warnings', totalWarnings)}</span>
             {totalReferenceWarnings > 0 && (
               <>
                 {' · '}
                 <span className="problems-count-warning" data-testid="problems-reference-count">
-                  {totalReferenceWarnings} reference warning
-                  {totalReferenceWarnings === 1 ? '' : 's'}
+                  {t('panels.referenceWarnings', totalReferenceWarnings)}
                 </span>
               </>
             )}
@@ -151,23 +154,22 @@ export function ProblemsPanel() {
           <div className="problems-levels" data-testid="problems-schematron">
             <SchematronCountsButton testId="problems-schematron-counts" />
             {totalSkippedChecks > 0 &&
-              ` ${totalSkippedChecks} Schematron check${totalSkippedChecks === 1 ? '' : 's'} could not be evaluated in ${skippedFiles.length} file${skippedFiles.length === 1 ? '' : 's'} (not counted as problems).`}
+              ` ${t('panels.problems.schematronSkipped', totalSkippedChecks, skippedFiles.length)}`}
           </div>
           {partiallyChecked > 0 && (
             <div className="problems-levels" data-testid="problems-levels">
-              Checking: {levelBreakdown}. Files checked without the full grammar can still contain
-              errors.
+              {t('panels.problems.levels', levelBreakdown)}
             </div>
           )}
 
           {invalidResults.length === 0 && (
             <div className="problems-clean">
               {batch.cancelled
-                ? 'No problems in the files checked so far'
+                ? t('panels.problems.cleanSoFar')
                 : partiallyChecked === 0
-                  ? '✓ All files valid'
-                  : `No problems found — but only ${levels!.full} of ${results.length} file${results.length === 1 ? ' was' : 's were'} fully checked`}
-              {totalReferenceWarnings > 0 && ' (reference warnings below)'}
+                  ? t('panels.problems.allValid')
+                  : t('panels.problems.cleanPartial', levels!.full, results.length)}
+              {totalReferenceWarnings > 0 && t('panels.problems.refsBelow')}
             </div>
           )}
           {dirtyResults.length > 0 && (
@@ -178,11 +180,8 @@ export function ProblemsPanel() {
                     <span className="problems-file-name">{result.fileName}</span>
                     <span className="problems-file-schema">{result.schemaId}</span>
                     {result.checkingLevel !== 'full' && (
-                      <span
-                        className="problems-file-level"
-                        title="How thoroughly this file was checked"
-                      >
-                        {CHECKING_LEVEL_LABEL[result.checkingLevel]}
+                      <span className="problems-file-level" title={t('panels.problems.levelTitle')}>
+                        {levelLabel(t, result.checkingLevel)}
                       </span>
                     )}
                     <span className="problems-file-counts">
@@ -195,17 +194,17 @@ export function ProblemsPanel() {
                       {(result.referenceWarningCount ?? 0) > 0 && (
                         <span
                           className="problems-count-warning"
-                          title="Reference warnings (pointers to no xml:id, malformed URIs)"
+                          title={t('panels.problems.refTitle')}
                         >
-                          {result.referenceWarningCount} ref
+                          {t('panels.problems.refCount', result.referenceWarningCount ?? 0)}
                         </span>
                       )}
                       {(result.skippedChecks ?? 0) > 0 && (
                         <span
                           className="problems-file-level"
-                          title="Schematron checks that could not be evaluated on this file"
+                          title={t('panels.problems.skippedTitle')}
                         >
-                          {result.skippedChecks} not evaluated
+                          {t('panels.problems.notEvaluated', result.skippedChecks ?? 0)}
                         </span>
                       )}
                     </span>
@@ -214,7 +213,7 @@ export function ProblemsPanel() {
                   <GroupedDiagnosticList
                     errors={result.errors.filter((e) => e.notice !== 'skipped')}
                     onSelect={(error) => void handleDiagnosticClick(result, error)}
-                    label={`Problems in ${result.fileName}`}
+                    label={t('panels.problems.listLabel', result.fileName)}
                     formatLocation={(error) => `:${error.line}:${error.column}`}
                     itemTitle={(error) => `${result.path}:${error.line}`}
                   />

@@ -3,7 +3,13 @@ import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { useSchematronStatus } from '../../hooks/useSchematronStatus';
 import { loadXPath2Engine } from '../../schema/xpath2Engine';
 import type { ValidationError } from '../../types/schema';
-import { formatRuleSetCounts, ruleSetLabel, semanticsLabel } from '../../utils/schematronLabels';
+import {
+  localizedRuleSetCounts,
+  localizedRuleSetLabel,
+  localizedSemanticsLabel,
+} from '../../utils/schematronLabels';
+import { useT } from '../../i18n/i18n';
+import { useDiagnosticText } from '../../i18n/diagnosticText';
 import './SchematronRulesDialog.css';
 
 interface Props {
@@ -23,6 +29,8 @@ export function SchematronRulesDialog({ open, onClose, documentNotices = [] }: P
   const titleId = useId();
   const { ruleSets, engine } = useSchematronStatus();
   const [retrying, setRetrying] = useState(false);
+  const t = useT();
+  const diag = useDiagnosticText();
   if (!open) return null;
 
   const retry = async () => {
@@ -47,10 +55,10 @@ export function SchematronRulesDialog({ open, onClose, documentNotices = [] }: P
         data-testid="schematron-rules-dialog"
       >
         <h2 id={titleId} className="dialog-title">
-          Schematron rules
+          {t('panels.rules.title')}
         </h2>
         {ruleSets.length === 0 ? (
-          <p className="schematron-rules-empty">No Schematron rules apply to this document.</p>
+          <p className="schematron-rules-empty">{t('panels.rules.none')}</p>
         ) : (
           ruleSets.map((set) => (
             <section
@@ -59,30 +67,32 @@ export function SchematronRulesDialog({ open, onClose, documentNotices = [] }: P
               data-testid={`rule-set-${set.source}`}
             >
               <h3 className="schematron-rules-name">
-                {ruleSetLabel(set)}
-                {!set.enabled && <span className="schematron-rules-off"> — turned off</span>}
+                {localizedRuleSetLabel(t, set)}
+                {!set.enabled && (
+                  <span className="schematron-rules-off">{t('panels.rules.turnedOff')}</span>
+                )}
               </h3>
               <p className="schematron-rules-meta">
-                <span data-testid="rule-set-counts">{formatRuleSetCounts(set.summary)}</span>
+                <span data-testid="rule-set-counts">{localizedRuleSetCounts(t, set.summary)}</span>
                 {' · '}
-                {semanticsLabel(set.summary)}
-                {set.schema.phase && ` · phase "${set.schema.phase}"`}
+                {localizedSemanticsLabel(t, set.summary)}
+                {set.schema.phase && t('panels.rules.phase', set.schema.phase)}
               </p>
               {set.summary.needsXPath2 && (
                 <p className="schematron-rules-engine" data-testid="xpath2-engine-status">
-                  {set.summary.engineStatus === 'ready' && 'XPath 2.0 engine loaded.'}
+                  {set.summary.engineStatus === 'ready' && t('panels.rules.engineLoaded')}
                   {set.summary.engineStatus === 'loading' &&
-                    `Loading the XPath 2.0 engine… (${set.summary.pending} check${set.summary.pending === 1 ? '' : 's'} wait for it)`}
+                    t('panels.rules.engineLoading', set.summary.pending)}
                   {set.summary.engineStatus === 'failed' && (
                     <>
-                      The XPath 2.0 engine could not be loaded ({engine.error ?? 'unknown error'}).{' '}
+                      {t('panels.rules.engineFailed', engine.error ?? t('intake.unknownError'))}{' '}
                       <button
                         type="button"
                         className="schematron-rules-retry"
                         onClick={() => void retry()}
                         disabled={retrying}
                       >
-                        {retrying ? 'Retrying…' : 'Retry'}
+                        {retrying ? t('panels.rules.retrying') : t('panels.rules.retry')}
                       </button>
                     </>
                   )}
@@ -91,16 +101,14 @@ export function SchematronRulesDialog({ open, onClose, documentNotices = [] }: P
               {set.summary.skips.length > 0 && (
                 <ul
                   className="schematron-rules-skips"
-                  aria-label={`Skipped checks of ${ruleSetLabel(set)}`}
+                  aria-label={t('panels.rules.skipsOf', localizedRuleSetLabel(t, set))}
                 >
                   {set.summary.skips.map((skip, i) => (
                     <li key={i} className="schematron-rules-skip" data-testid="schematron-skip">
                       <span className="schematron-rules-where">{skip.where}</span>
                       <span className="schematron-rules-reason">
-                        {skip.count > 0
-                          ? `${skip.count} check${skip.count === 1 ? '' : 's'}: `
-                          : ''}
-                        {skip.reason}
+                        {skip.count > 0 ? t('panels.rules.checks', skip.count) : ''}
+                        {diag(skip.reason)}
                       </span>
                     </li>
                   ))}
@@ -111,25 +119,22 @@ export function SchematronRulesDialog({ open, onClose, documentNotices = [] }: P
         )}
         {documentNotices.length > 0 && (
           <section className="schematron-rules-set" data-testid="schematron-document-skips">
-            <h3 className="schematron-rules-name">On this document</h3>
+            <h3 className="schematron-rules-name">{t('panels.rules.onDocument')}</h3>
             <ul className="schematron-rules-skips">
               {documentNotices.map((n, i) => (
                 <li key={i} className="schematron-rules-skip">
                   <span className="schematron-rules-reason">
-                    {n.message.replace(/^\[Schematron\] /, '')}
+                    {diag(n.message).replace(/^\[Schematron\] /, '')}
                   </span>
                 </li>
               ))}
             </ul>
           </section>
         )}
-        <p className="schematron-rules-note">
-          Skipped checks are never reported as errors: a document can still break a rule that was
-          skipped.
-        </p>
+        <p className="schematron-rules-note">{t('panels.rules.note')}</p>
         <div className="dialog-actions">
           <button type="button" data-autofocus className="dialog-primary" onClick={onClose}>
-            Close
+            {t('panels.close')}
           </button>
         </div>
       </div>

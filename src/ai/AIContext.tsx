@@ -121,7 +121,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
           },
         });
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+        const errorMessage = err instanceof Error ? err.message : t('files.ai.unknownError');
         dispatch({ type: 'SET_ERROR', error: errorMessage });
         dispatch({
           type: 'UPDATE_MESSAGE',

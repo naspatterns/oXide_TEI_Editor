@@ -7,15 +7,19 @@
  *   → http://127.0.0.1:4174/?app=http://localhost:4173/
  *
  * `/oxide-embed-host.js` is the host helper, bundled from src/embed/host.ts
- * on request with esbuild (installed with Vite), so the example always uses
- * the current source. Static files only; GET/HEAD; nothing outside the
- * example folder is served.
+ * on request with Vite's build API (Vite is a declared dev dependency;
+ * v0.10.1 — esbuild was imported directly before, which is only a
+ * transitive dependency), so the example always uses the current source.
+ * Static files only; GET/HEAD; nothing outside the example folder is served.
+ *
+ * Without ?app=…, a page served from this machine embeds the local build at
+ * http://localhost:4173/ (`npm run build && npm run preview`).
  */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
+import { build } from 'vite';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const exampleDir = join(root, 'examples', 'embed');
@@ -27,14 +31,18 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 
 async function helper() {
   const result = await build({
-    entryPoints: [join(root, 'src', 'embed', 'host.ts')],
-    bundle: true,
-    format: 'esm',
-    target: 'es2022',
-    write: false,
+    configFile: false,
+    root,
     logLevel: 'silent',
+    build: {
+      write: false,
+      minify: false,
+      target: 'es2022',
+      lib: { entry: join(root, 'src', 'embed', 'host.ts'), formats: ['es'], fileName: 'host' },
+    },
   });
-  return result.outputFiles[0].text;
+  const outputs = (Array.isArray(result) ? result : [result]).flatMap((r) => r.output);
+  return outputs.find((o) => o.type === 'chunk' && o.isEntry).code;
 }
 
 createServer(async (req, res) => {

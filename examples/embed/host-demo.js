@@ -3,7 +3,13 @@
 // test server builds it from src/embed/host.ts).
 import { OxideEmbed, oxideEmbedUrl } from './oxide-embed-host.js';
 
-const DEFAULT_APP = 'https://naspatterns.github.io/oXide_TEI_Editor/';
+// Without ?app=…: a page served from this machine embeds the local build
+// (`npm run build && npm run preview` → http://localhost:4173/); anywhere
+// else, the public site.
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+const DEFAULT_APP = LOCAL_HOSTS.includes(location.hostname)
+  ? 'http://localhost:4173/'
+  : 'https://naspatterns.github.io/oXide_TEI_Editor/';
 
 const VALID = `<?xml version="1.0" encoding="UTF-8"?>
 <TEI xmlns="http://www.tei-c.org/ns/1.0">

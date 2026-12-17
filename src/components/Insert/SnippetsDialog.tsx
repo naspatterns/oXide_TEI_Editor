@@ -16,11 +16,60 @@ import {
   BUILT_IN_SNIPPETS,
   deleteSnippet,
   loadSnippets,
+  MAX_SNIPPET_BODY,
+  MAX_SNIPPET_NAME,
+  MAX_SNIPPETS,
   saveSnippet,
-  SNIPPET_PROBLEM_TEXT,
   type Snippet,
+  type SnippetProblem,
 } from '../../file/snippetStore';
+import { useT } from '../../i18n/i18n';
 import './InsertDialogs.css';
+
+type T = ReturnType<typeof useT>;
+
+/** Why a snippet could not be saved or deleted, in the UI language. */
+function problemText(reason: SnippetProblem, t: T): string {
+  switch (reason) {
+    case 'empty-name':
+      return t('files.snippets.problem.emptyName');
+    case 'too-large':
+      return t('files.snippets.problem.tooLarge', MAX_SNIPPET_NAME, MAX_SNIPPET_BODY);
+    case 'too-many':
+      return t('files.snippets.problem.tooMany', MAX_SNIPPETS);
+    case 'not-found':
+      return t('files.snippets.problem.notFound');
+    case 'storage':
+      return t('files.snippets.problem.storage');
+  }
+}
+
+/** A built-in snippet's name in the UI language (the store keeps English). */
+function builtInName(snippet: Snippet, t: T): string {
+  switch (snippet.id) {
+    case 'builtin:div':
+      return t('files.snippet.div');
+    case 'builtin:lg':
+      return t('files.snippet.lg');
+    case 'builtin:note':
+      return t('files.snippet.note');
+    case 'builtin:choice-sic':
+      return t('files.snippet.choiceSic');
+    case 'builtin:choice-abbr':
+      return t('files.snippet.choiceAbbr');
+    case 'builtin:name-person':
+      return t('files.snippet.namePerson');
+    case 'builtin:gap':
+      return t('files.snippet.gap');
+    case 'builtin:pb':
+      return t('files.snippet.pb');
+    default:
+      return snippet.name;
+  }
+}
+
+/** A notice in the dialog; its text is made at render, in the UI language. */
+type Message = { kind: 'error' | 'info'; text: (t: T) => string };
 
 interface Props {
   open: boolean;
@@ -35,6 +84,7 @@ type Mode =
   | { kind: 'delete'; snippet: Snippet };
 
 export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
+  const t = useT();
   const [mode, setMode] = useState<Mode>({ kind: 'list' });
   // Escape: back to the list from a form, else close.
   const onEscape = useCallback(() => {
@@ -45,7 +95,7 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
   const titleId = useId();
   const listId = useId();
   const [userSnippets, setUserSnippets] = useState<Snippet[]>([]);
-  const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  const [message, setMessage] = useState<Message | null>(null);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
 
@@ -53,10 +103,7 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
     const result = await loadSnippets();
     setUserSnippets(result.snippets);
     if (result.failed) {
-      setMessage({
-        kind: 'error',
-        text: 'Your snippets could not be read: the browser storage is not available. Built-in snippets still work.',
-      });
+      setMessage({ kind: 'error', text: (tr) => tr('files.snippets.readFailed') });
     }
   }, []);
 
@@ -67,12 +114,7 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
       if (cancelled) return;
       setUserSnippets(result.snippets);
       setMessage(
-        result.failed
-          ? {
-              kind: 'error',
-              text: 'Your snippets could not be read: the browser storage is not available. Built-in snippets still work.',
-            }
-          : null,
+        result.failed ? { kind: 'error', text: (tr) => tr('files.snippets.readFailed') } : null,
       );
     });
     return () => {
@@ -80,7 +122,11 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
     };
   }, [open]);
 
-  const all = useMemo(() => [...userSnippets, ...BUILT_IN_SNIPPETS], [userSnippets]);
+  // Built-in snippets are shown (and searched) by their name in the UI language.
+  const all = useMemo(
+    () => [...userSnippets, ...BUILT_IN_SNIPPETS.map((s) => ({ ...s, name: builtInName(s, t) }))],
+    [userSnippets, t],
+  );
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     return q === ''
@@ -123,10 +169,12 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
     if (mode.kind !== 'edit') return;
     const result = await saveSnippet({ id: mode.id, name: mode.name, body: mode.body });
     if (!result.ok) {
-      setMessage({ kind: 'error', text: SNIPPET_PROBLEM_TEXT[result.reason] });
+      const { reason } = result;
+      setMessage({ kind: 'error', text: (tr) => problemText(reason, tr) });
       return;
     }
-    setMessage({ kind: 'info', text: `Saved “${mode.name.trim()}”.` });
+    const name = mode.name.trim();
+    setMessage({ kind: 'info', text: (tr) => tr('files.snippets.saved', name) });
     setMode({ kind: 'list' });
     await refresh();
   };
@@ -135,8 +183,8 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
     const result = await deleteSnippet(snippet.id);
     setMessage(
       result.ok
-        ? { kind: 'info', text: `Deleted “${snippet.name}”.` }
-        : { kind: 'error', text: SNIPPET_PROBLEM_TEXT[result.reason] },
+        ? { kind: 'info', text: (tr) => tr('files.snippets.deleted', snippet.name) }
+        : { kind: 'error', text: (tr) => problemText(result.reason, tr) },
     );
     setMode({ kind: 'list' });
     await refresh();
@@ -157,7 +205,11 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
         data-testid="snippets-dialog"
       >
         <h2 id={titleId} className="dialog-title">
-          {mode.kind === 'edit' ? (mode.id ? 'Edit snippet' : 'New snippet') : 'Snippets'}
+          {mode.kind === 'edit'
+            ? mode.id
+              ? t('files.snippets.editTitle')
+              : t('files.snippets.newTitle')
+            : t('files.snippets.title')}
         </h2>
         {message && (
           <p
@@ -165,7 +217,7 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
             role={message.kind === 'error' ? 'alert' : 'status'}
             data-testid="snippets-message"
           >
-            {message.text}
+            {message.text(t)}
           </p>
         )}
 
@@ -177,8 +229,8 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
                 className="insert-dialog-search"
                 data-autofocus
                 value={query}
-                placeholder="Search snippets"
-                aria-label="Search snippets"
+                placeholder={t('files.snippets.search')}
+                aria-label={t('files.snippets.search')}
                 role="combobox"
                 aria-expanded="true"
                 aria-controls={listId}
@@ -191,10 +243,15 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
                 onKeyDown={onSearchKey}
               />
               <button type="button" onClick={() => setMode({ kind: 'edit', name: '', body: '' })}>
-                New…
+                {t('files.snippets.new')}
               </button>
             </div>
-            <ul id={listId} className="insert-dialog-list" role="listbox" aria-label="Snippets">
+            <ul
+              id={listId}
+              className="insert-dialog-list"
+              role="listbox"
+              aria-label={t('files.snippets.title')}
+            >
               {results.map((s, i) => (
                 <li
                   key={s.id}
@@ -209,7 +266,9 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
                   <span className="insert-dialog-item-text">
                     <span className="insert-dialog-item-name">
                       {s.name}
-                      {s.builtIn && <span className="insert-dialog-badge">built-in</span>}
+                      {s.builtIn && (
+                        <span className="insert-dialog-badge">{t('files.snippets.builtIn')}</span>
+                      )}
                     </span>
                     <span className="insert-dialog-item-meta snippet-preview">
                       {s.body.split('\n')[0]}
@@ -219,17 +278,17 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
               ))}
             </ul>
             {results.length === 0 && (
-              <p className="insert-dialog-empty">No snippet matches “{query}”.</p>
+              <p className="insert-dialog-empty">{t('files.snippets.noMatch', query)}</p>
             )}
             {selected && (
-              <pre className="snippet-body-preview" aria-label={`Text of ${selected.name}`}>
+              <pre
+                className="snippet-body-preview"
+                aria-label={t('files.snippets.textOf', selected.name)}
+              >
                 {selected.body}
               </pre>
             )}
-            <p className="insert-dialog-hint">
-              ${'{cursor}'} marks where the caret goes, ${'{selection}'} is replaced by the selected
-              text.
-            </p>
+            <p className="insert-dialog-hint">{t('files.snippets.hint')}</p>
             <div className="dialog-actions">
               {selected && !selected.builtIn && (
                 <>
@@ -244,13 +303,13 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
                       })
                     }
                   >
-                    Edit…
+                    {t('files.snippets.edit')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setMode({ kind: 'delete', snippet: selected })}
                   >
-                    Delete…
+                    {t('files.snippets.delete')}
                   </button>
                 </>
               )}
@@ -258,14 +317,18 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
                 <button
                   type="button"
                   onClick={() =>
-                    setMode({ kind: 'edit', name: `${selected.name} (copy)`, body: selected.body })
+                    setMode({
+                      kind: 'edit',
+                      name: t('files.snippets.copyName', selected.name),
+                      body: selected.body,
+                    })
                   }
                 >
-                  Copy…
+                  {t('files.snippets.copy')}
                 </button>
               )}
               <button type="button" onClick={onClose}>
-                Close
+                {t('files.insert.close')}
               </button>
               <button
                 type="button"
@@ -273,7 +336,7 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
                 disabled={!selected}
                 onClick={() => selected && onInsert(selected.body)}
               >
-                Insert
+                {t('files.insert.insert')}
               </button>
             </div>
           </>
@@ -288,7 +351,7 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
             }}
           >
             <label className="snippet-form-label">
-              Name
+              {t('files.snippets.name')}
               <input
                 type="text"
                 data-autofocus
@@ -298,7 +361,7 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
               />
             </label>
             <label className="snippet-form-label">
-              Text
+              {t('files.snippets.text')}
               <textarea
                 value={mode.body}
                 rows={8}
@@ -308,28 +371,28 @@ export default function SnippetsDialog({ open, onClose, onInsert }: Props) {
             </label>
             <div className="dialog-actions">
               <button type="button" onClick={() => setMode({ kind: 'list' })}>
-                Cancel
+                {t('files.dialog.cancel')}
               </button>
               <button type="submit" className="dialog-primary">
-                Save
+                {t('files.snippets.save')}
               </button>
             </div>
           </form>
         )}
 
         {mode.kind === 'delete' && (
-          <div className="snippet-delete" role="group" aria-label="Delete snippet">
-            <p>Delete the snippet “{mode.snippet.name}”? This cannot be undone.</p>
+          <div className="snippet-delete" role="group" aria-label={t('files.snippets.deleteLabel')}>
+            <p>{t('files.snippets.deleteQuestion', mode.snippet.name)}</p>
             <div className="dialog-actions">
               <button type="button" data-autofocus onClick={() => setMode({ kind: 'list' })}>
-                Keep
+                {t('files.snippets.keep')}
               </button>
               <button
                 type="button"
                 className="dialog-danger"
                 onClick={() => void remove(mode.snippet)}
               >
-                Delete
+                {t('files.snippets.deleteConfirm')}
               </button>
             </div>
           </div>

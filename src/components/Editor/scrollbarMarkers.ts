@@ -9,6 +9,8 @@
 import { ViewPlugin, ViewUpdate, EditorView } from '@codemirror/view';
 import { Extension, Facet, Compartment } from '@codemirror/state';
 import type { ValidationError } from '../../types/schema';
+import { getLocale, t } from '../../i18n/i18n';
+import { localizeDiagnostic } from '../../i18n/diagnosticText';
 
 /**
  * Compartment for dynamic error facet updates.
@@ -142,7 +144,9 @@ class ScrollbarMarkerPlugin {
     for (const [line, error] of lineErrors) {
       const marker = document.createElement('div');
       marker.className = `cm-scrollbar-marker cm-scrollbar-marker-${error.severity}`;
-      marker.title = `Line ${line}: ${error.message}`;
+      // Made in the UI language at (re)build time; a language switch shows
+      // in the tooltips at the next change of the error set.
+      marker.title = t('panels.lineMessage', line, localizeDiagnostic(getLocale(), error.message));
       marker.dataset.line = String(line);
       this.markers.push(marker);
       fragment.appendChild(marker);

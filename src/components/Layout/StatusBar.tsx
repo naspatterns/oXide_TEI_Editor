@@ -12,10 +12,17 @@ import { groupDiagnostics } from '../../utils/diagnosticGroups';
 import { checkingLevelForDiagnostics } from '../../schema/schemaQuery';
 import { SchematronCountsButton } from '../Schematron/SchematronCountsButton';
 import { OPEN_PROBLEMS_EVENT } from '../../utils/appShortcuts';
+import { useT } from '../../i18n/i18n';
+import { useDiagnosticText } from '../../i18n/diagnosticText';
+import { usePendingWrites } from '../../file/pendingWrites';
 import './StatusBar.css';
 
 export function StatusBar() {
   const { state, scrollToLine, getActiveDocument } = useEditor();
+  const t = useT();
+  // v0.10.1: a schema still being written to browser storage.
+  const pendingWrites = usePendingWrites();
+  const diag = useDiagnosticText();
   const schema = useActiveSchema();
   const { pickSchemaFile } = useSchemaIntake();
   // The document declares its own schema file, and that file is not loaded:
@@ -47,6 +54,20 @@ export function StatusBar() {
   const basicChecking =
     !!schema && !schema.grammar && !grammarLoadError && isCustomSchemaId(schema.id);
   const failedSchemaName = builtinSchemaName(failedSchemaId);
+  // Texts of the schema buttons, made here: the React compiler assumes a
+  // call may mutate its arguments, and calling `t` with these values in the
+  // JSX (after the callbacks below) defeats their memoization.
+  const missingLabels = missingSchemaName
+    ? {
+        title: t('panels.status.missingTitle', missingSchemaName),
+        text: t('panels.status.missing', missingSchemaName),
+      }
+    : null;
+  const loadFailedLabels = {
+    title: t('panels.status.loadFailedTitle', failedSchemaName, schemaLoadError ?? ''),
+    loading: t('panels.status.loadingNamed', failedSchemaName),
+    text: t('panels.status.loadFailed', failedSchemaName),
+  };
   const [retrying, setRetrying] = useState(false);
   const retrySchemaLoad = useCallback(async () => {
     setRetrying(true);
@@ -130,7 +151,7 @@ export function StatusBar() {
 
   return (
     <>
-      <footer className="statusbar" role="status" aria-label="Editor status">
+      <footer className="statusbar" role="status" aria-label={t('panels.status.label')}>
         <div className="statusbar-left" aria-live="polite">
           {errorCount > 0 ? (
             <>
@@ -138,25 +159,28 @@ export function StatusBar() {
                 className="statusbar-errors statusbar-errors-clickable"
                 onClick={() => handleErrorClick(problems[0])}
                 onDoubleClick={handleDoubleClick}
-                title="Click to go to first error • Double-click to see all errors"
+                title={t('panels.status.errorsTitle')}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => e.key === 'Enter' && handleErrorClick(problems[0])}
-                aria-label={`${truncated ? 'More than ' : ''}${errorCount} validation error${errorCount !== 1 ? 's' : ''}. Press Enter to go to first error.`}
+                aria-label={t('panels.status.errorsAria', errorCount, truncated)}
               >
-                {countLabel} error{errorCount !== 1 ? 's' : ''}: {problems[0]?.message}
+                {t(
+                  'panels.status.errorsSummary',
+                  countLabel,
+                  errorCount,
+                  diag(problems[0]?.message ?? ''),
+                )}
               </span>
               <button
                 type="button"
                 className="statusbar-errors-list"
                 onClick={() => setShowErrorDialog(true)}
                 aria-haspopup="dialog"
-                title="Show all problems, grouped by kind"
-                aria-label={`Show all ${countLabel} problem${errorCount !== 1 ? 's' : ''}${kindCount < errorCount ? ` (${kindCount} kind${kindCount !== 1 ? 's' : ''})` : ''}`}
+                title={t('panels.status.showAllTitle')}
+                aria-label={t('panels.status.showAllAria', countLabel, errorCount, kindCount)}
               >
-                {kindCount < errorCount
-                  ? `All (${kindCount} kind${kindCount !== 1 ? 's' : ''})…`
-                  : 'All…'}
+                {t('panels.status.showAll', errorCount, kindCount)}
               </button>
             </>
           ) : schemaPending ? (
@@ -165,7 +189,7 @@ export function StatusBar() {
               data-testid="statusbar-verdict"
               data-level="pending"
             >
-              {restoringCustom ? 'Restoring stored schemas…' : 'Loading schema…'}
+              {restoringCustom ? t('panels.status.restoring') : t('panels.status.loadingSchema')}
             </span>
           ) : state.isValidating ? (
             // No result for this document yet (v0.7.1): neutral — the verdicts
@@ -177,7 +201,7 @@ export function StatusBar() {
               data-testid="statusbar-verdict"
               data-level="checking"
             >
-              Checking…
+              {t('panels.status.checking')}
             </span>
           ) : notCheckedAgainstSchema || limitedNotice ? (
             <span
@@ -186,22 +210,22 @@ export function StatusBar() {
               data-level={level}
               aria-label={
                 limitedNotice && !notCheckedAgainstSchema
-                  ? 'Document is well-formed; not checked against the schema'
-                  : 'Document is well-formed; schema not loaded'
+                  ? t('panels.status.wellFormedLimitedAria')
+                  : t('panels.status.wellFormedNoSchemaAria')
               }
             >
               {limitedNotice && !notCheckedAgainstSchema
-                ? 'Well-formed (not checked against the schema)'
-                : 'Well-formed (not checked against a schema)'}
+                ? t('panels.status.wellFormedLimited')
+                : t('panels.status.wellFormedNoSchema')}
             </span>
           ) : level === 'full' ? (
             <span
               className="statusbar-valid"
               data-testid="statusbar-verdict"
               data-level="full"
-              aria-label="Document is valid"
+              aria-label={t('panels.status.validAria')}
             >
-              Valid
+              {t('panels.status.valid')}
             </span>
           ) : (
             // Checked, but not with the full grammar: never a plain "Valid".
@@ -209,36 +233,36 @@ export function StatusBar() {
               className="statusbar-wellformed"
               data-testid="statusbar-verdict"
               data-level={level}
-              aria-label={`No errors found; ${level === 'limited' ? 'limited' : 'basic'} checking only`}
+              aria-label={t('panels.status.noErrorsAria', level === 'limited')}
               title={
                 level === 'limited'
-                  ? 'The full grammar is not available, so simpler rules were used — some errors can be missed.'
-                  : 'This schema has no usable grammar, so simpler rules were used — some errors can be missed.'
+                  ? t('panels.status.limitedTitle')
+                  : t('panels.status.basicTitle')
               }
             >
-              No errors found ({level === 'limited' ? 'limited' : 'basic'} checking)
+              {t('panels.status.noErrors', level === 'limited')}
             </span>
           )}
         </div>
-        <div className="statusbar-center" aria-label="Current file">
-          {state.fileName ?? 'Untitled'}
+        <div className="statusbar-center" aria-label={t('panels.status.currentFile')}>
+          {state.fileName ?? t('panels.status.untitled')}
           {state.isDirty && ' *'}
         </div>
         <div className="statusbar-right">
           <span
             className="statusbar-cursor"
-            aria-label={`Cursor at line ${cursorLine}, column ${cursorColumn}`}
+            aria-label={t('panels.status.cursorAria', cursorLine, cursorColumn)}
           >
-            Ln {cursorLine}, Col {cursorColumn}
+            {t('panels.lineColumn', cursorLine, cursorColumn)}
           </span>
-          {missingSchemaName && (
+          {missingLabels && (
             <button
               type="button"
               className="statusbar-schema statusbar-schema-missing"
               onClick={pickSchemaFile}
-              title={`This document declares ${missingSchemaName}.rng, which is not loaded. Click to choose the file.`}
+              title={missingLabels.title}
             >
-              ⚠ {missingSchemaName}.rng not loaded — click to load
+              {missingLabels.text}
             </button>
           )}
           {schemaLoadError !== undefined && (
@@ -247,11 +271,9 @@ export function StatusBar() {
               className="statusbar-schema statusbar-schema-missing"
               onClick={() => void retrySchemaLoad()}
               disabled={retrying}
-              title={`The ${failedSchemaName} schema could not be loaded (${schemaLoadError}). The document is only checked for well-formedness. Click to try again.`}
+              title={loadFailedLabels.title}
             >
-              {retrying
-                ? `Loading ${failedSchemaName}…`
-                : `⚠ ${failedSchemaName} could not be loaded — click to retry`}
+              {retrying ? loadFailedLabels.loading : loadFailedLabels.text}
             </button>
           )}
           {grammarLoadError !== undefined && (
@@ -260,20 +282,18 @@ export function StatusBar() {
               className="statusbar-schema statusbar-schema-limited"
               onClick={() => void retrySchemaLoad()}
               disabled={retrying}
-              title={`The full ${schema!.name} grammar could not be loaded (${grammarLoadError}). The document is checked with simpler rules that can miss some errors. Click to try again.`}
+              title={t('panels.status.grammarFailedTitle', schema!.name, grammarLoadError)}
             >
-              {retrying
-                ? 'Loading the full grammar…'
-                : 'Limited checking — full grammar could not be loaded (retry)'}
+              {retrying ? t('panels.status.loadingGrammar') : t('panels.status.grammarFailed')}
             </button>
           )}
           {limitedNotice && (
             <span
               className="statusbar-schema statusbar-schema-limited"
-              title={limitedNotice.message}
+              title={diag(limitedNotice.message)}
               data-testid="statusbar-limited-document"
             >
-              Limited checking — entities not expanded
+              {t('panels.status.entitiesLimited')}
             </span>
           )}
           {referenceWarnings.length > 0 && (
@@ -283,10 +303,9 @@ export function StatusBar() {
               data-testid="statusbar-references"
               onClick={() => setShowErrorDialog(true)}
               aria-haspopup="dialog"
-              title="Pointers (#id) that name no xml:id in this document, or malformed URIs. These are warnings, not validity errors. Turn the check off in View › Check References."
+              title={t('panels.status.referencesTitle')}
             >
-              {referenceWarnings.length} reference warning
-              {referenceWarnings.length === 1 ? '' : 's'}
+              {t('panels.referenceWarnings', referenceWarnings.length)}
             </button>
           )}
           <SchematronCountsButton
@@ -298,23 +317,33 @@ export function StatusBar() {
             <span
               className={`statusbar-schema${assumedSchema ? ' statusbar-schema-assumed' : ''}`}
               data-testid="statusbar-schema"
-              aria-label={`Schema: ${schema.name} with ${schema.elements.length} elements${assumedSchema ? ' (assumed: the document declares no schema)' : ''}`}
-              title={
-                assumedSchema
-                  ? `The document declares no schema (no <?xml-model?>), so ${schema.name} is assumed. Choose a schema in the toolbar and use "Write to document" to declare it.`
-                  : undefined
-              }
+              aria-label={t(
+                'panels.status.schemaAria',
+                schema.name,
+                schema.elements.length,
+                assumedSchema,
+              )}
+              title={assumedSchema ? t('panels.status.assumedTitle', schema.name) : undefined}
             >
               {schema.name} ({schema.elements.length})
-              {assumedSchema ? ' — assumed, none declared' : ''}
+              {assumedSchema ? t('panels.status.assumed') : ''}
+            </span>
+          )}
+          {pendingWrites > 0 && (
+            <span
+              className="statusbar-schema"
+              data-testid="storage-pending"
+              title={t('shell.storagePendingTitle')}
+            >
+              {t('shell.storagePending')}
             </span>
           )}
           {basicChecking && (
             <span
               className="statusbar-schema statusbar-schema-basic"
-              title="This schema could not be compiled into a full grammar (it uses a RELAX NG construct the editor does not support), so documents are checked with simpler rules."
+              title={t('panels.status.basicCheckingTitle')}
             >
-              basic checking
+              {t('panels.status.basicChecking')}
             </span>
           )}
         </div>
@@ -334,16 +363,18 @@ export function StatusBar() {
           >
             <div className="error-dialog-header">
               <h3 id={dialogTitleId}>
-                Problems ({countLabel}
-                {kindCount < errorCount ? ` in ${kindCount} kind${kindCount !== 1 ? 's' : ''}` : ''}
-                )
-                {referenceWarnings.length > 0 &&
-                  ` · ${referenceWarnings.length} reference warning${referenceWarnings.length === 1 ? '' : 's'}`}
+                {t(
+                  'panels.status.problemsHeading',
+                  countLabel,
+                  errorCount,
+                  kindCount,
+                  referenceWarnings.length,
+                )}
               </h3>
               <button
                 className="error-dialog-close"
                 onClick={closeDialog}
-                aria-label="Close problems list"
+                aria-label={t('panels.status.closeProblems')}
               >
                 ×
               </button>
@@ -351,13 +382,15 @@ export function StatusBar() {
             <div className="error-dialog-content">
               {listed.length === 0 ? (
                 <p className="error-dialog-empty">
-                  {state.isValidating ? 'Not checked yet.' : 'No problems in this document.'}
+                  {state.isValidating
+                    ? t('panels.status.notChecked')
+                    : t('panels.status.noProblems')}
                 </p>
               ) : (
                 <GroupedDiagnosticList
                   errors={listed}
                   onSelect={handleErrorClick}
-                  label="Problems in this document"
+                  label={t('panels.status.problemsList')}
                 />
               )}
             </div>

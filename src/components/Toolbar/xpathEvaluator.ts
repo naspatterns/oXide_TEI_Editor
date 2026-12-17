@@ -31,10 +31,17 @@ export function convertToLocalNameXPath(expression: string): string {
   return rewriteUnprefixedNamesToLocalName(expression);
 }
 
+/**
+ * What kind of error `error` is (v0.10.1): the UI shows its own text for
+ * the evaluator's messages ('xml', 'syntax', 'expression'); 'engine' is the
+ * browser's message, shown as it is. `error` itself stays English.
+ */
+export type XPathErrorKind = 'xml' | 'syntax' | 'expression' | 'engine';
+
 export function evaluateXPath(
   xmlContent: string,
   expression: string,
-): { matches: XPathMatch[]; error: string | null } {
+): { matches: XPathMatch[]; error: string | null; errorKind?: XPathErrorKind } {
   if (!expression.trim()) {
     return { matches: [], error: null };
   }
@@ -47,7 +54,7 @@ export function evaluateXPath(
     // Check for parse errors
     const parseError = doc.querySelector('parsererror');
     if (parseError) {
-      return { matches: [], error: 'Invalid XML document' };
+      return { matches: [], error: 'Invalid XML document', errorKind: 'xml' };
     }
 
     // Convert expression to handle namespaces
@@ -128,11 +135,13 @@ export function evaluateXPath(
 
     return { matches, error: null };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Invalid XPath expression';
-    // Make error messages more user-friendly
-    if (message.includes('not a valid XPath')) {
-      return { matches: [], error: 'Invalid XPath syntax' };
+    if (!(err instanceof Error)) {
+      return { matches: [], error: 'Invalid XPath expression', errorKind: 'expression' };
     }
-    return { matches: [], error: message };
+    // Make error messages more user-friendly
+    if (err.message.includes('not a valid XPath')) {
+      return { matches: [], error: 'Invalid XPath syntax', errorKind: 'syntax' };
+    }
+    return { matches: [], error: err.message, errorKind: 'engine' };
   }
 }

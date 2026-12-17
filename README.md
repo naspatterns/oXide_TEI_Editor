@@ -26,7 +26,7 @@ The editor was developed to provide digital humanities researchers with a free, 
 - Outline tree (keyboard navigable, fast on very large documents), breadcrumb, XPath search, TEI → HTML preview
 - Command palette, keyboard shortcuts (Help → Keyboard Shortcuts; app shortcuts use Cmd on macOS and Ctrl elsewhere — Cmd/Ctrl+Shift+M lists every problem grouped by kind, F8 jumps to the next one), light/dark themes
 - **Encoder helpers** — a _Verse_ template (`lg` / `l`) in New Document; **Insert › Special Character…** (Cmd/Ctrl+Shift+X: transliteration letters, combining marks, editorial signs, invisible spaces and joiners — search by Unicode name or code point, insert as the character or as `&#x…;`); **Insert › Snippet…** with built-in TEI snippets and your own (stored in the browser; `${cursor}` and `${selection}` markers)
-- **English or Korean interface messages** — View › Language (the first start follows the browser's language)
+- **English or Korean interface** — every menu, dialog, panel and validation message; View › Language switches at once, without a reload (the first start follows the browser's language). The validator itself, the command-line tool and the embedding protocol keep English messages
 - Works offline and installs as an app (PWA); nothing is uploaded — files stay on your computer
 - **Embeds in other web pages** (iframe + `postMessage`), **opens from links** that carry the document itself, and — once installed — **opens `.xml`/`.tei`/`.rng`/`.sch` files from your system**; see [Embedding, links and opening files](#embedding-links-and-opening-files)
 - An **AI panel demo**: it shows canned sample answers, not an AI model, and never changes your document

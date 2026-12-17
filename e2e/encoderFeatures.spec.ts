@@ -105,14 +105,15 @@ test.describe('UI language', () => {
     await expect(dialog).toContainText('W3C XML Schema (.xsd) is not supported');
     await page.keyboard.press('Escape');
     await switchUiLanguage(page, '한국어');
-    expect(await page.evaluate(() => document.documentElement.lang)).toBe('ko');
+    // v0.10.1: the first switch loads the Korean table (a lazy chunk) first.
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
     await page.reload();
     await expect(statusBar(page)).toContainText('TEI Lite (140)');
     dialog = await uploadXsd(page);
     await expect(dialog).toContainText('W3C XML Schema(.xsd)는 지원하지 않습니다');
     await page.keyboard.press('Escape');
     // menus name the other language in its own language
-    await menu(page, 'View').click();
+    await menu(page, '보기').click();
     await expect(page.getByRole('menuitemradio', { name: '언어: English' })).toBeVisible();
     await page.getByRole('menuitemradio', { name: '언어: English' }).click();
     dialog = await uploadXsd(page);
@@ -288,7 +289,10 @@ test.describe('bundle', () => {
     const main = html.match(/assets\/index-[\w-]+\.js/)![0];
     const mainJs = await (await page.request.get(`./${main}`)).text();
     expect(mainJs).not.toContain('latin small letter a with macron');
-    expect(mainJs).not.toContain('Delete the snippet');
+    // v0.10.1: the dialog's English TEXT is in the message table (main chunk);
+    // its code is not. The Korean table is not in the main chunk either.
+    expect(mainJs).not.toContain('snippets-message');
+    expect(mainJs).not.toMatch(/[가-힣]{2}.*[가-힣]{2}.*[가-힣]{2}/);
     expect(await (await page.request.get(`./${palette}`)).text()).toContain(
       'latin small letter a with macron',
     );

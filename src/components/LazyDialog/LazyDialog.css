@@ -1,0 +1,22 @@
+.lazy-dialog-placeholder {
+  min-width: 220px;
+  padding: 16px 20px;
+  border-radius: 8px;
+  background: var(--bg-secondary, #fff);
+  color: var(--text-secondary, #555);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+  font-size: 13px;
+}
+
+/* Receives the typing; visually hidden, still focusable. */
+.lazy-dialog-typeahead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  border: 0;
+  opacity: 0;
+}

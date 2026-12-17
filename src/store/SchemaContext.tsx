@@ -24,19 +24,17 @@ import { SchemaContext, type CustomSchemaSource, type UnrestoredSchema } from '.
 import { SchemaLoadError } from '../schema/schemaFile';
 import { ToastContext } from '../components/Toast/useToast';
 import { builtinSchemaName } from '../utils/schemaDetector';
+import { t } from '../i18n/i18n';
 
 const BUILTIN_SCHEMAS = ['tei_lite', 'tei_all'];
 
-/** Why a stored schema could not be restored, in one English line. */
+/** Why a stored schema could not be restored, in one line (UI language at restore time). */
 function unrestoredReason(err: unknown): string {
   if (err instanceof SchemaLoadError) {
-    if (err.code === 'needs-includes') {
-      return 'It includes other files that were not stored with it (saved by an older version) — load the files again together.';
-    }
-    if (err.code === 'include-error')
-      return 'Its included files no longer fit together — load the files again.';
+    if (err.code === 'needs-includes') return t('files.storedSchema.needsIncludes');
+    if (err.code === 'include-error') return t('files.storedSchema.includeError');
   }
-  return 'The stored copy could not be read as a RELAX NG schema.';
+  return t('files.storedSchema.unreadable');
 }
 const DEFAULT_SCHEMA_ID = 'tei_lite';
 
@@ -95,17 +93,18 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
             if (result.reason === 'disabled') return; // embed mode: by design
             toastWarning?.(
               result.reason === 'too-large'
-                ? `${info.name} is too large to be remembered in this browser — it is loaded now, but after a reload you will have to load the file again.`
-                : `${info.name} could not be saved in this browser's storage — it is loaded now, but after a reload you will have to load the file again.`,
+                ? t('files.storedSchema.tooLarge', info.name)
+                : t('files.storedSchema.storageFailed', info.name),
               12000,
             );
           } else if (result.evicted.length > 0) {
             toastWarning?.(
-              `Only ${MAX_STORED_SCHEMAS} uploaded schemas are remembered: ${result.evicted
-                .map((e) => `${e.name} (${e.fileName})`)
-                .join(
-                  ', ',
-                )} ${result.evicted.length === 1 ? 'was' : 'were'} removed from this browser's storage. ${result.evicted.length === 1 ? 'It stays' : 'They stay'} loaded until you reload the page.`,
+              t(
+                'files.storedSchema.evicted',
+                MAX_STORED_SCHEMAS,
+                result.evicted.map((e) => `${e.name} (${e.fileName})`).join(', '),
+                result.evicted.length,
+              ),
               12000,
             );
           }
@@ -229,10 +228,7 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
           setSchemaLoadErrors((prev) => ({ ...prev, [id]: message }));
           if (!failedIdsRef.current.has(id)) {
             failedIdsRef.current.add(id);
-            toastError?.(
-              `The ${builtinSchemaName(id)} schema could not be loaded. Documents that use it are only checked for well-formedness until it loads — click the schema warning in the status bar to retry.`,
-              10000,
-            );
+            toastError?.(t('files.storedSchema.builtinFailed', builtinSchemaName(id)), 10000);
           }
           return null;
         } finally {

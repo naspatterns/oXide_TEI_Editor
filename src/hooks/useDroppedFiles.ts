@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useSchemaIntake } from '../components/SchemaIntake/useSchemaIntake';
 import { useToast } from '../components/Toast/useToast';
 import { isValidXmlFile, getDragData } from '../utils/dragDropUtils';
+import { t } from '../i18n/i18n';
 
 /** What was dropped: files from the OS, or a file dragged from the explorer. */
 export interface DropPayload {
@@ -32,9 +33,9 @@ export function useDroppedFiles(): (payload: DropPayload) => Promise<void> {
           const outcome = await openFileHandle(dragData.fileHandle, {
             filePath: dragData.filePath,
           });
-          if (outcome === 'opened') toast.success(`Opened ${dragData.fileName}`);
+          if (outcome === 'opened') toast.success(t('files.drop.opened', dragData.fileName));
         } catch {
-          toast.error(`Failed to open ${dragData.fileName}`);
+          toast.error(t('files.drop.openFailed', dragData.fileName));
         }
         return;
       }
@@ -50,16 +51,16 @@ export function useDroppedFiles(): (payload: DropPayload) => Promise<void> {
         try {
           read.push({ content: await file.text(), fileName: file.name });
         } catch {
-          toast.error(`Failed to open ${file.name}`);
+          toast.error(t('files.drop.openFailed', file.name));
         }
       }
       // A dropped .rng (or several, as one multi-file schema) is offered as
       // the schema instead of becoming a tab.
       const { opened, lastOpened } = openDroppedFiles(read);
-      if (opened === 1) toast.success(`Opened ${lastOpened}`);
-      else if (opened > 1) toast.success(`Opened ${opened} files`);
+      if (opened === 1) toast.success(t('files.drop.opened', lastOpened));
+      else if (opened > 1) toast.success(t('files.drop.openedCount', opened));
       if (skippedCount > 0) {
-        toast.warning(`Skipped ${skippedCount} non-XML file${skippedCount > 1 ? 's' : ''}`);
+        toast.warning(t('files.drop.skipped', skippedCount));
       }
     },
     [openFileHandle, openDroppedFiles, toast],

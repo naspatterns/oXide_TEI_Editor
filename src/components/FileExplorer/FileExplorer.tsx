@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useWorkspace } from '../../store/useWorkspace';
 import { useSchemaIntake } from '../SchemaIntake/useSchemaIntake';
 import { useToast } from '../Toast/useToast';
+import { useT } from '../../i18n/i18n';
 import { openFile, readFileContent, isUserCancelledError } from '../../file/fileSystemAccess';
 import { ContextMenu, type MenuItem, type MenuDivider } from '../ContextMenu/ContextMenu';
 import { useContextMenu } from '../ContextMenu/useContextMenu';
@@ -13,6 +14,7 @@ export function FileExplorer() {
   const { state, isSupported, openWorkspace, closeWorkspace, refreshFileTree } = useWorkspace();
   const { openDocument, openFileHandle, loadSchemaText } = useSchemaIntake();
   const toast = useToast();
+  const t = useT();
 
   // Context menu state
   const contextMenu = useContextMenu();
@@ -31,12 +33,16 @@ export function FileExplorer() {
         await openFileHandle(handle as FileSystemFileHandle, { filePath: path });
       } catch (error) {
         toast.error(
-          `Could not open ${handle.name}: ${error instanceof Error ? error.message : 'unknown error'}`,
+          t(
+            'files.explorer.openFailed',
+            handle.name,
+            error instanceof Error ? error.message : t('intake.unknownError'),
+          ),
           8000,
         );
       }
     },
-    [openFileHandle, toast],
+    [openFileHandle, toast, t],
   );
 
   // Use a schema file from the tree for the active document
@@ -47,12 +53,16 @@ export function FileExplorer() {
         await loadSchemaText(content, node.name, { assign: 'active', workspacePath: node.path });
       } catch (error) {
         toast.error(
-          `Could not read ${node.name}: ${error instanceof Error ? error.message : 'unknown error'}`,
+          t(
+            'files.explorer.readFailed',
+            node.name,
+            error instanceof Error ? error.message : t('intake.unknownError'),
+          ),
           8000,
         );
       }
     },
-    [loadSchemaText, toast],
+    [loadSchemaText, toast, t],
   );
 
   // Handle file tree item context menu
@@ -82,7 +92,7 @@ export function FileExplorer() {
         ? [
             {
               id: 'open',
-              label: 'Open',
+              label: t('files.explorer.menuOpen'),
               icon: '📄',
               action: () => handleOpenFile(contextNode.path, contextNode.handle),
             } as MenuItem,
@@ -90,7 +100,7 @@ export function FileExplorer() {
               ? [
                   {
                     id: 'use-as-schema',
-                    label: 'Use as Schema',
+                    label: t('files.explorer.menuUseAsSchema'),
                     icon: '📋',
                     action: () => handleUseAsSchema(contextNode),
                   } as MenuItem,
@@ -101,18 +111,18 @@ export function FileExplorer() {
         : []),
       {
         id: 'copy-path',
-        label: 'Copy Path',
+        label: t('files.explorer.menuCopyPath'),
         icon: '📋',
         action: handleCopyPath,
       },
       {
         id: 'copy-name',
-        label: 'Copy Name',
+        label: t('files.explorer.menuCopyName'),
         icon: '📝',
         action: () => navigator.clipboard.writeText(contextNode.name),
       },
     ];
-  }, [contextNode, handleCopyPath, handleOpenFile, handleUseAsSchema]);
+  }, [contextNode, handleCopyPath, handleOpenFile, handleUseAsSchema, t]);
 
   // Handle opening a single file (without workspace)
   const handleOpenSingleFile = useCallback(async () => {
@@ -123,32 +133,33 @@ export function FileExplorer() {
     } catch (error) {
       if (!isUserCancelledError(error)) {
         toast.error(
-          `Could not open file: ${error instanceof Error ? error.message : 'unknown error'}`,
+          t(
+            'files.explorer.openFileFailed',
+            error instanceof Error ? error.message : t('intake.unknownError'),
+          ),
           8000,
         );
       }
     }
-  }, [openDocument, openFileHandle, toast]);
+  }, [openDocument, openFileHandle, toast, t]);
 
   // Not supported in this browser (directory picker)
   if (!isSupported) {
     return (
       <div className="file-explorer">
         <div className="file-explorer-header">
-          <span className="file-explorer-title">EXPLORER</span>
+          <span className="file-explorer-title">{t('files.explorer.title')}</span>
         </div>
         <div className="file-explorer-empty">
           <div className="file-explorer-welcome">
             <div className="welcome-icon">📂</div>
-            <p className="welcome-text">Open a file to get started</p>
-            <p className="welcome-hint">
-              Project folders are supported in Chrome and Edge browsers
-            </p>
+            <p className="welcome-text">{t('files.explorer.getStarted')}</p>
+            <p className="welcome-hint">{t('files.explorer.foldersHint')}</p>
           </div>
           <div className="file-explorer-buttons">
             <button className="file-explorer-btn primary" onClick={handleOpenSingleFile}>
               <span className="btn-icon">📄</span>
-              <span className="btn-label">Open File</span>
+              <span className="btn-label">{t('files.explorer.openFile')}</span>
             </button>
           </div>
         </div>
@@ -161,24 +172,22 @@ export function FileExplorer() {
     return (
       <div className="file-explorer">
         <div className="file-explorer-header">
-          <span className="file-explorer-title">EXPLORER</span>
+          <span className="file-explorer-title">{t('files.explorer.title')}</span>
         </div>
         <div className="file-explorer-empty">
           <div className="file-explorer-welcome">
             <div className="welcome-icon">📂</div>
-            <p className="welcome-text">Open a project or file</p>
-            <p className="welcome-hint">
-              Choose a project folder to browse multiple files, or open a single document
-            </p>
+            <p className="welcome-text">{t('files.explorer.welcome')}</p>
+            <p className="welcome-hint">{t('files.explorer.welcomeHint')}</p>
           </div>
           <div className="file-explorer-buttons">
             <button className="file-explorer-btn primary" onClick={openWorkspace}>
               <span className="btn-icon">📁</span>
-              <span className="btn-label">Open Project</span>
+              <span className="btn-label">{t('files.explorer.openProject')}</span>
             </button>
             <button className="file-explorer-btn secondary" onClick={handleOpenSingleFile}>
               <span className="btn-icon">📄</span>
-              <span className="btn-label">Open File</span>
+              <span className="btn-label">{t('files.explorer.openFile')}</span>
             </button>
           </div>
         </div>
@@ -191,10 +200,10 @@ export function FileExplorer() {
     return (
       <div className="file-explorer">
         <div className="file-explorer-header">
-          <span className="file-explorer-title">EXPLORER</span>
+          <span className="file-explorer-title">{t('files.explorer.title')}</span>
         </div>
         <div className="file-explorer-loading">
-          <span>Loading...</span>
+          <span>{t('files.explorer.loading')}</span>
         </div>
       </div>
     );
@@ -203,21 +212,21 @@ export function FileExplorer() {
   return (
     <div className="file-explorer">
       <div className="file-explorer-header">
-        <span className="file-explorer-title">EXPLORER</span>
+        <span className="file-explorer-title">{t('files.explorer.title')}</span>
         <div className="file-explorer-actions">
           <button
             className="file-explorer-action-btn"
             onClick={refreshFileTree}
-            aria-label="Refresh file list"
-            title="Refresh"
+            aria-label={t('files.explorer.refreshLabel')}
+            title={t('files.explorer.refresh')}
           >
             ↻
           </button>
           <button
             className="file-explorer-action-btn"
             onClick={closeWorkspace}
-            aria-label="Close project"
-            title="Close Project"
+            aria-label={t('files.explorer.closeLabel')}
+            title={t('files.explorer.closeTitle')}
           >
             ✕
           </button>
@@ -232,11 +241,11 @@ export function FileExplorer() {
       <div
         className="file-explorer-tree"
         role="tree"
-        aria-label={`Files in ${state.rootName ?? 'project'}`}
+        aria-label={t('files.explorer.treeLabel', state.rootName)}
       >
         {state.fileTree.length === 0 ? (
           <div className="file-explorer-empty-tree">
-            <p>No XML files found</p>
+            <p>{t('files.explorer.noFiles')}</p>
           </div>
         ) : (
           state.fileTree.map((node) => (

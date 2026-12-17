@@ -18,6 +18,7 @@ import { INTERNAL_DRAG_TYPE } from '../../utils/dragDropUtils';
 import { createTagSyncExtension } from './tagSync';
 import { createScrollbarMarkersExtension } from './scrollbarMarkers';
 import './scrollbarMarkers.css';
+import { translate, type Locale, type MessageKey } from '../../i18n/translate';
 
 /**
  * Custom event name for file drop operations.
@@ -162,7 +163,51 @@ export function readOnlyExtensions(): Extension[] {
 }
 
 /**
+ * CodeMirror's own words (search panel, lint panel, folding, completion
+ * list) in the UI language (v0.10.1). English is CodeMirror's default, so
+ * nothing is added for it.
+ */
+export function editorPhrases(locale: Locale): Extension {
+  if (locale === 'en') return [];
+  const p = (key: MessageKey) => translate(locale, key);
+  return EditorState.phrases.of({
+    Find: p('cm.find'),
+    Replace: p('cm.replace'),
+    next: p('cm.next'),
+    previous: p('cm.previous'),
+    all: p('cm.all'),
+    'match case': p('cm.matchCase'),
+    regexp: p('cm.regexp'),
+    'by word': p('cm.byWord'),
+    replace: p('cm.replaceOne'),
+    'replace all': p('cm.replaceAll'),
+    close: p('cm.close'),
+    'current match': p('cm.currentMatch'),
+    'on line': p('cm.onLine'),
+    'replaced $ matches': p('cm.replacedMatches'),
+    'replaced match on line $': p('cm.replacedMatchOnLine'),
+    'Go to line': p('cm.goToLine'),
+    go: p('cm.go'),
+    'Selection deleted': p('cm.selectionDeleted'),
+    Diagnostics: p('cm.diagnostics'),
+    'No diagnostics': p('cm.noDiagnostics'),
+    Completions: p('cm.completions'),
+    'Control character': p('cm.controlCharacter'),
+    'folded code': p('cm.foldedCode'),
+    unfold: p('cm.unfold'),
+    'Fold line': p('cm.foldLine'),
+    'Unfold line': p('cm.unfoldLine'),
+    'Folded lines': p('cm.foldedLines'),
+    'Unfolded lines': p('cm.unfoldedLines'),
+    to: p('cm.to'),
+  });
+}
+
+/**
  * Assemble all CodeMirror 6 extensions for the TEI XML editor.
+ * `editorOptions.locale` (v0.10.1): the UI language for CodeMirror's own
+ * words and the lint tooltips — a change rebuilds the extensions, which
+ * also re-runs the linter so the underlined problems switch language.
  */
 export function createEditorExtensions(
   schema: SchemaInfo | null,
@@ -170,7 +215,7 @@ export function createEditorExtensions(
   isDarkMode?: boolean,
   schematron?: SchematronSchema | null,
   lintOptions: LintOptions = {},
-  editorOptions: { readOnly?: boolean } = {},
+  editorOptions: { readOnly?: boolean; locale?: Locale } = {},
 ): Extension[] {
   // Determine theme: check parameter first, then DOM attribute
   const dark = isDarkMode ?? document.documentElement.getAttribute('data-theme') === 'dark';
@@ -229,5 +274,6 @@ export function createEditorExtensions(
     // Mouseup handling (trigger QuickTagMenu only when mouseup is inside editor)
     createMouseUpExtension(),
     ...(editorOptions.readOnly ? readOnlyExtensions() : []),
+    editorPhrases(editorOptions.locale ?? 'en'),
   ];
 }

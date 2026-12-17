@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { summarizeSchematron } from '../../schema/schematron';
-import { formatRuleSetCounts } from '../../utils/schematronLabels';
+import { localizedRuleSetCounts } from '../../utils/schematronLabels';
 import type { SchemaInfo } from '../../types/schema';
 import type { FileTreeNode, OpenDocument } from '../../types/workspace';
 import { useSchema } from '../../store/useSchema';
@@ -49,15 +49,16 @@ interface PendingSchemaFile {
 
 /** One-line summary of what a freshly loaded schema brought with it. */
 function describeLoadedSchema(info: SchemaInfo, appliedTo: number): string {
-  let text = `Schema loaded: ${info.name} — ${info.elements.length} elements`;
-  if (info.sourceFileCount) text += ` from ${info.sourceFileCount} files`;
   const rules = info.embeddedRules;
-  if (rules) {
+  return t(
+    'app.intake.schemaLoaded',
+    info.name,
+    info.elements.length,
+    info.sourceFileCount ?? 0,
     // Same wording and counts as the status bar / rules dialog (v0.7.0).
-    text += `, embedded Schematron: ${formatRuleSetCounts(summarizeSchematron(rules))}`;
-  }
-  if (appliedTo > 1) text += ` · applied to ${appliedTo} open documents`;
-  return text;
+    rules ? localizedRuleSetCounts(t, summarizeSchematron(rules)) : null,
+    appliedTo,
+  );
 }
 
 /**
@@ -130,7 +131,11 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
         try {
           const rules = loadSchematron(text, fileName.replace(/\.(sch|xml)$/i, ''));
           toast.success(
-            `Rules loaded: ${rules.name} — ${formatRuleSetCounts(summarizeSchematron(rules))}`,
+            t(
+              'app.intake.rulesLoaded',
+              rules.name,
+              localizedRuleSetCounts(t, summarizeSchematron(rules)),
+            ),
           );
         } catch (err) {
           setNotice(t('intake.rulesUnreadable', fileName, err instanceof Error ? err.message : ''));
@@ -251,7 +256,7 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
       if (!latest.current.restored || promptedMissing.current.has(id)) return;
       promptedMissing.current.add(id);
       toast.warning(
-        `${fileName} declares the schema "${schemaNameFromFileName(custom.href)}.rng", which is not loaded yet — only well-formedness is checked. Use "Load…" next to the schema list (or drop the .rng file here).`,
+        t('app.intake.declaredNotLoaded', fileName, schemaNameFromFileName(custom.href)),
         12000,
       );
     },
@@ -506,7 +511,7 @@ export function SchemaIntakeProvider({ children }: { children: ReactNode }) {
         ref={fileInputRef}
         type="file"
         multiple
-        aria-label="Schema file"
+        aria-label={t('app.intake.fileInput')}
         data-testid="schema-file-input"
         style={{ display: 'none' }}
         onChange={handleFilePicked}

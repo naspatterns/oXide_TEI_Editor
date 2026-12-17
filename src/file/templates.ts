@@ -1,34 +1,50 @@
 import type { TemplateInfo } from '../types/file';
+import type { MessageKey } from '../i18n/translate';
 
-export const TEMPLATES: TemplateInfo[] = [
+/**
+ * A template as the New Document dialog lists it. `name` is the English
+ * name (an identifier); what the dialog SHOWS comes from the message table
+ * (`nameKey`, `descriptionKey`), resolved at render in the UI language.
+ */
+export interface TemplateEntry extends Omit<TemplateInfo, 'description'> {
+  nameKey: MessageKey;
+  descriptionKey: MessageKey;
+}
+
+export const TEMPLATES: TemplateEntry[] = [
   {
     id: 'minimal',
     name: 'Minimal',
-    description: 'Bare-bones TEI document with just the required elements',
+    nameKey: 'files.template.minimal.name',
+    descriptionKey: 'files.template.minimal.description',
     path: 'minimal',
   },
   {
     id: 'letter',
     name: 'Letter',
-    description: 'Correspondence template with opener, body, and closer',
+    nameKey: 'files.template.letter.name',
+    descriptionKey: 'files.template.letter.description',
     path: 'letter',
   },
   {
     id: 'drama',
     name: 'Drama',
-    description: 'Play or dramatic text with cast list, acts, and scenes',
+    nameKey: 'files.template.drama.name',
+    descriptionKey: 'files.template.drama.description',
     path: 'drama',
   },
   {
     id: 'prose',
     name: 'Prose',
-    description: 'Prose text with chapters and paragraphs',
+    nameKey: 'files.template.prose.name',
+    descriptionKey: 'files.template.prose.description',
     path: 'prose',
   },
   {
     id: 'verse',
     name: 'Verse',
-    description: 'Poem with stanzas (lg) and numbered lines (l)',
+    nameKey: 'files.template.verse.name',
+    descriptionKey: 'files.template.verse.description',
     path: 'verse',
   },
 ];

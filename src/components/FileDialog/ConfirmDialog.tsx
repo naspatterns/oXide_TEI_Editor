@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
+import { useT } from '../../i18n/i18n';
 import './AlertDialog.css';
 
 interface Props {
@@ -31,13 +32,14 @@ export function ConfirmDialog({
   open,
   title,
   message,
-  confirmLabel = 'OK',
-  cancelLabel = 'Cancel',
+  confirmLabel,
+  cancelLabel,
   variant = 'default',
   onConfirm,
   onCancel,
   onDismiss,
 }: Props) {
+  const t = useT();
   const dismiss = onDismiss ?? onCancel;
   // Focus moves to the confirm button, Tab stays inside, Escape cancels and
   // focus returns to the opener. Enter/Space activate whichever button has
@@ -71,14 +73,14 @@ export function ConfirmDialog({
         </div>
         <div className="dialog-actions">
           <button className="dialog-secondary" onClick={onCancel}>
-            {cancelLabel}
+            {cancelLabel ?? t('files.dialog.cancel')}
           </button>
           <button
             data-autofocus
             className={`dialog-primary ${variant === 'danger' ? 'dialog-danger' : ''}`}
             onClick={onConfirm}
           >
-            {confirmLabel}
+            {confirmLabel ?? t('files.dialog.ok')}
           </button>
         </div>
       </div>

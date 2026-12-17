@@ -19,6 +19,7 @@ import {
 } from '../file/fileSystemAccess';
 import { ToastContext } from '../components/Toast/useToast';
 import { errorMessage } from '../utils/errorMessage';
+import { t } from '../i18n/i18n';
 import { isEmbedMode } from '../embed/embedMode';
 import { WorkspaceContext, type BatchRun, type BatchValidationState } from './useWorkspace';
 
@@ -179,7 +180,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       // Backing out of the picker is not an error; anything else (permission
       // refused, unsupported) must not look like nothing happened.
       if (!isUserCancelledError(error)) {
-        fail?.(`Could not open the folder: ${errorMessage(error)}`, 8000);
+        fail?.(t('files.workspace.openFailed', errorMessage(error)), 8000);
       }
       return;
     }
@@ -193,7 +194,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       await loadTree(handle);
     } catch (error) {
       dispatch({ type: 'SET_LOADING', isLoading: false });
-      fail?.(`Could not read the folder "${name}": ${errorMessage(error)}`, 8000);
+      fail?.(t('files.workspace.readFailed', name, errorMessage(error)), 8000);
     }
   }, [clearBatch, loadTree, fail]);
 
@@ -211,7 +212,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       await loadTree(state.rootHandle);
     } catch (error) {
       dispatch({ type: 'SET_LOADING', isLoading: false });
-      fail?.(`Could not refresh the file tree: ${errorMessage(error)}`, 8000);
+      fail?.(t('files.workspace.refreshFailed', errorMessage(error)), 8000);
     }
   }, [state.rootHandle, loadTree, fail]);
 

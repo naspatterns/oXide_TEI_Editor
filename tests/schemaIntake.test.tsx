@@ -101,7 +101,7 @@ describe('loading a schema file', () => {
     expect(info!.id).toBe('custom_poem');
     expect(api.schema.schemasById['custom_poem']).toBeDefined();
     expect(api.editor.getActiveDocument()?.schemaId).toBe('custom_poem');
-    expect(await screen.findByText(/Schema loaded: poem — 2 elements/)).toBeTruthy();
+    expect(await screen.findByText(/스키마를 불러왔습니다: poem — 요소 2개/)).toBeTruthy();
   });
 
   it('explains a wrong file in a dialog and registers nothing', async () => {
@@ -116,7 +116,7 @@ describe('loading a schema file', () => {
     expect(await screen.findByText(/스키마가 아니라 TEI 문서입니다/)).toBeTruthy();
     expect(Object.keys(api.schema.schemasById).some((id) => id.startsWith('custom_'))).toBe(false);
     // The dialog can be dismissed (no native alert()).
-    fireEvent.click(screen.getByText('OK'));
+    fireEvent.click(screen.getByText('확인')); // the UI language here is Korean
     expect(screen.queryByText(/스키마가 아니라 TEI 문서입니다/)).toBeNull();
   });
 
@@ -140,11 +140,11 @@ describe('a document that declares a project schema', () => {
     // previous tab's schema: no schema.
     expect(api.active).toBeNull();
     // Once the stored schemas are restored (none here) — never before (v0.6.3).
-    expect(await screen.findByText(/poem\.rng not loaded — click to load/)).toBeTruthy();
+    expect(await screen.findByText(/poem\.rng 불러오지 않음 — 클릭해서 불러오기/)).toBeTruthy();
     // The editor's first lint pass (no editor in this test; v0.7.1 shows
     // "Checking…" until there is one).
     act(() => api.editor.setErrors([]));
-    expect(screen.getByText(/Well-formed \(not checked against a schema\)/)).toBeTruthy();
+    expect(screen.getByText(/정형 \(스키마 검사 없음\)/)).toBeTruthy(); // Korean UI here
   });
 
   it('loading the file once attaches it to EVERY open document that declares it', async () => {
@@ -166,7 +166,7 @@ describe('a document that declares a project schema', () => {
     ]);
     // 'auto' leaves an unrelated active document alone when others declare it.
     expect(docs.find((d) => d.fileName === 'other.xml')?.schemaId).toBe('tei_lite');
-    expect(await screen.findByText(/applied to 2 open documents/)).toBeTruthy();
+    expect(await screen.findByText(/열린 문서 2개에 적용/)).toBeTruthy();
 
     act(() => api.editor.setActiveTab(docs.find((d) => d.fileName === 'p2.xml')!.id));
     await waitFor(() => expect(api.active?.id).toBe('custom_poem'));

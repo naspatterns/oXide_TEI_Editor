@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import './ContextMenu.css';
+import { useT } from '../../i18n/i18n';
 
 // ═══════════════════════════════════════════════════════════
 // Context Menu Types
@@ -36,6 +37,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ x, y });
   const [selectedIndex, setSelectedIndex] = useState(-1);
+  const t = useT();
 
   // Get only non-divider items for keyboard navigation
   const actionableItems = items.filter((item): item is MenuItem => !('type' in item));
@@ -138,7 +140,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
       className="context-menu"
       style={{ left: position.x, top: position.y }}
       role="menu"
-      aria-label="Context menu"
+      aria-label={t('app.contextMenu.label')}
     >
       {items.map((item, index) => {
         if ('type' in item && item.type === 'divider') {

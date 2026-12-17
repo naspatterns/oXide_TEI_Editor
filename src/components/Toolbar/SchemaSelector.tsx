@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSchematronStatus } from '../../hooks/useSchematronStatus';
-import { formatRuleSetCounts } from '../../utils/schematronLabels';
+import { localizedRuleSetCounts } from '../../utils/schematronLabels';
 import { useSchema } from '../../store/useSchema';
 import { useEditor } from '../../store/useEditor';
 import { useSchemaIntake } from '../SchemaIntake/useSchemaIntake';
@@ -14,6 +14,7 @@ import {
 } from '../../utils/schemaDetector';
 
 import { isEmbedMode } from '../../embed/embedMode';
+import { useT } from '../../i18n/i18n';
 
 /** Embed mode (v0.10.0): the host supplies schemas — no picker, no stored list. */
 const EMBED = isEmbedMode();
@@ -50,6 +51,7 @@ export function SchemaSelector() {
   } = useSchema();
   const { getActiveDocument, setDocumentSchemaId, multiTabState, editorViewRef } = useEditor();
   const { pickSchemaFile } = useSchemaIntake();
+  const t = useT();
 
   const activeDoc = getActiveDocument();
   const activeSchemaId = activeDoc?.schemaId ?? 'tei_lite';
@@ -134,11 +136,11 @@ export function SchemaSelector() {
         value={activeSchemaId}
         onChange={handleChange}
         disabled={isLoading || !activeDoc}
-        title="Select the schema for the current document"
-        aria-label="Schema for the current document"
+        title={t('app.schemaSelector.title')}
+        aria-label={t('app.schemaSelector.label')}
       >
         <option value="" disabled>
-          Schema...
+          {t('app.schemaSelector.placeholder')}
         </option>
         {availableSchemas.map((id) => (
           <option key={id} value={id}>
@@ -153,38 +155,36 @@ export function SchemaSelector() {
         {/* The active doc declares a schema file that has not been loaded */}
         {isMissing && (
           <option value={activeSchemaId}>
-            {activeSchemaId.replace(/^custom_/, '')} ({isRestoring ? 'restoring…' : 'not loaded'})
+            {t('app.schemaSelector.missing', activeSchemaId.replace(/^custom_/, ''), isRestoring)}
           </option>
         )}
       </select>
       {!EMBED && (
-        <Tooltip content="Load a RELAX NG schema file (.rng) for this document — you can also drop the file onto the editor">
+        <Tooltip content={t('app.schemaSelector.loadTip')}>
           <button
             className={isMissing && !isRestoring ? 'toolbar-btn-attention' : undefined}
             onClick={pickSchemaFile}
           >
-            Load…
+            {t('app.schemaSelector.load')}
           </button>
         </Tooltip>
       )}
       {writeHref && (
-        <Tooltip
-          content={`Declare this schema in the document: writes <?xml-model href="${writeHref}"?> into its prolog (replacing an existing RELAX NG declaration)`}
-        >
+        <Tooltip content={t('app.schemaSelector.writeTip', writeHref)}>
           <button type="button" onClick={writeToDocument} data-testid="write-schema-declaration">
-            Write to document
+            {t('app.schemaSelector.write')}
           </button>
         </Tooltip>
       )}
       {!EMBED && managedCount > 0 && (
-        <Tooltip content="Uploaded schemas remembered in this browser — remove ones you no longer need">
+        <Tooltip content={t('app.schemaSelector.manageTip')}>
           <button
             type="button"
             onClick={() => setManagerOpen(true)}
             aria-haspopup="dialog"
-            aria-label={`Manage uploaded schemas (${managedCount})`}
+            aria-label={t('app.schemaSelector.manageLabel', managedCount)}
           >
-            Uploaded ({managedCount})…
+            {t('app.schemaSelector.manage', managedCount)}
           </button>
         </Tooltip>
       )}
@@ -198,33 +198,38 @@ export function SchemaSelector() {
       />
       <ConfirmDialog
         open={pendingRemoval !== null}
-        title="Remove schema?"
+        title={t('app.schemaSelector.removeTitle')}
         message={
           pendingRemoval
-            ? `Remove "${pendingRemoval.name}" (${pendingRemoval.fileName}) from this browser?` +
-              (pendingUsers > 0
-                ? ` ${pendingUsers} open document${pendingUsers === 1 ? ' uses' : 's use'} it and will only be checked for well-formedness until you load the file again.`
-                : ' You can load the file again at any time.')
+            ? t(
+                'app.schemaSelector.removeMessage',
+                pendingRemoval.name,
+                pendingRemoval.fileName,
+                pendingUsers,
+              )
             : ''
         }
-        confirmLabel="Remove"
+        confirmLabel={t('app.schemaSelector.remove')}
         variant="danger"
         onConfirm={confirmRemove}
         onCancel={cancelRemove}
       />
       {rules && rules.testCount + rules.skippedCount > 0 && (
         <Tooltip
-          content={
-            `This schema embeds Schematron rules: ${embeddedStatus ? formatRuleSetCounts(embeddedStatus.summary) : `${rules.testCount} checks`}` +
-            ` (details: the Schematron counts in the status bar). Click to turn them ${rulesOn ? 'off' : 'on'}.`
-          }
+          content={t(
+            'app.schemaSelector.rulesTip',
+            embeddedStatus
+              ? localizedRuleSetCounts(t, embeddedStatus.summary)
+              : t('app.schemaSelector.checks', rules.testCount),
+            rulesOn,
+          )}
         >
           <button
             className={rulesOn ? 'toolbar-btn-active' : undefined}
             aria-pressed={rulesOn}
             onClick={() => setEmbeddedRulesEnabled(activeSchemaId, !rulesOn)}
           >
-            Schema rules: {rulesOn ? 'on' : 'off'}
+            {t('app.schemaSelector.rules', rulesOn)}
           </button>
         </Tooltip>
       )}

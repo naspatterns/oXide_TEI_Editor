@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { displayKeys, SHORTCUT_SECTIONS } from './helpShortcuts';
+import { useT } from '../../i18n/i18n';
 import './HelpDialog.css';
 
 interface Props {
@@ -16,6 +17,7 @@ const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
 export function HelpDialog({ open, onClose }: Props) {
   const dialogRef = useDialogFocus(open, onClose);
   const titleId = useId();
+  const t = useT();
   if (!open) return null;
 
   return (
@@ -31,17 +33,26 @@ export function HelpDialog({ open, onClose }: Props) {
       >
         <div className="help-dialog-header">
           <h2 id={titleId} className="dialog-title">
-            Keyboard Shortcuts
+            {t('app.help.title')}
           </h2>
-          <button className="help-dialog-close" onClick={onClose} aria-label="Close">
+          <button
+            className="help-dialog-close"
+            onClick={onClose}
+            aria-label={t('app.common.close')}
+          >
             ×
           </button>
         </div>
         {/* Scrollable region: focusable so it can be scrolled from the keyboard. */}
-        <div className="help-dialog-content" tabIndex={0} role="group" aria-label="Shortcut list">
+        <div
+          className="help-dialog-content"
+          tabIndex={0}
+          role="group"
+          aria-label={t('app.help.listLabel')}
+        >
           {SHORTCUT_SECTIONS.map((section) => (
-            <div key={section.title} className="shortcut-section">
-              <h3 className="shortcut-section-title">{section.title}</h3>
+            <div key={section.titleKey} className="shortcut-section">
+              <h3 className="shortcut-section-title">{t(section.titleKey)}</h3>
               <div className="shortcut-list">
                 {section.shortcuts.map((shortcut) => (
                   <div key={`${shortcut.keys}-${shortcut.description}`} className="shortcut-item">
@@ -55,7 +66,7 @@ export function HelpDialog({ open, onClose }: Props) {
                           </span>
                         ))}
                     </span>
-                    <span className="shortcut-desc">{shortcut.description}</span>
+                    <span className="shortcut-desc">{t(shortcut.descriptionKey)}</span>
                   </div>
                 ))}
               </div>
@@ -63,9 +74,7 @@ export function HelpDialog({ open, onClose }: Props) {
           ))}
         </div>
         <div className="help-dialog-footer">
-          <span className="help-tip">
-            💡 Tip: In the Outline panel, click nodes to jump to that line in the editor.
-          </span>
+          <span className="help-tip">{t('app.help.tip')}</span>
         </div>
       </div>
     </div>

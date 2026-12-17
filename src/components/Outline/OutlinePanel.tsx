@@ -16,6 +16,8 @@ import {
   parseXmlToTreeTolerant,
 } from './outlineModel';
 import { useSettledValue } from '../../hooks/useSettledValue';
+import { useT } from '../../i18n/i18n';
+import { useDiagnosticText } from '../../i18n/diagnosticText';
 import './OutlinePanel.css';
 
 const MIN_FONT_SIZE = 10;
@@ -50,6 +52,8 @@ const TreeRow = memo(function TreeRow({
   onActivate: (index: number) => void;
 }) {
   const { node, depth, hasChildren, expanded } = row;
+  const t = useT();
+  const diag = useDiagnosticText();
 
   // Get display info
   const attrPreview =
@@ -67,8 +71,8 @@ const TreeRow = memo(function TreeRow({
 
   // Tooltip text (include error messages if present)
   const tooltipText = node.errorMessages?.length
-    ? `Line ${node.line}: ${node.errorMessages.join(', ')}`
-    : `Line ${node.line}`;
+    ? t('panels.lineMessage', node.line, node.errorMessages.map(diag).join(', '))
+    : t('panels.line', node.line);
 
   return (
     <div
@@ -110,7 +114,7 @@ const TreeRow = memo(function TreeRow({
       ) : (
         <span className="tree-toggle-placeholder" />
       )}
-      <span className="tree-node-name">&lt;{node.name}&gt;</span>
+      <span className="tree-node-name">{`<${node.name}>`}</span>
       {attrPreview && <span className="tree-node-attr">{attrPreview}</span>}
       {node.textContent && <span className="tree-node-text">{node.textContent}</span>}
     </div>
@@ -119,6 +123,8 @@ const TreeRow = memo(function TreeRow({
 
 export function OutlinePanel() {
   const { state, multiTabState, scrollToLine, setOutlineFontSize } = useEditor();
+  const t = useT();
+  const diag = useDiagnosticText();
 
   // The tree follows the text once typing pauses (v0.7.1): parsing a large
   // document on every keystroke — even deferred — was a long task per key.
@@ -280,13 +286,13 @@ export function OutlinePanel() {
       style={{ '--outline-font-size': `${state.outlineFontSize}px` } as React.CSSProperties}
     >
       <div className="outline-header">
-        <span className="outline-title">Outline</span>
+        <span className="outline-title">{t('panels.outline')}</span>
         <div className="outline-font-control">
           <button
             className="font-btn"
             onClick={() => adjustOutlineFont(-FONT_STEP)}
             disabled={state.outlineFontSize <= MIN_FONT_SIZE}
-            title="Decrease outline font size"
+            title={t('panels.outline.fontSmaller')}
           >
             A−
           </button>
@@ -295,7 +301,7 @@ export function OutlinePanel() {
             className="font-btn"
             onClick={() => adjustOutlineFont(FONT_STEP)}
             disabled={state.outlineFontSize >= MAX_FONT_SIZE}
-            title="Increase outline font size"
+            title={t('panels.outline.fontLarger')}
           >
             A+
           </button>
@@ -306,7 +312,7 @@ export function OutlinePanel() {
           <div
             className="outline-tree"
             role="tree"
-            aria-label="Document outline"
+            aria-label={t('panels.outline.tree')}
             tabIndex={0}
             aria-activedescendant={rows.length > 0 ? rowId(current) : undefined}
             onKeyDown={handleKeyDown}
@@ -329,27 +335,31 @@ export function OutlinePanel() {
         ) : parseIssues.length > 0 ? (
           // Show parse issues list when no tree is available
           <div className="outline-parse-issues">
-            <div className="parse-issues-header">⚠ Parse Issues ({parseIssues.length})</div>
+            <div className="parse-issues-header">
+              {t('panels.outline.parseIssues', parseIssues.length)}
+            </div>
             {parseIssues.slice(0, 10).map((issue, i) => (
               <div
                 key={i}
                 className="parse-issue-item"
                 onClick={() => scrollToLine(issue.line)}
-                title={issue.message}
+                title={diag(issue.message)}
               >
-                <span className="issue-line">Ln {issue.line}</span>
-                <span className="issue-message">{issue.message}</span>
+                <span className="issue-line">{t('panels.lineShort', issue.line)}</span>
+                <span className="issue-message">{diag(issue.message)}</span>
               </div>
             ))}
             {parseIssues.length > 10 && (
-              <div className="parse-issues-more">+{parseIssues.length - 10} more issues...</div>
+              <div className="parse-issues-more">
+                {t('panels.outline.moreIssues', parseIssues.length - 10)}
+              </div>
             )}
           </div>
         ) : (
           <div className="outline-error">
-            Unable to parse XML structure.
+            {t('panels.outline.unparsable')}
             <br />
-            Fix any syntax errors first.
+            {t('panels.outline.fixFirst')}
           </div>
         )}
       </div>

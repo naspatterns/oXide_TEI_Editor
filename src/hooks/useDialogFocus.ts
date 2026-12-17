@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { takeTypeAhead, typeInto } from './typeAhead';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -26,7 +27,10 @@ export function openDialogCount(): number {
  * - when several dialogs are open, only the topmost one reacts;
  * - on close, focus returns to whatever had it before (the menu item or
  *   button that opened the dialog), so keyboard users are not dropped at
- *   the top of the page.
+ *   the top of the page;
+ * - text typed while the dialog's code was still loading (LazyDialog's
+ *   placeholder, v0.10.1) goes into its initial field, if that is an
+ *   empty text field — never into the document.
  *
  * Returns the ref to put on the dialog element (give it `tabIndex={-1}`).
  */
@@ -51,6 +55,14 @@ export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(
     const initial =
       dialog.querySelector<HTMLElement>('[data-autofocus]') ?? focusables()[0] ?? dialog;
     initial.focus();
+    const typed = takeTypeAhead();
+    if (
+      typed &&
+      (initial instanceof HTMLInputElement || initial instanceof HTMLTextAreaElement) &&
+      initial.value === '' &&
+      !initial.readOnly
+    )
+      typeInto(initial, typed);
 
     const entry = {};
     dialogStack.push(entry);

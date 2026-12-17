@@ -1,7 +1,7 @@
 {
   "name": "oxide-tei-editor",
   "private": true,
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Browser-based TEI XML editor, plus its validator as a Node library and the oxide-validate command-line tool",
   "license": "GPL-3.0-only",
   "type": "module",

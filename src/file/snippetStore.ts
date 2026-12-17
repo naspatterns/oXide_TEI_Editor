@@ -13,6 +13,7 @@
  */
 import { get, update } from 'idb-keyval';
 import { storageAllowed } from '../embed/embedMode';
+import { journalBegin, journalDone, journalEntries, type JournalOp } from './storageJournal';
 
 const STORE_KEY = 'oxide-user-snippets';
 export const MAX_SNIPPETS = 200;
@@ -110,10 +111,40 @@ export type LoadSnippetsResult = { snippets: Snippet[]; failed: boolean };
 /** The user's snippets, newest first. `failed` = storage could not be read. */
 export async function loadSnippets(): Promise<LoadSnippetsResult> {
   try {
+    // v0.10.1: writes that had not committed when the page went away.
+    await replayJournal();
     return { snippets: asList(await readList()), failed: false };
   } catch {
     return { snippets: [], failed: true };
   }
+}
+
+/** Apply one journalled change to the list (the same rules as when it was made). */
+function applyOp(list: Snippet[], op: JournalOp): Snippet[] {
+  if (op.kind === 'snippet-delete') return list.filter((s) => s.id !== op.snippetId);
+  if (op.kind !== 'snippet-put') return list;
+  const record = { ...op.snippet };
+  if (list.some((s) => s.id === record.id))
+    return list.map((s) => (s.id === record.id ? record : s));
+  if (!op.create || list.length >= MAX_SNIPPETS) return list;
+  return [record, ...list];
+}
+
+/**
+ * Replay journalled snippet writes that never committed (see
+ * storageJournal.ts). Runs before every read, and once at start-up (main.tsx)
+ * so the stored list is right even before the snippets dialog is opened.
+ */
+export async function replayJournal(): Promise<void> {
+  if (!storageAllowed()) return;
+  const ops = journalEntries().filter(
+    (e) => e.kind === 'snippet-put' || e.kind === 'snippet-delete',
+  );
+  if (ops.length === 0) return;
+  await enqueueWrite(async () => {
+    await updateList((raw) => ops.reduce(applyOp, asList(raw)));
+    for (const op of ops) journalDone(op.entry);
+  });
 }
 
 export type SnippetWriteResult =
@@ -146,17 +177,21 @@ export async function saveSnippet(input: {
   const problem = snippetProblem(input.name, input.body);
   if (problem) return { ok: false, reason: problem };
   if (input.id?.startsWith('builtin:')) return { ok: false, reason: 'not-found' };
+  const record: Snippet = {
+    id: input.id ?? newId(),
+    name: input.name.trim(),
+    body: input.body,
+    savedAt: Date.now(),
+  };
+  // v0.10.1: journalled first, so a reload before the commit cannot lose it.
+  const entry = storageAllowed()
+    ? journalBegin({ kind: 'snippet-put', snippet: record, create: input.id === undefined })
+    : null;
   return enqueueWrite(async () => {
     let outcome: SnippetWriteResult & { id?: string } = { ok: true };
     try {
       await updateList((raw) => {
         const list = asList(raw);
-        const record: Snippet = {
-          id: input.id ?? newId(),
-          name: input.name.trim(),
-          body: input.body,
-          savedAt: Date.now(),
-        };
         if (input.id !== undefined) {
           if (!list.some((s) => s.id === input.id)) {
             outcome = { ok: false, reason: 'not-found' };
@@ -172,14 +207,18 @@ export async function saveSnippet(input: {
         outcome = { ok: true, id: record.id };
         return [record, ...list];
       });
+      journalDone(entry);
       return outcome;
     } catch {
+      // Reported as failed: it must not come back on the next start.
+      journalDone(entry);
       return { ok: false, reason: 'storage' };
     }
   });
 }
 
 export async function deleteSnippet(id: string): Promise<SnippetWriteResult> {
+  const entry = storageAllowed() ? journalBegin({ kind: 'snippet-delete', snippetId: id }) : null;
   return enqueueWrite(async (): Promise<SnippetWriteResult> => {
     try {
       let found = false;
@@ -188,21 +227,15 @@ export async function deleteSnippet(id: string): Promise<SnippetWriteResult> {
         found = list.some((s) => s.id === id);
         return list.filter((s) => s.id !== id);
       });
+      journalDone(entry);
       return found ? { ok: true } : { ok: false, reason: 'not-found' };
     } catch {
+      // Reported as failed: it must not come back on the next start.
+      journalDone(entry);
       return { ok: false, reason: 'storage' };
     }
   });
 }
 
-export const SNIPPET_PROBLEM_TEXT: Record<
-  Exclude<SnippetWriteResult, { ok: true }>['reason'],
-  string
-> = {
-  'empty-name': 'Give the snippet a name.',
-  'too-large': `The snippet is too large (name up to ${MAX_SNIPPET_NAME} characters, text up to ${MAX_SNIPPET_BODY.toLocaleString('en')}).`,
-  'too-many': `You already have ${MAX_SNIPPETS} snippets — delete one first.`,
-  'not-found': 'That snippet no longer exists (deleted in another tab?).',
-  storage:
-    'The snippet could not be saved: the browser storage is not available (private mode, or full).',
-};
+/** Why a write failed (the dialog words it in the UI language). */
+export type SnippetProblem = Exclude<SnippetWriteResult, { ok: true }>['reason'];

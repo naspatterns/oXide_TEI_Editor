@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { StatusBar } from './StatusBar';
+import { useT } from '../../i18n/i18n';
 import './AppShell.css';
 
 interface AppShellProps {
@@ -10,13 +11,14 @@ interface AppShellProps {
 }
 
 export function AppShell({ toolbar, children, banner }: AppShellProps) {
+  const t = useT();
   return (
     <div className="app-shell" role="application" aria-label="oXide TEI Editor">
-      <header className="app-toolbar" role="toolbar" aria-label="Main toolbar">
+      <header className="app-toolbar" role="toolbar" aria-label={t('panels.shell.toolbar')}>
         {toolbar}
       </header>
       {banner}
-      <main className="app-main" role="main" aria-label="Editor workspace">
+      <main className="app-main" role="main" aria-label={t('panels.shell.workspace')}>
         {children}
       </main>
       <StatusBar />

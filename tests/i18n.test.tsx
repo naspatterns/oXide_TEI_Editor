@@ -12,7 +12,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, cleanup, act } from '@testing-library/react';
-import { en, ko } from '../src/i18n/messages';
+import { en } from '../src/i18n/messages';
+import { ko } from '../src/i18n/ko';
 import { LOCALE_NAMES, getLocale, setLocale, t, translate, useT } from '../src/i18n/i18n';
 import { defaultLocale, PREFERENCE_KEYS, reloadPreferences } from '../src/settings/preferences';
 import { explainUnusableSchemaFile, explainMissingIncludes } from '../src/schema/schemaFile';
@@ -21,6 +22,39 @@ import { getQuickActions } from '../src/ai/prompts/templates';
 import { getMockResponse } from '../src/ai/prompts/mockResponses';
 import { buildSchemaAlertMessage, analyzeSchemaDeclarations } from '../src/utils/schemaDetector';
 import { buildProblemReport } from '../src/utils/problemReport';
+import { scanSource, scanTree } from './uiText';
+
+/**
+ * Parts of src/ that are not UI: the message table itself, the validator
+ * core and the Node library/CLI (English on purpose: machine-read or read by
+ * the maintainer), the embedding protocol, and the AI demo's canned answers
+ * (which have their own en/ko texts).
+ */
+const NOT_UI = [
+  'i18n/',
+  'lib/',
+  'core/',
+  'schema/',
+  'embed/protocol.ts',
+  'embed/channel.ts',
+  'embed/diagnostics.ts',
+  'embed/host.ts',
+  'ai/prompts/mockResponses.ts',
+  'utils/problemReport.ts',
+];
+
+/**
+ * Text that is the same in every language and so stays written out —
+ * keep this list SHORT; everything else goes into the message table.
+ */
+const ALLOWED_TEXT = new Set<string>([
+  // the product name (logo alt text, the application landmark)
+  'oXide TEI Editor',
+  // a key cap
+  'ESC',
+  // sample XPath expressions in the XPath search field
+  '//p, //div[@type], ...',
+]);
 
 const HANGUL = /[가-힣]/;
 
@@ -63,7 +97,12 @@ describe('message table', () => {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
         const p = path.join(dir, e.name);
         if (e.isDirectory()) walk(p);
-        else if (/\.(ts|tsx)$/.test(e.name) && !p.endsWith(path.join('i18n', 'messages.ts'))) {
+        else if (
+          /\.(ts|tsx)$/.test(e.name) &&
+          !p.endsWith(path.join('i18n', 'messages.ts')) &&
+          !p.endsWith(path.join('i18n', 'ko.ts')) &&
+          !p.includes(path.join('i18n', 'ko') + path.sep)
+        ) {
           // The language switch names each language in that language.
           if (p.endsWith(path.join('i18n', 'i18n.ts'))) continue;
           const text = fs.readFileSync(p, 'utf8');
@@ -82,6 +121,63 @@ describe('message table', () => {
     expect(
       offenders.filter((o) => !o.startsWith(path.join('ai', 'prompts', 'mockResponses.ts'))),
     ).toEqual([]);
+  });
+});
+
+describe('no hard-coded UI text (v0.10.1)', () => {
+  const root = path.resolve(__dirname, '../src');
+
+  it('no user-visible English is written directly in src/ outside the message table', () => {
+    const hits = scanTree(root, (rel) => NOT_UI.some((prefix) => rel.startsWith(prefix)))
+      .filter((h) => !ALLOWED_TEXT.has(h.text) && !(h.text in en))
+      .map((h) => `${h.file}:${h.line} ${h.text}`);
+    expect(hits).toEqual([]);
+  });
+
+  it('the scanner finds what it is meant to find', () => {
+    const sample = [
+      'export const X = () => <div title="Save file" aria-label={ok ? "Open" : "Close"}>',
+      '  Hello there <b>{"Quoted text"}</b> {count} TEI <i>RELAX NG</i></div>;',
+      "const cmds = [{ label: 'New Document', id: 'x' }];",
+      "toast.error('Could not save');",
+      "const fine = { id: 'new-doc', className: 'menu-item' };",
+    ].join('\n');
+    expect(scanSource('x.tsx', sample).map((h) => h.text)).toEqual([
+      'Save file',
+      'Open',
+      'Close',
+      'Hello there',
+      'Quoted text',
+      'New Document',
+      'Could not save',
+    ]);
+  });
+
+  it('every message key is used somewhere in src/ (written out, not built)', () => {
+    const sources: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) {
+          if (p === path.join(root, 'i18n', 'en') || p === path.join(root, 'i18n', 'ko')) continue;
+          walk(p);
+        } else if (/\.(ts|tsx)$/.test(e.name) && !/i18n[\\/](messages|ko)\.ts$/.test(p))
+          sources.push(fs.readFileSync(p, 'utf8'));
+      }
+    };
+    walk(root);
+    const all = sources.join('\n');
+    const unused = Object.keys(en).filter(
+      (key) => !all.includes(`'${key}'`) && !all.includes(`"${key}"`),
+    );
+    expect(unused).toEqual([]);
+  });
+
+  it('the Korean table is not in the main bundle: only loaded on demand', () => {
+    for (const file of ['i18n/translate.ts', 'i18n/i18n.ts', 'i18n/messages.ts', 'main.tsx']) {
+      const text = fs.readFileSync(path.join(root, file), 'utf8');
+      expect(text, file).not.toMatch(/import\s+[^(]*from\s+'\.\/ko'|from\s+'\.\/i18n\/ko'/);
+    }
   });
 });
 

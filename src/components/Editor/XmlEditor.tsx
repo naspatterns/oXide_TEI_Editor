@@ -40,9 +40,12 @@ function getThemeSnapshot() {
 }
 import { QuickTagMenu } from './QuickTagMenu';
 import { EDITOR_BASIC_SETUP } from './editorSetup';
+import { useLocale, useT } from '../../i18n/i18n';
 import './XmlEditor.css';
 
 export function XmlEditor() {
+  const t = useT();
+  const locale = useLocale();
   const {
     multiTabState,
     getActiveDocument,
@@ -363,9 +366,19 @@ export function XmlEditor() {
       isDarkMode,
       schematron,
       { references: referenceChecks },
-      { readOnly },
+      // v0.10.1: CodeMirror's words and the lint tooltips follow the UI language.
+      { readOnly, locale },
     );
-  }, [schema, handleLintResult, isDarkMode, schematron, xpath2Failed, referenceChecks, readOnly]);
+  }, [
+    schema,
+    handleLintResult,
+    isDarkMode,
+    schematron,
+    xpath2Failed,
+    referenceChecks,
+    readOnly,
+    locale,
+  ]);
 
   // ═══════════════════════════════════════════════════════════════════════════
   // Scrollbar 에러 마커 동적 업데이트
@@ -494,22 +507,20 @@ export function XmlEditor() {
       >
         <div className="empty-state">
           <div className="empty-icon">📄</div>
-          <p>No document open</p>
+          <p>{t('panels.editor.empty')}</p>
           <p className="empty-hint">
-            Press Ctrl+N to create a new document
+            {t('panels.editor.hintNew')}
             <br />
-            or Ctrl+O to open a file
+            {t('panels.editor.hintOpen')}
             <br />
-            or drag XML files here
+            {t('panels.editor.hintDrag')}
           </p>
         </div>
         {isDragOver && (
           <div className="drop-overlay">
             <div className="drop-overlay-content">
               <span className="drop-icon">📄</span>
-              <span className="drop-text">
-                Drop an XML file to open it — or a .rng schema to use it
-              </span>
+              <span className="drop-text">{t('panels.editor.drop')}</span>
             </div>
           </div>
         )}
@@ -550,9 +561,7 @@ export function XmlEditor() {
         <div className="drop-overlay">
           <div className="drop-overlay-content">
             <span className="drop-icon">📄</span>
-            <span className="drop-text">
-              Drop an XML file to open it — or a .rng schema to use it
-            </span>
+            <span className="drop-text">{t('panels.editor.drop')}</span>
           </div>
         </div>
       )}

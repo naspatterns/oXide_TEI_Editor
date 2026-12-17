@@ -68,7 +68,7 @@ export const ChatInput = memo(function ChatInput({
         className="chat-send-button"
         onClick={handleSubmit}
         disabled={disabled || !value.trim()}
-        title="Send message (Enter)"
+        title={t('files.ai.send')}
       >
         ➤
       </button>

@@ -14,6 +14,7 @@
  */
 import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
+import { useT } from '../../i18n/i18n';
 import {
   CHARACTER_GROUPS,
   CHARACTERS,
@@ -26,6 +27,34 @@ import {
 } from './characterTable';
 import './InsertDialogs.css';
 
+type T = ReturnType<typeof useT>;
+
+/** A group's name in the UI language (the table keeps the English name). */
+function groupLabel(group: CharacterGroup, t: T): string {
+  switch (group) {
+    case 'Indic transliteration':
+      return t('files.charGroup.indicTransliteration');
+    case 'Semitic transliteration':
+      return t('files.charGroup.semiticTransliteration');
+    case 'Latin letters':
+      return t('files.charGroup.latinLetters');
+    case 'Combining marks':
+      return t('files.charGroup.combiningMarks');
+    case 'Punctuation':
+      return t('files.charGroup.punctuation');
+    case 'Editorial signs':
+      return t('files.charGroup.editorialSigns');
+    case 'Spaces and joiners':
+      return t('files.charGroup.spacesAndJoiners');
+    case 'Indic punctuation':
+      return t('files.charGroup.indicPunctuation');
+    case 'East Asian punctuation':
+      return t('files.charGroup.eastAsianPunctuation');
+    case 'Greek':
+      return t('files.charGroup.greek');
+  }
+}
+
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -36,6 +65,7 @@ interface Props {
 const PAGE = 8;
 
 export default function CharacterPalette({ open, onClose, onInsert }: Props) {
+  const t = useT();
   const dialogRef = useDialogFocus(open, onClose);
   const titleId = useId();
   const listId = useId();
@@ -115,7 +145,7 @@ export default function CharacterPalette({ open, onClose, onInsert }: Props) {
         data-testid="character-palette"
       >
         <h2 id={titleId} className="dialog-title">
-          Insert special character
+          {t('files.palette.title')}
         </h2>
         <div className="insert-dialog-controls">
           <input
@@ -123,8 +153,8 @@ export default function CharacterPalette({ open, onClose, onInsert }: Props) {
             className="insert-dialog-search"
             data-autofocus
             value={query}
-            placeholder="Search: macron, dot below, U+0101…"
-            aria-label="Search characters by name or code point"
+            placeholder={t('files.palette.searchPlaceholder')}
+            aria-label={t('files.palette.searchLabel')}
             role="combobox"
             aria-expanded="true"
             aria-controls={listId}
@@ -138,17 +168,17 @@ export default function CharacterPalette({ open, onClose, onInsert }: Props) {
           />
           <select
             className="insert-dialog-select"
-            aria-label="Character group"
+            aria-label={t('files.palette.groupLabel')}
             value={group}
             onChange={(e) => {
               setGroup(e.target.value as CharacterGroup | '');
               setActive(0);
             }}
           >
-            <option value="">All groups</option>
+            <option value="">{t('files.palette.allGroups')}</option>
             {CHARACTER_GROUPS.map((g) => (
               <option key={g} value={g}>
-                {g}
+                {groupLabel(g, t)}
               </option>
             ))}
           </select>
@@ -159,9 +189,14 @@ export default function CharacterPalette({ open, onClose, onInsert }: Props) {
             checked={asReference}
             onChange={(e) => setAsReference(e.target.checked)}
           />{' '}
-          Insert as a character reference (&amp;#x…;)
+          {t('files.palette.asReference')}
         </label>
-        <ul id={listId} className="insert-dialog-list" role="listbox" aria-label="Characters">
+        <ul
+          id={listId}
+          className="insert-dialog-list"
+          role="listbox"
+          aria-label={t('files.palette.listLabel')}
+        >
           {results.map((entry, i) => (
             <li
               key={`${entry.group}:${entry.char}`}
@@ -182,22 +217,21 @@ export default function CharacterPalette({ open, onClose, onInsert }: Props) {
               <span className="insert-dialog-item-text">
                 <span className="insert-dialog-item-name">{entry.name}</span>
                 <span className="insert-dialog-item-meta">
-                  {codePoints(entry.char)} · {entry.group}
+                  {codePoints(entry.char)} · {groupLabel(entry.group, t)}
                 </span>
               </span>
             </li>
           ))}
         </ul>
         {results.length === 0 && (
-          <p className="insert-dialog-empty">No character matches “{query}”.</p>
+          <p className="insert-dialog-empty">{t('files.palette.noMatch', query)}</p>
         )}
         <p className="insert-dialog-hint" aria-live="polite">
-          {results.length} character{results.length === 1 ? '' : 's'} · ↑↓ to choose · Enter to
-          insert · Esc to close
+          {t('files.palette.hint', results.length)}
         </p>
         <div className="dialog-actions">
           <button type="button" onClick={onClose}>
-            Close
+            {t('files.insert.close')}
           </button>
           <button
             type="button"
@@ -205,7 +239,7 @@ export default function CharacterPalette({ open, onClose, onInsert }: Props) {
             disabled={results.length === 0}
             onClick={() => insert(results[current])}
           >
-            Insert
+            {t('files.insert.insert')}
           </button>
         </div>
       </div>
