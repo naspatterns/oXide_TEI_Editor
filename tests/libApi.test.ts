@@ -307,10 +307,14 @@ describe('validatePaths (disk)', () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'oxide-lib-'));
     fs.cpSync(path.join(FIX, 'rng-multi'), path.join(dir, 'schemas'), { recursive: true });
     fs.mkdirSync(path.join(dir, 'docs'));
-    const doc = read('rng-multi/docs/bad-type.xml').replace(
-      /^(<\?xml[^>]*\?>)?/,
-      `$1\n<?xml-model href="../schemas/poem.rng" schematypens="${RNG_NS}"?>`,
-    );
+    // LF first: a Windows checkout (core.autocrlf) hands the fixture over
+    // with CRLF, and the CRLF copy below would then get "\r\r\n".
+    const doc = read('rng-multi/docs/bad-type.xml')
+      .replace(/\r\n/g, '\n')
+      .replace(
+        /^(<\?xml[^>]*\?>)?/,
+        `$1\n<?xml-model href="../schemas/poem.rng" schematypens="${RNG_NS}"?>`,
+      );
     fs.writeFileSync(path.join(dir, 'docs/lf.xml'), doc);
     // Same document, CRLF + UTF-8 BOM, and UTF-16LE with BOM: same positions.
     fs.writeFileSync(
