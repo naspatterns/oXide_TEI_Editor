@@ -53,7 +53,10 @@ function run(...argv: string[]) {
   return { code: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 
-describe('built oxide-validate (child process)', () => {
+// Every test starts the built bin several times; each start loads jsdom and
+// compiles a grammar (~1 s on a laptop, several on a loaded CI runner under
+// coverage), so the default 5 s is not enough (it timed out on CI at v0.10.1).
+describe('built oxide-validate (child process)', { timeout: 120_000 }, () => {
   it('starts with a shebang and reports the package version', () => {
     expect(fs.readFileSync(bin, 'utf8').startsWith('#!/usr/bin/env node\n')).toBe(true);
     expect(run('--version')).toMatchObject({ code: 0, stdout: `${pkg.version}\n` });

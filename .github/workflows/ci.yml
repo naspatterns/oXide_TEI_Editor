@@ -150,12 +150,14 @@ jobs:
             check 1 --schema "$POEM" --format "$format" --output "$OUT/report.$format" 'tests/fixtures/rng-multi/docs/*.xml'
             test -s "$OUT/report.$format"
           done
-          node -e "const r=require(process.argv[1]); if (r.version!==1||r.summary.files!==7||r.summary.valid!==1) process.exit(1)" "$OUT/report.json"
-          node -e "const r=require(process.argv[1]); if (r.version!=='2.1.0'||!r.runs[0].results.length) process.exit(1)" "$OUT/report.sarif"
-          # Schematron fixtures: with includes, XPath 2.0.
-          check 0 --schematron tests/fixtures/schematron/include/rules.sch --min-level none tests/fixtures/schematron/include/valid.xml
-          check 1 --schematron tests/fixtures/schematron/include/rules.sch --min-level none tests/fixtures/schematron/include/invalid.xml
-          check 1 --schematron tests/fixtures/schematron/xpath2/rules.sch --min-level none tests/fixtures/schematron/xpath2/invalid.xml
+          # JSON.parse, not require(): require() treats an unknown extension
+          # (.sarif) as JavaScript.
+          node -e "const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if (r.version!==1||r.summary.files!==7||r.summary.valid!==1) process.exit(1)" "$OUT/report.json"
+          node -e "const r=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')); if (r.version!=='2.1.0'||!r.runs[0].results.length) process.exit(1)" "$OUT/report.sarif"
+          # Schematron through the built bin (includes, XPath 2.0) is covered by
+          # the vitest step below: the Schematron fixtures are not TEI, and a
+          # document that declares no schema is checked against TEI Lite, so
+          # they cannot be given to the CLI as they are.
           # A schema that is never fetched: no problem, but not fully checked.
           printf '<?xml-model href="https://example.org/x.rng" schematypens="http://relaxng.org/ns/structure/1.0"?>\r\n<doc/>\r\n' > "$OUT/remote.xml"
           check 3 "$OUT/remote.xml"
