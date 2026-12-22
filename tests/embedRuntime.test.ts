@@ -105,7 +105,7 @@ describe('loadHostDocumentWith', () => {
     const d = deps();
     await loadHostDocumentWith({ text: '<a/>', name: 'a.xml', schema: { builtin: 'tei_all' } }, d);
     expect(d.calls).toEqual(['clearSchematron', 'ensure', 'open', 'setSchema']);
-    expect(d.setDocumentSchemaId).toHaveBeenCalledWith('doc1', 'tei_all');
+    expect(d.setDocumentSchemaId).toHaveBeenCalledWith('doc1', 'tei_all', 'host');
   });
 
   it('RELAX NG text: compiled in memory, registered without a source (never stored)', async () => {

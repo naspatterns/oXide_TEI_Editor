@@ -52,7 +52,13 @@ import { matchAppShortcut, OPEN_PROBLEMS_EVENT, shortcutLabel } from './utils/ap
 import { openDialogCount } from './hooks/useDialogFocus';
 import { useT } from './i18n/i18n';
 import { insertCharacters, insertSnippet } from './utils/insertText';
-import { isEmbedMode, requestHostSave, storageAllowed } from './embed/embedMode';
+import {
+  getEmbedReadOnly,
+  isEmbedMode,
+  requestHostSave,
+  storageAllowed,
+  useEmbedChrome,
+} from './embed/embedMode';
 import { useLaunchHandling } from './launch/useLaunchHandling';
 import { LazyDialog } from './components/LazyDialog/LazyDialog';
 import { preloadable } from './components/LazyDialog/preloadable';
@@ -111,6 +117,8 @@ function EditorLayout() {
   const toast = useToast();
   const t = useT();
   const panelLabel = t('errorBoundary.panel');
+  // Parts of the frame an embedding page hides (v0.11.0; else all shown).
+  const chrome = useEmbedChrome();
   // v0.10.1: fetch the lazy dialogs' code once the app is idle (embed mode
   // has no Insert dialogs or palette worth the download).
   useEffect(() => (EMBED ? undefined : preloadLazyDialogs()), []);
@@ -344,7 +352,8 @@ function EditorLayout() {
           break;
         }
         case 'commandPalette':
-          setCommandPaletteOpen(true);
+          // Part of the menus: gone with them when an embedding page hides them.
+          if (chrome.menuBar) setCommandPaletteOpen(true);
           break;
         case 'toggleExplorer':
           handleToggleExplorer();
@@ -353,7 +362,7 @@ function EditorLayout() {
           window.dispatchEvent(new CustomEvent(OPEN_PROBLEMS_EVENT));
           break;
         case 'specialCharacters':
-          handleSpecialCharacters();
+          if (!getEmbedReadOnly()) handleSpecialCharacters();
           break;
       }
     },
@@ -368,6 +377,7 @@ function EditorLayout() {
       multiTabState.tabOrder,
       setActiveTab,
       handleSpecialCharacters,
+      chrome.menuBar,
     ],
   );
 
@@ -714,28 +724,31 @@ function EditorLayout() {
             </Suspense>
           ) : undefined
         }
+        showStatusBar={chrome.statusBar}
         toolbar={
-          <Toolbar
-            onNewDocument={handleNewDocument}
-            onNewEmptyTab={handleNewEmptyTab}
-            onOpenFile={handleOpenFile}
-            onSave={handleSave}
-            onSaveAs={handleSaveAs}
-            onCloseTab={handleCloseTab}
-            onUndo={handleUndo}
-            onRedo={handleRedo}
-            onFind={handleFind}
-            onReplace={handleReplace}
-            onToggleExplorer={handleToggleExplorer}
-            onToggleTheme={handleToggleTheme}
-            onCommandPalette={handleCommandPalette}
-            onKeyboardShortcuts={handleKeyboardShortcuts}
-            onReportProblem={handleReportProblem}
-            onAbout={handleAbout}
-            onSpecialCharacters={handleSpecialCharacters}
-            onSnippets={handleSnippets}
-            onCopyLink={handleCopyLink}
-          />
+          chrome.toolbar || chrome.menuBar ? (
+            <Toolbar
+              onNewDocument={handleNewDocument}
+              onNewEmptyTab={handleNewEmptyTab}
+              onOpenFile={handleOpenFile}
+              onSave={handleSave}
+              onSaveAs={handleSaveAs}
+              onCloseTab={handleCloseTab}
+              onUndo={handleUndo}
+              onRedo={handleRedo}
+              onFind={handleFind}
+              onReplace={handleReplace}
+              onToggleExplorer={handleToggleExplorer}
+              onToggleTheme={handleToggleTheme}
+              onCommandPalette={handleCommandPalette}
+              onKeyboardShortcuts={handleKeyboardShortcuts}
+              onReportProblem={handleReportProblem}
+              onAbout={handleAbout}
+              onSpecialCharacters={handleSpecialCharacters}
+              onSnippets={handleSnippets}
+              onCopyLink={handleCopyLink}
+            />
+          ) : null
         }
       >
         <MainLayout
@@ -743,7 +756,7 @@ function EditorLayout() {
           center={
             <div className="editor-container">
               {!EMBED && <EditorTabBar />}
-              <BreadcrumbBar />
+              {chrome.breadcrumb && <BreadcrumbBar />}
               <XmlEditor />
             </div>
           }
@@ -771,7 +784,7 @@ function EditorLayout() {
           showLeft={showExplorer}
           // Code view = editor only (v0.7.1: it used to keep the right panel —
           // and its Outline/Preview work — on screen).
-          showRight={state.viewMode !== 'editor'}
+          showRight={state.viewMode !== 'editor' && chrome.rightPanel}
         />
       </AppShell>
       <NewDocumentDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />

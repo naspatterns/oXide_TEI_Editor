@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="data:," />
+    <title>oXide validator in a web page</title>
+  </head>
+  <body>
+    <!-- The validator without the editor: dist-lib/browser.js (npm run build:lib). -->
+    <h1>Validate</h1>
+    <textarea id="xml" rows="20" cols="100" aria-label="XML"></textarea>
+    <p><button id="run">Validate</button> <output id="result"></output></p>
+    <pre id="problems"></pre>
+    <script type="module" src="./validate.js"></script>
+  </body>
+</html>

@@ -38,10 +38,16 @@ export function validationData(
   revision: string,
   errors: readonly ValidationError[],
   schema: SchemaInfo | null,
+  schemaSource?: ValidationData['schemaSource'],
 ): ValidationData {
   const wellFormed = isWellFormed(text);
   const level = checkingLevelForDiagnostics(schema, errors);
   const list = [...errors];
   const result = toResult(list, diagnosticSources(list, wellFormed), level, wellFormed);
-  return { revision, ...result, schemaId: schema?.id ?? null };
+  return {
+    revision,
+    ...result,
+    schemaId: schema?.id ?? null,
+    ...(schemaSource ? { schemaSource } : {}),
+  };
 }

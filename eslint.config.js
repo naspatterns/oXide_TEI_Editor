@@ -8,6 +8,7 @@ export default tseslint.config(
     ignores: [
       'dist',
       'dist-lib',
+      'dist-embed',
       'node_modules',
       'coverage',
       // Local agent scratch (git-ignored). Left-over worktrees under

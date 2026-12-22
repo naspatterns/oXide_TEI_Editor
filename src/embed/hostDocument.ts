@@ -74,6 +74,7 @@ export async function loadHostDocumentWith(
   // The host said this is the document — no "use as schema?" question.
   const id = deps.openFileAsTab(text, name, null, null);
   // No schema given: the document's own declaration (or TEI Lite) applies.
-  if (schemaId) deps.setDocumentSchemaId(id, schemaId);
+  // Given: it wins over the declaration, now and after every edit (v0.11.0).
+  if (schemaId) deps.setDocumentSchemaId(id, schemaId, 'host');
   return { id, schemaId };
 }

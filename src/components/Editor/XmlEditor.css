@@ -59,7 +59,7 @@
 }
 
 .xml-editor .cm-lineNumbers .cm-gutterElement {
-  color: var(--color-text-secondary);
+  color: var(--cm-line-number, var(--color-text-secondary));
   padding: 0 8px 0 4px;
   min-width: 32px;
   text-align: right;

@@ -1,0 +1,41 @@
+/* Highlights set by the embedding page (v0.11.0). The edge is there so that a
+   mark does not depend on telling two background colours apart. */
+.cm-editor .cm-line.oxide-hl-line {
+  background-color: var(--hl-bg);
+  box-shadow: inset 3px 0 0 var(--hl-edge);
+}
+.cm-editor .oxide-hl-mark {
+  background-color: var(--hl-bg);
+  border-bottom: 2px solid var(--hl-edge);
+}
+.cm-editor .oxide-hl-changed {
+  --hl-edge: var(--hl-changed);
+  --hl-bg: var(--hl-changed-bg);
+}
+.cm-editor .oxide-hl-added {
+  --hl-edge: var(--hl-added);
+  --hl-bg: var(--hl-added-bg);
+}
+.cm-editor .oxide-hl-removed {
+  --hl-edge: var(--hl-removed);
+  --hl-bg: var(--hl-removed-bg);
+}
+.cm-editor .oxide-hl-info {
+  --hl-edge: var(--hl-info);
+  --hl-bg: var(--hl-info-bg);
+}
+.cm-editor .oxide-hl-warning {
+  --hl-edge: var(--hl-warning);
+  --hl-bg: var(--hl-warning-bg);
+}
+.cm-editor .oxide-hl-current {
+  --hl-edge: var(--hl-current);
+  --hl-bg: var(--hl-current-bg);
+}
+
+/* CodeMirror draws the selection BEHIND the text lines: while something is
+   selected the marks are translucent, so the selection stays visible. */
+.cm-editor.has-selection .cm-line.oxide-hl-line,
+.cm-editor.has-selection .oxide-hl-mark {
+  background-color: color-mix(in srgb, var(--hl-bg) 45%, transparent);
+}

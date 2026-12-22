@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OxideEmbed, OxideEmbedError, oxideEmbedUrl, PROTOCOL } from '../src/embed/host';
+import {
+  OxideEmbed,
+  OxideEmbedError,
+  linkFontStylesheet,
+  oxideEmbedUrl,
+  PROTOCOL,
+} from '../src/embed/host';
 
 const APP = 'https://editor.example';
 
@@ -47,6 +53,56 @@ describe('oxideEmbedUrl', () => {
     expect(url.searchParams.get('view')).toBe('code');
     expect(url.searchParams.get('x')).toBe('1');
     expect(url.hash).toBe('');
+  });
+});
+
+describe('v0.11.0 helpers', () => {
+  it('start options go in the URL', () => {
+    const url = new URL(oxideEmbedUrl(`${APP}/x/index.html`, { mode: 'view', chrome: 'viewer' }));
+    expect(url.searchParams.get('mode')).toBe('view');
+    expect(url.searchParams.get('chrome')).toBe('viewer');
+  });
+
+  it('one typed method per call', async () => {
+    const f = frame();
+    const p = OxideEmbed.connect(f.iframe, { appOrigin: APP, retryMs: 1000 });
+    f.reply(ready);
+    const editor = await p;
+    f.sent.length = 0;
+    const calls = [
+      editor.getDocument(),
+      editor.reveal({ xmlId: 'p1', select: true }),
+      editor.reveal(4),
+      editor.setHighlights([{ style: 'changed', lines: [1] }], { append: true }),
+      editor.clearHighlights(),
+      editor.setMode('view', { unsaved: 'discard' }),
+      editor.setMode('edit'),
+      editor.setChrome({ preset: 'viewer' }),
+      editor.setTheme({ mode: 'dark' }),
+    ];
+    calls.forEach((c) => c.catch(() => {}));
+    expect(f.sent.map((s) => [s.message.method, s.message.params])).toEqual([
+      ['getDocument', {}],
+      ['reveal', { xmlId: 'p1', select: true }],
+      ['reveal', { line: 4 }],
+      ['setHighlights', { highlights: [{ style: 'changed', lines: [1] }], append: true }],
+      ['setHighlights', { highlights: [] }],
+      ['setMode', { mode: 'view', unsaved: 'discard' }],
+      ['setMode', { mode: 'edit' }],
+      ['setChrome', { preset: 'viewer' }],
+      ['setTheme', { mode: 'dark' }],
+    ]);
+    editor.dispose();
+  });
+
+  it('linkFontStylesheet: once, only into a frame the page may touch', () => {
+    const f = frame();
+    expect(linkFontStylesheet(f.iframe, '/fonts/fonts.css')).toBe(true);
+    expect(linkFontStylesheet(f.iframe, '/fonts/fonts.css')).toBe(true);
+    const links = f.iframe.contentDocument!.querySelectorAll('link');
+    expect([...links].map((l) => l.href)).toEqual([`${location.origin}/fonts/fonts.css`]);
+    Object.defineProperty(f.iframe, 'contentDocument', { get: () => null });
+    expect(linkFontStylesheet(f.iframe, '/fonts/fonts.css')).toBe(false);
   });
 });
 

@@ -6,11 +6,15 @@ Schematron rules. It then gets the text, change and validation events, and the
 user's saves. The two pages talk with `window.postMessage`.
 
 - Protocol name: `oxide-embed`
-- Protocol version: **1** (first shipped in oXide 0.10.0)
+- Protocol version: **1** (first shipped in oXide 0.10.0; methods, events and
+  fields marked _0.11.0_ were added in that release)
 - Host helper: `src/embed/host.ts`, built as `dist-lib/embed-host.js` with
-  types in `dist-lib/types/embed/host.d.ts`. It is typed, has no
-  dependencies, and is exported as `oxide-tei-editor/embed-host`.
-- Example host page: `examples/embed/` (used by the end-to-end tests)
+  its types in `dist-lib/embed-host.d.ts`. Each is one file without imports
+  that can be copied; the package exports them as
+  `oxide-tei-editor/embed-host`.
+- Example host pages: `examples/embed/` (used by the end-to-end tests)
+- Guide for embedding in a host app's own site:
+  [embedding-workbench.md](embedding-workbench.md)
 
 ## Quick start
 
@@ -31,7 +35,23 @@ user's saves. The two pages talk with `window.postMessage`.
 </script>
 ```
 
-`oxideEmbedUrl(appUrl, { lang, view })` builds the iframe URL.
+`oxideEmbedUrl(appUrl, { lang, view, mode, chrome })` builds the iframe URL.
+
+### A copy on your own site (0.11.0)
+
+`npm run build:embed` writes `dist-embed/`: the editor as static files for a
+host to copy into any sub-folder of its own site. Unlike the public site it
+
+- is always in embed mode, with or without `?embed=1`;
+- has no service worker, web-app manifest or icons;
+- makes no request to another origin: no Google Fonts (fonts come from the
+  host with `setTheme`, or from the system), and a stricter
+  Content-Security-Policy that also blocks web images in the preview;
+- consists of `.html`, `.js`, `.css` and `.txt` files with relative URLs.
+
+It is 33 files, 3.7 MB in all; `tests/embedBuild.test.ts` checks these rules.
+Same-origin embedding does not weaken storage isolation: the editor neither
+reads nor writes the host's `localStorage`, `sessionStorage` or IndexedDB.
 
 ## Embed mode
 
@@ -58,7 +78,8 @@ when the page loads. In embed mode:
   nothing is stored in the browser.
 
 The URL parameters `lang=en|ko` and `view=code|split|preview` apply in embed
-mode too. A document in the URL fragment (`#doc=…`) is ignored there, because
+mode too. Two more (0.11.0) decide what is shown before the first call:
+`mode=view` starts read-only, and `chrome=viewer` starts with the text alone. A document in the URL fragment (`#doc=…`) is ignored there, because
 the host supplies documents.
 
 ## Messages
@@ -79,7 +100,7 @@ Every message is a plain object with this envelope:
    that origin and answers with:
 
    ```ts
-   { type: 'ready', appVersion: '0.10.0', methods: [...], events: [...], limits: {...} }
+   { type: 'ready', appVersion: '0.11.0', methods: [...], events: [...], limits: {...} }
    ```
 
 3. If the `hello` names a version the editor does not support, the editor
@@ -113,10 +134,18 @@ Editor → host:
 | `load`          | `{ text, name?, schema?, schematron?, readOnly? }` | `{ revision, schemaId }`                  |
 | `getText`       | —                                                  | `{ text, revision, dirty }`               |
 | `getValidation` | —                                                  | validation data, or `null` while checking |
-| `reveal`        | `{ line, column? }` (1-based)                      | `{}`                                      |
+| `reveal`        | a place, see [below](#reveal)                      | `{ line, column, offset }` (0.11.0)       |
 | `setReadOnly`   | `{ readOnly: boolean }`                            | `{}`                                      |
 | `setLanguage`   | `{ locale: 'en' \| 'ko' }`                         | `{}`                                      |
-| `markSaved`     | `{ revision }` (from a `save` event)               | `{ dirty }`                               |
+| `markSaved`     | `{ revision }` (from `save` or `getDocument`)      | `{ dirty }`                               |
+| `getDocument`   | —                                                  | see [below](#viewing-and-editing-0110)    |
+| `setMode`       | `{ mode: 'view' \| 'edit', unsaved? }`             | `{ mode, dirty, revision, discarded }`    |
+| `setHighlights` | `{ highlights: [...], append? }`                   | `{ applied, ignored }`                    |
+| `setChrome`     | `{ preset?, toolbar?, menuBar?, … }`               | the state of every part                   |
+| `setTheme`      | `{ mode?, tokens?, fonts? }`                       | `{ mode, applied, ignored, lowContrast }` |
+
+The last five are new in 0.11.0. A host that must also work with 0.10 looks
+for them in `ready.methods`.
 
 The `load` parameters:
 
@@ -128,6 +157,10 @@ The `load` parameters:
   - `{ relaxng: { text, fileName?, companions?: [{ path, text }] } }`, where
     the companions are the other files of a schema that uses `include` or
     `externalRef`.
+
+  A supplied schema is used **whatever the document's `<?xml-model?>`
+  declares**, also after edits that change the declaration. The editor shows
+  it as supplied by the page and offers no schema controls (0.11.0).
 
   Without `schema`, the document's own `<?xml-model?>` declaration decides,
   and TEI Lite is used if there is none.
@@ -143,6 +176,10 @@ If the schema or the rules cannot be used, nothing changes and the answer is
 `schema-error` or `schematron-error`. Schemas and rules are kept in memory
 only.
 
+Loads run in the order they were sent. Requests about the document that are
+sent after a `load` are answered for the new document, so a host need not wait
+for the answer to `load` (0.11.0).
+
 `revision` identifies a text. It is a short hash of the content: equal texts
 have equal revisions.
 
@@ -154,9 +191,128 @@ Error codes:
 - `unsupported-version`
 - `schema-error`
 - `schematron-error`
-- `unknown-revision`: `markSaved` for a save that is not pending.
+- `unknown-revision`: `markSaved` for a text that was not handed over, was
+  already confirmed, or is older than the last 16.
 - `no-document`
+- `not-found`: `reveal` for an `xml:id` no element has (0.11.0).
 - `failed`: anything else.
+
+### Reveal
+
+`reveal` takes exactly one target:
+
+- `{ line, column? }`: 1-based. A line past the end means the last one.
+- `{ xmlId }` (0.11.0): the start tag of the element with this `xml:id`.
+- `{ range: { from, to } }` (0.11.0): a character range.
+
+Options (0.11.0): `select` selects the target (the rest of the line, the start
+tag, or the range) instead of only putting the caret there. `focus: false`
+leaves the keyboard focus where it is. The answer is the place the caret went
+to.
+
+**Offsets** count UTF-16 code units (JavaScript string indexes) from 0 in the
+text that `getText` and `getDocument` return, and the end of a range is
+exclusive. A text loaded with CRLF line ends keeps them until the first edit;
+from then on every line end is LF.
+
+### Viewing and editing (0.11.0)
+
+`setMode({ mode, unsaved })` switches between `view` (read-only) and `edit` at
+any time. `unsaved` says what happens to edits: `keep` (the default) leaves
+the text as it is, and `discard` puts the original back, meaning the text of
+the last `load`, or of the last save the host confirmed with `markSaved`.
+`setReadOnly` still works and is the same switch. The strip at the top shows
+the mode and whether there are edits.
+
+`getDocument` answers with
+
+```ts
+{
+  (text,
+    revision,
+    originalRevision, // fingerprint of the text the host loaded
+    changed, // the text differs from it (CRLF or LF does not matter)
+    dirty, // edits the host has not confirmed with markSaved
+    mode,
+    name);
+}
+```
+
+oXide never saves. A host with a button of its own takes the text with
+`getDocument`, stores it, and confirms it with `markSaved(revision)`, just as
+it does after a `save` event.
+
+### Highlights (0.11.0)
+
+```ts
+setHighlights({
+  highlights: [
+    { style: 'changed', lines: [12, 40] },
+    { style: 'info', lineRanges: [{ from: 50, to: 60 }] },
+    { style: 'warning', ranges: [{ from: 1200, to: 1210 }] },
+  ],
+});
+```
+
+- Styles: `changed`, `added`, `removed`, `info`, `warning`, `current`. Their
+  colours are theme tokens.
+- `lines` and `lineRanges` (1-based, both ends included) mark whole lines;
+  `ranges` mark characters.
+- Each call replaces all marks. `append: true` adds to them, and an empty list
+  clears them.
+- `applied` and `ignored` count the entries; those outside the text and empty
+  ranges are ignored.
+- `load` clears the marks. While the user types, they move with the text. When
+  edits are discarded, the marks of the original text come back.
+
+### Chrome (0.11.0)
+
+The parts are `toolbar`, `menuBar`, `statusBar`, `breadcrumb`, `rightPanel` and
+`banner`, each `true` or `false`; parts not named stay as they are. `preset` is
+applied first: `full` shows everything, `viewer` only the text and the line
+numbers. Example: `{ preset: 'viewer', statusBar: true }`.
+
+`banner` is the strip naming the page that controls the editor. Only a page of
+the **same origin** can hide it. For any other host it stays, and the answer
+says so.
+
+### Theme (0.11.0)
+
+```ts
+setTheme({
+  mode: 'dark',
+  tokens: { background: '#151d1a', text: '#e6ece8', primary: '#8fe0c2' },
+  fonts: { ui: ['Pretendard', 'system-ui'], code: ['ui-monospace', 'Menlo'] },
+});
+```
+
+- Each call describes the **whole** theme: a token that is not named goes back
+  to oXide's own colour for the mode. Without `mode`, the mode stays.
+- A colour is `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()`/`rgba()` or
+  `hsl()`/`hsla()` with plain numbers. Anything else is a `bad-request`: colour
+  names, `var()`, `calc()`, `url()`. The value is parsed to numbers and
+  written out again, so none of the host's text reaches a style sheet.
+- A font is a family name made of letters, digits, spaces, `-` and `_`. A web
+  font has to be loaded inside the iframe; a same-origin host can do that with
+  the helper's `linkFontStylesheet(iframe, href)`.
+- Unknown tokens are ignored and listed in `ignored`.
+- `lowContrast` lists the text/background pairs that this theme touches and
+  that fall below 4.5:1 (WCAG AA), as `{ foreground, background, ratio }`.
+  The theme is applied all the same.
+- After `setTheme`, the user's own light/dark switch is off.
+
+| token                                                                                                                   | colours                                                                                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `background`                                                                                                            | the text area, dialogs                                                                                                                                    |
+| `surface`                                                                                                               | toolbar, panels, status bar, line-number column                                                                                                           |
+| `text`, `textSecondary`                                                                                                 | text and secondary text; hover shades and the active line are derived from `text`                                                                         |
+| `border`                                                                                                                | lines between areas                                                                                                                                       |
+| `primary`, `primaryHover`, `onPrimary`                                                                                  | buttons and accents, and the text on them; without `onPrimary`, black or white is chosen by contrast; focus ring and selection are derived from `primary` |
+| `error`, `warning`, `success`                                                                                           | messages and marks                                                                                                                                        |
+| `cursor`, `selection`, `activeLine`, `lineNumber`                                                                       | the text area                                                                                                                                             |
+| `syntaxTag`, `syntaxAttribute`, `syntaxValue`, `syntaxComment`, `syntaxBracket`                                         | the XML colours                                                                                                                                           |
+| `changed`, `added`, `removed`, `info`, `current`                                                                        | the edge of a highlight (for the style `warning`: the token `warning`)                                                                                    |
+| `changedBackground`, `addedBackground`, `removedBackground`, `infoBackground`, `warningBackground`, `currentBackground` | the background of a highlight                                                                                                                             |
 
 ### Events
 
@@ -172,6 +328,23 @@ Editor → host:
 | `dirty`      | `{ dirty, revision }`               | the unsaved-changes flag flipped                           |
 | `validation` | validation data                     | a check of the current text finished (debounced, 300 ms)   |
 | `save`       | `{ revision, text, name }`          | the user pressed Save; store `text`, then call `markSaved` |
+| `cursor`     | a place, see below (0.11.0)         | the caret or the selection moved (debounced, 150 ms)       |
+| `click`      | a place + `highlights` (0.11.0)     | a plain click in the text, not a drag that selected        |
+
+The data of `cursor` and `click`:
+
+```ts
+{
+  revision,                   // the text the numbers are for
+  line, column, offset,       // 1-based, 1-based, 0-based
+  selection: { from, to },    // offsets; from === to: nothing selected
+  element: { name, xmlId },   // the innermost element, or null outside the root
+  path: [{ name, xmlId }, …], // from the root down to `element`
+  highlights: ['changed', …], // click only: the marks at this place
+}
+```
+
+`xmlId` is `null` for an element without `xml:id`.
 
 `markSaved(revision)` marks the document clean only if its text is still the
 one that was saved. If the user typed on in the meantime, it stays dirty, and
@@ -185,6 +358,7 @@ This has the same shape as a document in the `oxide-validate` JSON report
 ```ts
 {
   revision, schemaId,
+  schemaSource,     // 0.11.0: 'host' | 'declared' | 'default' | 'user'
   valid,            // no problem AND checked at the full level
   wellFormed,
   checkingLevel,    // 'full' | 'limited' | 'basic' | 'none'
@@ -211,6 +385,13 @@ Requests over a limit are answered with `too-large`; nothing is loaded. The
 | `maxFiles`              | 256 companion or included files                   |
 | `maxPathChars`          | 1,024                                             |
 | `maxLine` / `maxColumn` | 10,000,000 / 1,000,000                            |
+| `maxIdChars`            | 1,024 (`reveal` by `xml:id`)                      |
+| `maxHighlightSets`      | 64 entries in one `setHighlights`                 |
+| `maxHighlightItems`     | 20,000 lines and ranges, appended ones included   |
+| `maxThemeTokens`        | 64                                                |
+| `maxTokenNameChars`     | 64                                                |
+| `maxFontFamilies`       | 8 in each list                                    |
+| `maxFontNameChars`      | 64                                                |
 
 A `markSaved` revision is at most 64 characters.
 
@@ -247,6 +428,9 @@ and the test that covers it.
 | 10  | URL parameters are read from fixed lists and number ranges. Unknown parameters are ignored. No parameter is used as a URL, as HTML or as code.                                                                                    | `launch.test.ts` "parseLaunchParams…"; e2e "parameters: language (not remembered), view, place; junk ignored"                                                                                                                                                                                                   |
 | 11  | Files from the OS go through the normal open path: deduplication, the "use as schema?" question, saving in place. Directories are skipped, at most 50 files are opened per launch, and browsers without `launchQueue` do nothing. | `launch.test.ts` "files from the OS…"; e2e "launched files open through the normal open path…" (a fake `launchQueue` with real OPFS handles)                                                                                                                                                                    |
 | 12  | Names that come from outside are shown as text, with no path parts and no control, bidirectional or zero-width characters.                                                                                                        | `launch.test.ts` "safeDocumentName…", "the name is sanitised…"                                                                                                                                                                                                                                                  |
+| 13  | A theme cannot carry CSS: colours and font names pass a strict whitelist and are written out again from parsed values (0.11.0).                                                                                                   | `tests/embedTheme.test.ts`; `embedProtocol.test.ts` (the 0.11.0 cases)                                                                                                                                                                                                                                          |
+| 14  | A host on another origin cannot hide the strip that names it (0.11.0).                                                                                                                                                            | `embedController.test.tsx` "setChrome…", "bannerMayBeHidden…"; e2e `workbenchEmbed.spec.ts` "chrome: each part by itself…", from a second origin                                                                                                                                                                |
+| 15  | An editor of the host's own origin leaves the host's storage alone (0.11.0).                                                                                                                                                      | e2e `workbenchEmbed.spec.ts` "a same-origin editor neither reads nor writes the host page’s storage" (counts every storage call in the frame)                                                                                                                                                                   |
 
 Not defended:
 

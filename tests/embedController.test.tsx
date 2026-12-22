@@ -5,6 +5,8 @@
  * e2e/embedding.spec.ts.
  */
 import { act, render, screen } from '@testing-library/react';
+import { EditorState } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OpenDocument } from '../src/types/workspace';
 
@@ -15,6 +17,7 @@ const state = vi.hoisted(() => ({
   requestReveal: vi.fn(),
   applySaveResult: vi.fn(),
   loadHostDocument: vi.fn(),
+  resetTabContent: vi.fn(),
   toast: { info: vi.fn(), warning: vi.fn(), error: vi.fn(), success: vi.fn() },
 }));
 
@@ -24,6 +27,7 @@ vi.mock('../src/store/useEditor', () => ({
     closeTab: state.closeTab,
     requestReveal: state.requestReveal,
     applySaveResult: state.applySaveResult,
+    resetTabContent: state.resetTabContent,
   }),
 }));
 vi.mock('../src/hooks/useActiveSchema', () => ({ useActiveSchema: () => ({ id: 'tei_lite' }) }));
@@ -36,10 +40,19 @@ vi.mock('../src/components/SchemaIntake/useSchemaIntake', async (orig) => ({
 import EmbedController, { EVENT_DEBOUNCE_MS } from '../src/embed/EmbedController';
 import { HostLoadError } from '../src/components/SchemaIntake/useSchemaIntake';
 import {
+  FULL_CHROME,
+  VIEWER_CHROME,
+  bannerMayBeHidden,
+  editorKeyOf,
+  getEmbedChrome,
   getEmbedReadOnly,
   notifyLintResult,
   requestHostSave,
+  setEmbedChrome,
   setEmbedReadOnly,
+  setHostThemed,
+  useEmbedEditorExtension,
+  type EditorExtensionFactory,
 } from '../src/embed/embedMode';
 import { PROTOCOL } from '../src/embed/protocol';
 import { contentFingerprint } from '../src/utils/contentFingerprint';
@@ -83,8 +96,31 @@ function doc(
     isDirty: false,
     errors: [],
     isValidating: false,
+    documentVersion: 0,
     ...extra,
   };
+}
+
+// jsdom has no layout; CodeMirror measures after scrolling.
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+
+const views: EditorView[] = [];
+/** Shows the active document in a real editor, as XmlEditor does. */
+function showEditor() {
+  let factory: EditorExtensionFactory | null = null;
+  const Probe = () => ((factory = useEmbedEditorExtension()), null);
+  const probe = render(<Probe />);
+  const active = state.docs.find((d) => d.id === state.active) as OpenDocument;
+  const view = new EditorView({
+    state: EditorState.create({
+      doc: active.content,
+      extensions: [factory!(editorKeyOf(active))],
+    }),
+    parent: document.body,
+  });
+  probe.unmount();
+  views.push(view);
+  return view;
 }
 
 beforeEach(() => {
@@ -105,6 +141,7 @@ beforeEach(() => {
     state.requestReveal,
     state.applySaveResult,
     state.loadHostDocument,
+    state.resetTabContent,
   ])
     f.mockReset();
   Object.values(state.toast).forEach((f) => f.mockReset());
@@ -116,6 +153,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
   setEmbedReadOnly(false);
+  setEmbedChrome(FULL_CHROME);
+  setHostThemed(false);
+  views.splice(0).forEach((view) => view.destroy());
   setLocale('en');
   document.body.innerHTML = '';
 });
@@ -289,5 +329,333 @@ describe('EmbedController', () => {
     fromHost(req(1, 'getText'), 'https://evil.example');
     await flush();
     expect(responses().size).toBe(0);
+  });
+});
+
+// ─── v0.11.0 ───
+
+const TEXT = '<a xml:id="r">\n<b>one</b>\n</a>';
+
+describe('EmbedController: viewing, marking, modes and theme', () => {
+  /** Connect and load `text` as document d1. */
+  async function loaded(text = TEXT, extra: Partial<OpenDocument> = {}) {
+    state.loadHostDocument.mockResolvedValue({ id: 'd1', schemaId: 'custom_x' });
+    state.docs = [doc('d1', text, extra)];
+    const ui = render(<EmbedController />);
+    const rerender = () => ui.rerender(<EmbedController />);
+    fromHost({ protocol: PROTOCOL, version: 1, type: 'hello' });
+    fromHost(req(1, 'load', { text }));
+    await flush();
+    expect(responses().get(1)).toMatchObject({ ok: true });
+    return { rerender };
+  }
+  let nextId = 100;
+  async function call(method: string, params?: unknown) {
+    const id = nextId++;
+    fromHost(req(id, method, params));
+    for (let i = 0; i < 100 && !responses().has(id); i++)
+      await act(async () => await new Promise((r) => setTimeout(r, i ? 5 : 0)));
+    const r = responses().get(id) as
+      | { ok: boolean; result: Record<string, unknown>; error?: { code: string } }
+      | undefined;
+    return r?.ok ? r.result : (r?.error?.code ?? 'no answer');
+  }
+
+  it('getDocument: the edited text against the text that was loaded', async () => {
+    const { rerender } = await loaded('<a>\r\n</a>');
+    const originalRevision = contentFingerprint('<a>\r\n</a>');
+    expect(await call('getDocument')).toEqual({
+      text: '<a>\r\n</a>',
+      revision: originalRevision,
+      originalRevision,
+      changed: false,
+      dirty: false,
+      mode: 'edit',
+      name: 'd1.xml',
+    });
+    // Only the line ends differ (the editor writes LF): not a change.
+    state.docs = [doc('d1', '<a>\n</a>', { isDirty: true })];
+    rerender();
+    expect(await call('getDocument')).toMatchObject({ changed: false, dirty: true });
+    state.docs = [doc('d1', '<a>x\n</a>', { isDirty: true })];
+    rerender();
+    expect(await call('getDocument')).toMatchObject({
+      text: '<a>x\n</a>',
+      revision: contentFingerprint('<a>x\n</a>'),
+      originalRevision,
+      changed: true,
+    });
+  });
+
+  it('getDocument before any load: no-document', async () => {
+    render(<EmbedController />);
+    fromHost({ protocol: PROTOCOL, version: 1, type: 'hello' });
+    expect(await call('getDocument')).toBe('no-document');
+  });
+
+  it('requests sent right after load wait for the loaded document', async () => {
+    let open: (v: unknown) => void = () => {};
+    state.loadHostDocument.mockReturnValue(new Promise((r) => (open = r)));
+    const { rerender } = render(<EmbedController />);
+    fromHost({ protocol: PROTOCOL, version: 1, type: 'hello' });
+    fromHost(req(1, 'load', { text: '<new/>' }));
+    fromHost(req(2, 'getText'));
+    await flush();
+    expect(responses().size).toBe(0);
+    open({ id: 'd2', schemaId: null });
+    await flush();
+    expect(responses().has(1)).toBe(true);
+    expect(responses().has(2)).toBe(false); // d1 is still the one on screen
+    state.docs = [doc('d2', '<new/>')];
+    state.active = 'd2';
+    rerender(<EmbedController />);
+    await act(async () => await new Promise((r) => setTimeout(r, 40)));
+    expect(responses().get(2)).toMatchObject({ result: { text: '<new/>' } });
+  });
+
+  it('two loads run in the order they were sent', async () => {
+    const order: string[] = [];
+    state.loadHostDocument.mockImplementation(async ({ text }: { text: string }) => {
+      order.push(`start ${text}`);
+      await new Promise((r) => setTimeout(r, text === '<a/>' ? 20 : 0));
+      order.push(`end ${text}`);
+      return { id: 'd1', schemaId: null };
+    });
+    render(<EmbedController />);
+    fromHost({ protocol: PROTOCOL, version: 1, type: 'hello' });
+    fromHost(req(1, 'load', { text: '<a/>' }));
+    fromHost(req(2, 'load', { text: '<b/>' }));
+    await act(async () => await new Promise((r) => setTimeout(r, 60)));
+    expect(order).toEqual(['start <a/>', 'end <a/>', 'start <b/>', 'end <b/>']);
+    expect(await call('getDocument')).toMatchObject({
+      originalRevision: contentFingerprint('<b/>'),
+    });
+  });
+
+  it('setMode: view ↔ edit; keep leaves the edits', async () => {
+    await loaded(TEXT, { isDirty: true });
+    expect(await call('setMode', { mode: 'view' })).toEqual({
+      mode: 'view',
+      dirty: true,
+      revision: contentFingerprint(TEXT),
+      discarded: false,
+    });
+    expect(getEmbedReadOnly()).toBe(true);
+    expect(state.resetTabContent).not.toHaveBeenCalled();
+    expect(screen.getByTestId('embed-read-only')).toBeInTheDocument();
+    expect(await call('setMode', { mode: 'edit' })).toMatchObject({ mode: 'edit' });
+    expect(getEmbedReadOnly()).toBe(false);
+    expect(screen.queryByTestId('embed-read-only')).toBeNull();
+    expect(screen.getByTestId('embed-editing')).toHaveAttribute('data-dirty', 'true');
+  });
+
+  it('setMode discard: the loaded text comes back; after markSaved, the saved one', async () => {
+    const { rerender } = await loaded(TEXT);
+    state.resetTabContent.mockImplementation((id: string, content: string) => {
+      const version = (state.docs[0]!.documentVersion ?? 0) + 1;
+      state.docs = [doc(id, content, { documentVersion: version })];
+      rerender();
+    });
+    // Nothing to discard.
+    expect(await call('setMode', { mode: 'view', unsaved: 'discard' })).toMatchObject({
+      discarded: false,
+    });
+    const edit = (content: string) => {
+      state.docs = [doc('d1', content, { ...state.docs[0], content, isDirty: true })];
+      rerender();
+    };
+    edit('<edited/>');
+    expect(await call('setMode', { mode: 'view', unsaved: 'discard' })).toEqual({
+      mode: 'view',
+      dirty: false,
+      revision: contentFingerprint(TEXT),
+      discarded: true,
+    });
+    expect(state.resetTabContent).toHaveBeenLastCalledWith('d1', TEXT);
+
+    edit('<saved/>');
+    act(() => void requestHostSave());
+    await call('markSaved', { revision: contentFingerprint('<saved/>') });
+    edit('<more/>');
+    await call('setMode', { mode: 'edit', unsaved: 'discard' });
+    expect(state.resetTabContent).toHaveBeenLastCalledWith('d1', '<saved/>');
+    // The host still learns what it loaded originally.
+    expect(await call('getDocument')).toMatchObject({
+      originalRevision: contentFingerprint(TEXT),
+      changed: true,
+    });
+  });
+
+  it('markSaved confirms a text the host took with getDocument', async () => {
+    const { rerender } = await loaded(TEXT);
+    state.docs = [doc('d1', '<took/>', { isDirty: true })];
+    rerender();
+    const { revision } = (await call('getDocument')) as { revision: string };
+    state.docs = [doc('d1', '<took/> ', { isDirty: true })]; // typed on meanwhile
+    rerender();
+    expect(await call('markSaved', { revision })).toEqual({ dirty: true });
+    expect(state.applySaveResult).toHaveBeenLastCalledWith(
+      'd1',
+      expect.objectContaining({ savedContent: '<took/>', fileHandle: null }),
+    );
+    // Discard now goes back to what the host has.
+    state.resetTabContent.mockImplementation((id: string, content: string) => {
+      state.docs = [doc(id, content, { documentVersion: 1 })];
+      rerender();
+    });
+    await call('setMode', { mode: 'view', unsaved: 'discard' });
+    expect(state.resetTabContent).toHaveBeenLastCalledWith('d1', '<took/>');
+    expect(await call('markSaved', { revision: 'never-given' })).toBe('unknown-revision');
+  });
+
+  it('looking at the text often does not push out a save that is still open', async () => {
+    const { rerender } = await loaded('<saved/>');
+    act(() => void requestHostSave());
+    for (let i = 0; i < 20; i++) {
+      state.docs = [doc('d1', `<n i="${i}"/>`, { isDirty: true })];
+      rerender();
+      await call('getDocument');
+    }
+    expect(await call('markSaved', { revision: contentFingerprint('<saved/>') })).toEqual({
+      dirty: true,
+    });
+    // Texts are not kept for ever: the last 16 can be confirmed.
+    const taken = (i: number) =>
+      call('markSaved', { revision: contentFingerprint(`<n i="${i}"/>`) });
+    expect(await taken(3)).toBe('unknown-revision');
+    expect(await taken(4)).toEqual({ dirty: true });
+  });
+
+  it('setHighlights / reveal by id and range act on the shown text', async () => {
+    await loaded();
+    const view = showEditor();
+    expect(
+      await call('setHighlights', { highlights: [{ style: 'changed', lines: [2, 50] }] }),
+    ).toEqual({ applied: 1, ignored: 1 });
+    expect(view.dom.querySelectorAll('.oxide-hl-changed')).toHaveLength(1);
+    await call('setHighlights', { highlights: [{ style: 'info', lines: [1] }], append: true });
+    expect(view.dom.querySelectorAll('.oxide-hl-line')).toHaveLength(2);
+
+    expect(await call('reveal', { xmlId: 'r', select: true })).toEqual({
+      line: 1,
+      column: 1,
+      offset: 0,
+    });
+    expect(view.state.selection.main.to).toBe('<a xml:id="r">'.length);
+    expect(await call('reveal', { xmlId: 'nope' })).toBe('not-found');
+    expect(await call('reveal', { range: { from: 18, to: 21 } })).toMatchObject({ line: 2 });
+    expect(state.requestReveal).not.toHaveBeenCalled();
+    // A plain line takes the same way as in v0.10.0, and now says where it went.
+    expect(await call('reveal', { line: 2, column: 4 })).toEqual({
+      line: 2,
+      column: 4,
+      offset: 18,
+    });
+    expect(state.requestReveal).toHaveBeenCalledWith({ docId: 'd1' }, 2, 4);
+  });
+
+  it('a new load forgets the marks of the old text', async () => {
+    const { rerender } = await loaded();
+    showEditor();
+    await call('setHighlights', { highlights: [{ style: 'changed', lines: [1] }] });
+    fromHost(req(2, 'load', { text: TEXT }));
+    await flush();
+    state.docs = [doc('d1', TEXT, { documentVersion: 7 })];
+    rerender();
+    const view = showEditor();
+    await flush();
+    expect(view.dom.querySelectorAll('.oxide-hl-line')).toHaveLength(0);
+  });
+
+  it('cursor and click events, for the shown document only', async () => {
+    await loaded();
+    const view = showEditor();
+    await flush();
+    vi.useFakeTimers();
+    const move = (anchor: number) => {
+      view.dispatch({ selection: { anchor } });
+      act(() => vi.advanceTimersByTime(500));
+    };
+    move(18);
+    expect(events('cursor')).toEqual([
+      expect.objectContaining({
+        line: 2,
+        column: 4,
+        offset: 18,
+        element: { name: 'b', xmlId: null },
+        path: [
+          { name: 'a', xmlId: 'r' },
+          { name: 'b', xmlId: null },
+        ],
+      }),
+    ]);
+    move(18); // nothing moved
+    expect(events('cursor')).toHaveLength(1);
+    vi.spyOn(view, 'posAtCoords').mockReturnValue(3 as never);
+    view.contentDOM.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(events('click')).toEqual([
+      expect.objectContaining({ offset: 3, highlights: [], element: { name: 'a', xmlId: 'r' } }),
+    ]);
+    state.active = 'other';
+    state.docs = [...state.docs, doc('other', '<o/>')];
+    act(() => setLocale('ko')); // re-renders the controller
+    move(1);
+    expect(events('cursor')).toHaveLength(1);
+    for (const s of sent) expect(s.origin).toBe(HOST);
+  });
+
+  it('setChrome: presets, single parts; another origin cannot hide the strip', async () => {
+    await loaded();
+    // The test's parent is about:blank: another origin than this page.
+    expect(await call('setChrome', { preset: 'viewer', statusBar: true })).toEqual({
+      ...VIEWER_CHROME,
+      statusBar: true,
+      banner: true,
+    });
+    expect(getEmbedChrome().toolbar).toBe(false);
+    expect(await call('setChrome', { banner: false, breadcrumb: true })).toEqual({
+      ...VIEWER_CHROME,
+      statusBar: true,
+      breadcrumb: true,
+      banner: true,
+    });
+    expect(screen.getByTestId('embed-banner')).toBeInTheDocument();
+    expect(await call('setChrome', { preset: 'full', toolbar: false })).toEqual({
+      ...FULL_CHROME,
+      toolbar: false,
+    });
+  });
+
+  it('bannerMayBeHidden: only for a parent of the same origin', () => {
+    const win = (origin: string, parent?: unknown) => {
+      const w = { location: { origin }, parent } as unknown as Window;
+      if (!parent) (w as { parent: Window }).parent = w;
+      return w;
+    };
+    expect(bannerMayBeHidden(win('https://a', win('https://a')))).toBe(true);
+    expect(bannerMayBeHidden(win('https://a', win('https://b')))).toBe(false);
+    expect(bannerMayBeHidden(win('https://a'))).toBe(false); // not framed
+    const cross = {
+      get location() {
+        throw new DOMException('cross-origin', 'SecurityError');
+      },
+    };
+    expect(bannerMayBeHidden(win('https://a', cross))).toBe(false);
+  });
+
+  it('setTheme answers with what was applied', async () => {
+    await loaded();
+    expect(
+      await call('setTheme', { mode: 'dark', tokens: { text: '#eeeeee', glitter: '#fff' } }),
+    ).toEqual({ mode: 'dark', applied: ['text'], ignored: ['glitter'], lowContrast: [] });
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(await call('setTheme', { tokens: { text: 'url(x)' } })).toBe('bad-request');
+    await call('setTheme', { mode: 'light' });
+    expect(document.documentElement.style.getPropertyValue('--color-text')).toBe('');
+  });
+
+  it('validation says the schema came from the host', async () => {
+    await loaded(TEXT, { schemaSource: 'host' });
+    expect(await call('getValidation')).toMatchObject({ schemaSource: 'host' });
   });
 });

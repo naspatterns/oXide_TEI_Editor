@@ -1,7 +1,8 @@
 /**
  * Host helper for embedding the oXide TEI Editor (protocol version 1).
- * Dependency-free ES module: copy `dist-lib/embed-host.js` next to your page,
- * or `import { OxideEmbed } from 'oxide-tei-editor/embed-host'`.
+ * Dependency-free ES module: copy `dist-lib/embed-host.js` (and, for
+ * TypeScript, `dist-lib/embed-host.d.ts`) next to your page, or
+ * `import { OxideEmbed } from 'oxide-tei-editor/embed-host'`.
  *
  *   const iframe = document.querySelector('iframe');
  *   iframe.src = oxideEmbedUrl('https://naspatterns.github.io/oXide_TEI_Editor/');
@@ -30,21 +31,58 @@ import {
   type ResponseMessage,
   type EventMessage,
   type ErrorCode,
+  type RevealParams,
 } from './protocol';
 
 export * from './protocol';
 
-/** The iframe URL for embed mode (optionally with UI language / view). */
+/**
+ * The iframe URL for embed mode. The options only decide what is on screen
+ * before the host's first call (v0.11.0: `mode`, `chrome`).
+ */
 export function oxideEmbedUrl(
   appUrl: string,
-  options: { lang?: 'en' | 'ko'; view?: 'code' | 'split' | 'preview' } = {},
+  options: {
+    lang?: 'en' | 'ko';
+    view?: 'code' | 'split' | 'preview';
+    /** Start read-only (`setMode` switches later). */
+    mode?: 'view' | 'edit';
+    /** Start with the editor alone (`setChrome` changes it later). */
+    chrome?: 'full' | 'viewer';
+  } = {},
 ): string {
   const url = new URL(appUrl, typeof location !== 'undefined' ? location.href : undefined);
   url.searchParams.set('embed', '1');
   if (options.lang) url.searchParams.set('lang', options.lang);
   if (options.view) url.searchParams.set('view', options.view);
+  if (options.mode) url.searchParams.set('mode', options.mode);
+  if (options.chrome) url.searchParams.set('chrome', options.chrome);
   url.hash = '';
   return url.toString();
+}
+
+/**
+ * Use the host's own web fonts in a SAME-ORIGIN editor: a frame does not
+ * inherit the fonts of the page around it, so the style sheet with the
+ * `@font-face` rules is linked in the frame too. Then name the families with
+ * `setTheme({ fonts })`. Returns false where the browser does not let the
+ * host into the frame (another origin): only installed fonts work there.
+ */
+export function linkFontStylesheet(iframe: HTMLIFrameElement, href: string): boolean {
+  try {
+    const doc = iframe.contentDocument;
+    if (!doc?.head) return false;
+    const url = new URL(href, location.href).href;
+    for (const l of Array.from(doc.querySelectorAll('link[rel="stylesheet"]')))
+      if ((l as HTMLLinkElement).href === url) return true;
+    const link = doc.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = url;
+    doc.head.appendChild(link);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** A request the editor refused (`code` says why). */
@@ -185,8 +223,44 @@ export class OxideEmbed {
   getValidation() {
     return this.call('getValidation', {});
   }
-  reveal(line: number, column?: number) {
-    return this.call('reveal', column === undefined ? { line } : { line, column });
+  /** The text, whether it was edited, and which text was loaded (v0.11.0). */
+  getDocument() {
+    return this.call('getDocument', {});
+  }
+  /**
+   * Go to a line (and column), or — v0.11.0 — to `{ line, column }`,
+   * `{ xmlId }` or `{ range: { from, to } }`, with `select` / `focus`.
+   * Rejects with code `not-found` when no element has that xml:id.
+   */
+  reveal(target: number | RevealParams, column?: number) {
+    if (typeof target !== 'number') return this.call('reveal', target);
+    return this.call('reveal', column === undefined ? { line: target } : { line: target, column });
+  }
+  /** Mark lines / character ranges; replaces the marks unless `append` (v0.11.0). */
+  setHighlights(
+    highlights: MethodParams['setHighlights']['highlights'],
+    options: { append?: boolean } = {},
+  ) {
+    return this.call('setHighlights', { highlights, ...options });
+  }
+  clearHighlights() {
+    return this.call('setHighlights', { highlights: [] });
+  }
+  /**
+   * Switch between viewing and editing at any time (v0.11.0). `unsaved` says
+   * what happens to edits the host has not saved: `keep` (default) or
+   * `discard` (back to the loaded text).
+   */
+  setMode(mode: MethodParams['setMode']['mode'], options: { unsaved?: 'keep' | 'discard' } = {}) {
+    return this.call('setMode', { mode, ...options });
+  }
+  /** Show or hide parts of the editor's frame (v0.11.0). */
+  setChrome(params: MethodParams['setChrome']) {
+    return this.call('setChrome', params);
+  }
+  /** Light/dark, colour tokens and fonts; replaces the previous theme (v0.11.0). */
+  setTheme(params: MethodParams['setTheme']) {
+    return this.call('setTheme', params);
   }
   setReadOnly(readOnly: boolean) {
     return this.call('setReadOnly', { readOnly });

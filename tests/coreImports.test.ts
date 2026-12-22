@@ -64,6 +64,7 @@ describe('core import graph', () => {
     'src/core/corpus.ts',
     'src/lib/index.ts',
     'src/lib/cli.ts',
+    'src/lib/browser.ts',
   ]) {
     it(`${entry} reaches no UI module`, () => {
       const { files, packages, unresolved } = graph(path.join(ROOT, entry));
@@ -85,8 +86,11 @@ describe('core import graph', () => {
     expect([...files].some((f) => f.startsWith(path.join(SRC, 'store')))).toBe(true);
   });
 
-  it('only src/lib touches Node built-ins and the Node DOM', () => {
-    const { files } = graph(path.join(SRC, 'core/api.ts'));
+  it('only the Node entries touch Node built-ins and the Node DOM', () => {
+    const files = new Set([
+      ...graph(path.join(SRC, 'core/api.ts')).files,
+      ...graph(path.join(SRC, 'lib/browser.ts')).files,
+    ]);
     for (const f of files) {
       const text = fs.readFileSync(f, 'utf8');
       expect(text, path.relative(ROOT, f)).not.toMatch(/from ['"](node:|jsdom|xpath['"])/);

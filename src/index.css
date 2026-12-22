@@ -10,6 +10,8 @@
   --color-primary: #4a6fa5;
   --color-primary-rgb: 74, 111, 165;
   --color-primary-hover: #3d5d8a;
+  /* Text on a --color-primary background (v0.11.0) */
+  --color-on-primary: #ffffff;
   --color-error: #dc3545;
   --color-success: #28a745;
   --color-warning: #ffc107;
@@ -49,8 +51,24 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 
-  /* UI font: Noto Sans for universal diacritics support, with system fallbacks */
-  font-family:
+  /* Highlights set by an embedding page (v0.11.0): edge and background */
+  --hl-changed: #1a6e5e;
+  --hl-changed-bg: #d6efe4;
+  --hl-added: #1a7f37;
+  --hl-added-bg: #dafbe1;
+  --hl-removed: #b3261e;
+  --hl-removed-bg: #ffe3e0;
+  --hl-info: #2c4f8c;
+  --hl-info-bg: #dfe9f8;
+  --hl-warning: #8a5a00;
+  --hl-warning-bg: #fff1c9;
+  --hl-current: #6b3fa0;
+  --hl-current-bg: #ebe1f7;
+
+  /* UI font: Noto Sans for universal diacritics support, with system fallbacks.
+     --font-ui / --font-code are only set by an embedding page (v0.11.0). */
+  font-family: var(
+    --font-ui,
     'Noto Sans',
     -apple-system,
     BlinkMacSystemFont,
@@ -58,7 +76,8 @@
     Roboto,
     'Helvetica Neue',
     Arial,
-    sans-serif;
+    sans-serif
+  );
 }
 
 [data-theme='dark'] {
@@ -74,6 +93,20 @@
   --color-error: #f14c4c;
   --color-success: #89d185;
   --color-warning: #cca700;
+
+  /* Highlights set by an embedding page */
+  --hl-changed: #5fcba7;
+  --hl-changed-bg: #133a2f;
+  --hl-added: #56d364;
+  --hl-added-bg: #12331b;
+  --hl-removed: #ff8a80;
+  --hl-removed-bg: #4a1f1c;
+  --hl-info: #8fb4f0;
+  --hl-info-bg: #1b2f4d;
+  --hl-warning: #e6b84d;
+  --hl-warning-bg: #40320c;
+  --hl-current: #c9a5f2;
+  --hl-current-bg: #3a2756;
 
   /* Editor cursor */
   --cm-cursor-color: #ffffff;
@@ -109,30 +142,39 @@
 
 /* Light theme - base text (force black for content between tags) */
 .cm-editor .cm-line {
-  color: #000000 !important;
+  color: var(--cm-text, #000000) !important;
 }
 
 /* Light theme - ensure all text nodes are black */
 .cm-editor .cm-content {
-  color: #000000 !important;
+  color: var(--cm-text, #000000) !important;
+}
+
+/* Editor background and font: the defaults, unless an embedding page sets
+   the variables (v0.11.0) */
+.cm-editor {
+  background-color: var(--cm-bg, #ffffff) !important;
+}
+.cm-editor .cm-scroller {
+  font-family: var(--font-code, monospace) !important;
 }
 
 /* Dark theme - editor background */
 [data-theme='dark'] .cm-editor {
-  background-color: #1e1e1e !important;
+  background-color: var(--cm-bg, #1e1e1e) !important;
 }
 
 [data-theme='dark'] .cm-editor .cm-gutters {
-  background-color: #252526 !important;
+  background-color: var(--cm-gutter-bg, #252526) !important;
 }
 
 /* Dark theme - base text (content between tags) */
 [data-theme='dark'] .cm-editor .cm-line {
-  color: #d4d4d4 !important;
+  color: var(--cm-text, #d4d4d4) !important;
 }
 
 [data-theme='dark'] .cm-editor .cm-content {
-  color: #d4d4d4 !important;
+  color: var(--cm-text, #d4d4d4) !important;
 }
 
 /* ─── XML 구문 강조 색상 ─── */
@@ -141,81 +183,81 @@
 
 /* tok-* 클래스: Lezer XML 파서가 생성하는 토큰 클래스 */
 .tok-tagName {
-  color: #22863a !important;
+  color: var(--cm-syntax-tag, #22863a) !important;
   font-weight: 600 !important;
 }
 .tok-attributeName {
-  color: #6f42c1 !important;
+  color: var(--cm-syntax-attribute, #6f42c1) !important;
 }
 .tok-attributeValue {
-  color: #032f62 !important;
+  color: var(--cm-syntax-value, #032f62) !important;
 }
 .tok-angleBracket {
-  color: #666666 !important;
+  color: var(--cm-syntax-bracket, #666666) !important;
 }
 .tok-comment {
-  color: #6a737d !important;
+  color: var(--cm-syntax-comment, #6a737d) !important;
   font-style: italic !important;
 }
 
 [data-theme='dark'] .tok-tagName {
-  color: #569cd6 !important;
+  color: var(--cm-syntax-tag, #569cd6) !important;
   font-weight: 600 !important;
 }
 [data-theme='dark'] .tok-attributeName {
-  color: #9cdcfe !important;
+  color: var(--cm-syntax-attribute, #9cdcfe) !important;
 }
 [data-theme='dark'] .tok-attributeValue {
-  color: #ce9178 !important;
+  color: var(--cm-syntax-value, #ce9178) !important;
 }
 [data-theme='dark'] .tok-angleBracket {
-  color: #808080 !important;
+  color: var(--cm-syntax-bracket, #808080) !important;
 }
 [data-theme='dark'] .tok-comment {
-  color: #6a9955 !important;
+  color: var(--cm-syntax-comment, #6a9955) !important;
   font-style: italic !important;
 }
 
 /* cm-* 클래스: CodeMirror 기본 하이라이트 클래스 (폴백용) */
 .cm-tag {
-  color: #22863a !important;
+  color: var(--cm-syntax-tag, #22863a) !important;
   font-weight: 600 !important;
 }
 .cm-bracket {
-  color: #666666 !important;
+  color: var(--cm-syntax-bracket, #666666) !important;
 }
 .cm-attributeName {
-  color: #6f42c1 !important;
+  color: var(--cm-syntax-attribute, #6f42c1) !important;
 }
 .cm-attributeValue {
-  color: #032f62 !important;
+  color: var(--cm-syntax-value, #032f62) !important;
 }
 .cm-string {
-  color: #032f62 !important;
+  color: var(--cm-syntax-value, #032f62) !important;
 }
 .cm-comment {
-  color: #6a737d !important;
+  color: var(--cm-syntax-comment, #6a737d) !important;
   font-style: italic !important;
 }
 
 [data-theme='dark'] .cm-tag {
-  color: #569cd6 !important;
+  color: var(--cm-syntax-tag, #569cd6) !important;
   font-weight: 600 !important;
 }
 [data-theme='dark'] .cm-bracket {
-  color: #808080 !important;
+  color: var(--cm-syntax-bracket, #808080) !important;
 }
 [data-theme='dark'] .cm-attributeName {
-  color: #9cdcfe !important;
+  color: var(--cm-syntax-attribute, #9cdcfe) !important;
 }
 [data-theme='dark'] .cm-attributeValue {
-  color: #ce9178 !important;
+  color: var(--cm-syntax-value, #ce9178) !important;
 }
 [data-theme='dark'] .cm-string {
-  color: #ce9178 !important;
+  color: var(--cm-syntax-value, #ce9178) !important;
 }
 [data-theme='dark'] .cm-comment {
-  color: #6a9955 !important;
+  color: var(--cm-syntax-comment, #6a9955) !important;
   font-style: italic !important;
 }
 

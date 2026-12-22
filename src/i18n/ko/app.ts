@@ -154,6 +154,7 @@ export const appKo: Translation<typeof appEn> = {
   'app.schemaSelector.writeTip': (href) =>
     `이 스키마를 문서에 선언합니다: 문서 머리(prolog)에 <?xml-model href="${href}"?>를 씁니다(기존 RELAX NG 선언은 바꿉니다)`,
   'app.schemaSelector.write': '문서에 쓰기',
+  'app.schemaSelector.hostTitle': '이 편집기를 넣은 페이지가 제공한 스키마입니다',
   'app.schemaSelector.manageTip': '이 브라우저에 기억된 올린 스키마 — 더 필요 없는 것은 지우세요',
   'app.schemaSelector.manageLabel': (count) => `올린 스키마 관리(${count}개)`,
   'app.schemaSelector.manage': (count) => `올린 스키마(${count})…`,

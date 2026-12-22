@@ -107,7 +107,7 @@
 
 .toast-action:hover {
   background: var(--color-primary);
-  color: white;
+  color: var(--color-on-primary);
 }
 
 .toast-close {

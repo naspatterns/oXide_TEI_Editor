@@ -4,6 +4,7 @@
 # Build output and dependencies
 dist
 dist-lib
+dist-embed
 coverage
 node_modules
 package-lock.json

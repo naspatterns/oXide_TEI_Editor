@@ -157,6 +157,7 @@ export const appEn = {
   'app.schemaSelector.writeTip': (href: string) =>
     `Declare this schema in the document: writes <?xml-model href="${href}"?> into its prolog (replacing an existing RELAX NG declaration)`,
   'app.schemaSelector.write': 'Write to document',
+  'app.schemaSelector.hostTitle': 'This schema was supplied by the page that embeds the editor',
   'app.schemaSelector.manageTip':
     'Uploaded schemas remembered in this browser — remove ones you no longer need',
   'app.schemaSelector.manageLabel': (count: number) => `Manage uploaded schemas (${count})`,

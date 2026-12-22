@@ -3,64 +3,48 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>oXide TEI Editor — embedding example</title>
-    <style>
-      body {
-        font-family: system-ui, sans-serif;
-        margin: 0;
-        display: grid;
-        grid-template-columns: 1fr 320px;
-        height: 100vh;
-      }
-      iframe {
-        width: 100%;
-        height: 100%;
-        border: 0;
-        border-right: 1px solid #ccc;
-      }
-      aside {
-        padding: 8px 12px;
-        overflow: auto;
-        font-size: 13px;
-      }
-      button {
-        margin: 2px 0;
-      }
-      pre {
-        white-space: pre-wrap;
-        background: #f4f4f4;
-        padding: 4px;
-        max-height: 160px;
-        overflow: auto;
-      }
-    </style>
+    <link rel="icon" href="data:," />
+    <title>oXide in a host app — viewer example</title>
+    <link rel="stylesheet" href="./viewer.css" />
   </head>
   <body>
     <!--
-      The editor in embed mode. host-demo.js sets src from ?app=… (default:
-      the local build at http://localhost:4173/ when this page is served from
-      this machine, else the public site) and connects with the host helper.
+      A host app's "canonical XML" dialog with oXide as its text view. The
+      host owns the tabs, the buttons and the text; the editor in the iframe
+      shows, marks, checks and (when asked to) edits it.
     -->
-    <iframe id="editor" title="oXide TEI Editor"></iframe>
-    <aside>
-      <h1 style="font-size: 16px">Host page</h1>
-      <p>Status: <span id="status">connecting…</span></p>
-      <p>
-        <button id="load-valid">Load valid TEI</button>
-        <button id="load-invalid">Load invalid TEI</button>
-        <button id="get-text">Get text</button>
-        <button id="reveal">Reveal line 9</button>
-        <button id="read-only">Toggle read-only</button>
-        <button id="lang-ko">한국어</button>
-        <button id="lang-en">English</button>
+    <div class="dialog" role="dialog" aria-labelledby="title">
+      <header>
+        <h1 id="title">Letters from a lighthouse</h1>
+        <span class="version">version 3</span>
+        <span id="status" role="status">connecting…</span>
+        <span class="grow"></span>
+        <button id="mode" aria-pressed="false">Edit</button>
+        <button id="take" hidden>Use edited text</button>
+        <button id="theme" aria-pressed="false">Dark</button>
+      </header>
+      <nav role="tablist" aria-label="View">
+        <button role="tab" data-tab="base">Version 3</button>
+        <button role="tab" data-tab="preview">With current decisions</button>
+        <button role="tab" data-tab="changes">Changes</button>
+        <button role="tab" data-tab="pending">Pending</button>
+      </nav>
+      <p id="unsaved" role="alert" hidden>
+        The text has edits.
+        <button id="keep">Keep them</button>
+        <button id="discard">Discard them</button>
       </p>
-      <p>Validation: <span id="validation">—</span></p>
-      <p>Dirty: <span id="dirty">—</span></p>
-      <h2 style="font-size: 14px">Saved by the host</h2>
-      <pre id="saved"></pre>
-      <h2 style="font-size: 14px">Events</h2>
-      <pre id="log"></pre>
-    </aside>
-    <script type="module" src="./host-demo.js"></script>
+      <main>
+        <!-- Hidden with visibility, not display: the editor needs its size. -->
+        <iframe id="editor" title="XML text" style="visibility: hidden"></iframe>
+        <ol id="list" hidden></ol>
+      </main>
+      <footer>
+        <span id="place">Click in the text to see where you are.</span>
+        <span class="grow"></span>
+        <span id="validation" data-valid=""></span>
+      </footer>
+    </div>
+    <script type="module" src="./viewer.js"></script>
   </body>
 </html>

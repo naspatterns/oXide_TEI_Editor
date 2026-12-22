@@ -8,6 +8,7 @@ import { Tooltip } from '../Tooltip/Tooltip';
 import { ConfirmDialog } from '../FileDialog/ConfirmDialog';
 import { CustomSchemasDialog } from './CustomSchemasDialog';
 import {
+  builtinSchemaName,
   detectSchemaIdFromContent,
   schemaHrefForDocument,
   xmlModelDeclarationEdit,
@@ -129,6 +130,19 @@ export function SchemaSelector() {
   const rules = activeSchema?.embeddedRules ?? null;
   const embeddedStatus = useSchematronStatus().ruleSets.find((s) => s.source === 'embedded');
   const rulesOn = !!rules && !activeSchema?.embeddedRulesDisabled;
+
+  // Supplied by the embedding page (v0.11.0): shown, not offered for change —
+  // no list, no "Write to document", no switch for the schema's own rules.
+  if (activeDoc?.schemaSource === 'host')
+    return (
+      <span
+        className="schema-host-supplied"
+        data-testid="host-schema"
+        title={t('app.schemaSelector.hostTitle')}
+      >
+        {activeSchema?.name ?? builtinSchemaName(activeSchemaId)}
+      </span>
+    );
 
   return (
     <>

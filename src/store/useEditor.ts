@@ -101,6 +101,8 @@ export interface EditorContextValue {
    * text still equals what was written.
    */
   applySaveResult: (id: string, result: SaveResult) => void;
+  /** Replace a document's text and make it clean, as if just opened (v0.11.0). */
+  resetTabContent: (id: string, content: string) => void;
   setTabErrors: (id: string, errors: ValidationError[]) => void;
   setTabCursor: (id: string, line: number, column: number) => void;
   /**

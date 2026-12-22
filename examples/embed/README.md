@@ -1,21 +1,28 @@
-# Embedding example
+# Embedding examples
 
-A host page that embeds the oXide TEI Editor in an iframe and drives it with
-the embedding protocol (docs/embedding-protocol.md).
+Host pages that embed the oXide TEI Editor in an iframe and drive it with the
+embedding protocol ([docs/embedding-protocol.md](../../docs/embedding-protocol.md)).
+All texts are made up.
 
-- `index.html` — the page (editor on the left, controls and event log on the right)
-- `host-demo.js` — the host code
-- `oxide-embed-host.js` — the host helper; NOT in this folder: copy
-  `dist-lib/embed-host.js` (from `npm run build:lib`) here under that name.
+| page            | shows                                                                                                                                                                                                                 |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `index.html`    | A host app's XML dialog (`viewer.js`): tabs, marked changed lines, click → host, view/edit switch, light/dark theme, a host-supplied schema. Guide: [docs/embedding-workbench.md](../../docs/embedding-workbench.md). |
+| `basic.html`    | One button for each basic call, and an event log (`host-demo.js`)                                                                                                                                                     |
+| `validate.html` | The validator alone, without the editor (`validate.js`)                                                                                                                                                               |
 
-Open `index.html?app=<editor URL>` from any web server. Without `?app=`, a page
-served from this machine (localhost, 127.0.0.1) embeds the local build at
-`http://localhost:4173/` (`npm run build && npm run preview`); anywhere else it
-embeds the public site, which speaks the protocol from v0.10.0 on. The editor must be reachable from the page; the page must
-have a real origin (`http(s)://…`, not `file://`).
+To run them:
 
-To try it locally with no copying: `npm run build && npm run preview` (the
-editor, :4173) and, in a second terminal, `node scripts/serveEmbedExample.mjs`
-(this page on a second origin, http://127.0.0.1:4174/, building the helper
-from `src/embed/host.ts` on the fly with Vite). The end-to-end tests do the
-same.
+```bash
+npm run build:embed && npm run build:lib
+node scripts/serveEmbedExample.mjs
+```
+
+and open http://127.0.0.1:4174/. The server also provides what a host app
+would copy into its own site: the editor (`dist-embed/`) at `/apps/oxide/`, the
+validator (`dist-lib/`) at `/validator/`, and the host helper at
+`/oxide-embed-host.js`. The end-to-end tests use the same server.
+
+`?app=<editor URL>` embeds another copy of the editor. `basic.html` uses
+`http://localhost:4173/` by default when it is served from this machine
+(`npm run build && npm run preview`), and the public site elsewhere. A host
+page must have a real origin (`http(s)://…`, not `file://`).

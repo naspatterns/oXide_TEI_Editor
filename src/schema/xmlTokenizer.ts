@@ -531,3 +531,41 @@ function elementsInOrder(doc: Document): Element[] {
   }
   return out;
 }
+
+/** An element on the way from the root to a place in the text. */
+export interface ElementOnPath {
+  name: string;
+  /** Its `xml:id`, or null. */
+  xmlId: string | null;
+}
+
+const xmlIdOf = (attributesText: string): string | null =>
+  attributesText.includes('xml:id') ? (parseAttributes(attributesText)['xml:id'] ?? null) : null;
+
+/**
+ * The elements that contain `offset`, root first (v0.11.0, embed events).
+ * A place inside a tag — start, end or empty-element — belongs to that tag's
+ * element; a place just before `<` or just after `>` does not. Tolerant like
+ * {@link getOpenElementStack}: a mismatched end tag closes nothing.
+ */
+export function elementPathAt(xml: string, offset: number): ElementOnPath[] {
+  const stack: { name: string; attributesText: string }[] = [];
+  for (const tok of tokenizeXmlTags(xml)) {
+    if (tok.offset >= offset) break;
+    const inside = offset < tok.offset + tok.length;
+    if (tok.kind === 'open' || (tok.kind === 'self-close' && inside)) stack.push(tok);
+    else if (tok.kind === 'close' && !inside && stack[stack.length - 1]?.name === tok.name)
+      stack.pop();
+    if (inside) break;
+  }
+  return stack.map((t) => ({ name: t.name, xmlId: xmlIdOf(t.attributesText) }));
+}
+
+/** The start tag of the first element with this `xml:id`, or null (v0.11.0). */
+export function findElementByXmlId(xml: string, id: string): XmlTagToken | null {
+  if (id === '' || !xml.includes(id)) return null;
+  for (const tok of tokenizeXmlTags(xml))
+    if ((tok.kind === 'open' || tok.kind === 'self-close') && xmlIdOf(tok.attributesText) === id)
+      return tok;
+  return null;
+}

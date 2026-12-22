@@ -3,28 +3,34 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
 
 /**
- * Dark theme syntax colors for XML
+ * Dark theme syntax colors for XML. The `--cm-…` variables are only set by an
+ * embedding page (src/embed/hostTheme.ts, v0.11.0); otherwise the fallback
+ * after the comma is the colour.
  */
 const darkSyntaxHighlighting = HighlightStyle.define([
   // Angle brackets < > </ />
-  { tag: tags.angleBracket, color: '#808080' },
+  { tag: tags.angleBracket, color: 'var(--cm-syntax-bracket, #808080)' },
   // Tag names (div, p, lg, etc.)
-  { tag: tags.tagName, color: '#569cd6' }, // bold 제거: ch 단위 들여쓰기 정렬을 위해
+  { tag: tags.tagName, color: 'var(--cm-syntax-tag, #569cd6)' }, // bold 제거: ch 단위 들여쓰기 정렬을 위해
   // Attribute names (xml:id, type, etc.)
-  { tag: tags.attributeName, color: '#9cdcfe' },
+  { tag: tags.attributeName, color: 'var(--cm-syntax-attribute, #9cdcfe)' },
   // Attribute values ("TSP188", etc.)
-  { tag: tags.attributeValue, color: '#ce9178' },
+  { tag: tags.attributeValue, color: 'var(--cm-syntax-value, #ce9178)' },
   // String literals
-  { tag: tags.string, color: '#ce9178' },
+  { tag: tags.string, color: 'var(--cm-syntax-value, #ce9178)' },
   // Comments
-  { tag: tags.comment, color: '#6a9955', fontStyle: 'italic' },
+  { tag: tags.comment, color: 'var(--cm-syntax-comment, #6a9955)', fontStyle: 'italic' },
   // Processing instructions <?xml ...?>
-  { tag: tags.processingInstruction, color: '#808080', fontStyle: 'italic' },
+  {
+    tag: tags.processingInstruction,
+    color: 'var(--cm-syntax-comment, #808080)',
+    fontStyle: 'italic',
+  },
   // DOCTYPE, meta
   { tag: tags.documentMeta, color: '#c586c0' },
   { tag: tags.meta, color: '#c586c0' },
   // Content text - default
-  { tag: tags.content, color: '#d4d4d4' },
+  { tag: tags.content, color: 'var(--cm-text, #d4d4d4)' },
 ]);
 
 /**
@@ -32,24 +38,28 @@ const darkSyntaxHighlighting = HighlightStyle.define([
  */
 const lightSyntaxHighlighting = HighlightStyle.define([
   // Angle brackets < > </ />
-  { tag: tags.angleBracket, color: '#666666' },
+  { tag: tags.angleBracket, color: 'var(--cm-syntax-bracket, #666666)' },
   // Tag names
-  { tag: tags.tagName, color: '#22863a' }, // bold 제거: ch 단위 들여쓰기 정렬을 위해
+  { tag: tags.tagName, color: 'var(--cm-syntax-tag, #22863a)' }, // bold 제거: ch 단위 들여쓰기 정렬을 위해
   // Attribute names
-  { tag: tags.attributeName, color: '#6f42c1' },
+  { tag: tags.attributeName, color: 'var(--cm-syntax-attribute, #6f42c1)' },
   // Attribute values
-  { tag: tags.attributeValue, color: '#032f62' },
+  { tag: tags.attributeValue, color: 'var(--cm-syntax-value, #032f62)' },
   // Strings
-  { tag: tags.string, color: '#032f62' },
+  { tag: tags.string, color: 'var(--cm-syntax-value, #032f62)' },
   // Comments
-  { tag: tags.comment, color: '#6a737d', fontStyle: 'italic' },
+  { tag: tags.comment, color: 'var(--cm-syntax-comment, #6a737d)', fontStyle: 'italic' },
   // Processing instructions
-  { tag: tags.processingInstruction, color: '#6a737d', fontStyle: 'italic' },
+  {
+    tag: tags.processingInstruction,
+    color: 'var(--cm-syntax-comment, #6a737d)',
+    fontStyle: 'italic',
+  },
   // DOCTYPE, meta
   { tag: tags.documentMeta, color: '#6f42c1' },
   { tag: tags.meta, color: '#6f42c1' },
   // Content text - pure black for readability
-  { tag: tags.content, color: '#000000' },
+  { tag: tags.content, color: 'var(--cm-text, #000000)' },
 ]);
 
 /** Base editor theme (layout, not colors) */
@@ -73,7 +83,7 @@ const baseTheme = EditorView.theme({
     background: 'transparent', // 투명 배경으로 은은하게
     border: 'none',
     color: 'var(--color-text-secondary)',
-    opacity: '0.5', // 줄 번호 눈에 덜 띄게
+    opacity: 'var(--cm-gutter-opacity, 0.5)', // 줄 번호 눈에 덜 띄게
     fontSize: '12px', // 작은 폰트
     minWidth: '40px',
   },

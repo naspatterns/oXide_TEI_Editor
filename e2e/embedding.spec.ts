@@ -14,7 +14,7 @@ const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 type DemoEvent = { event: string; data: Record<string, unknown> };
 
 async function openHost(page: Page, query = ''): Promise<Frame> {
-  await page.goto(`${HOST}?app=${encodeURIComponent(APP)}${query}`);
+  await page.goto(`${HOST}basic.html?app=${encodeURIComponent(APP)}${query}`);
   await expect(page.locator('#status')).toContainText('connected to http://localhost:4173');
   const frame = page.frame({ url: /localhost:4173\/\?embed=1/ });
   if (!frame) throw new Error('editor frame not found');

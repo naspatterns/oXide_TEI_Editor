@@ -2,8 +2,10 @@
  * Embed mode (v0.10.0): oXide running inside another web page's iframe and
  * driven by it through `postMessage` (src/embed/protocol.ts).
  *
- * Decided ONCE, at start-up, from the page URL (`?embed=1`); it never changes
- * while the page lives. This module is in the main bundle and stays tiny —
+ * Decided ONCE, at start-up, from the page URL (`?embed=1`) — or from the
+ * build: the vendorable embed build (`npm run build:embed`, v0.11.0) is
+ * always embedded, with or without the parameter. It never changes while the
+ * page lives. This module is in the main bundle and stays tiny —
  * the message handling itself is a lazy chunk (EmbedController).
  *
  * STORAGE ISOLATION. A static host (GitHub Pages) cannot say who may frame
@@ -20,9 +22,15 @@
  * gets every change and every save (docs/embedding-protocol.md).
  */
 import { useSyncExternalStore } from 'react';
+import type { Extension } from '@codemirror/state';
 import type { ValidationError } from '../types/schema';
+import type { ChromeState } from './protocol';
+
+/** True only in the vendorable embed build (`define` in vite.embed.config.ts). */
+export const IS_EMBED_BUILD: boolean = typeof __EMBED_BUILD__ !== 'undefined' && __EMBED_BUILD__;
 
 function detectEmbedMode(): boolean {
+  if (IS_EMBED_BUILD) return true;
   try {
     if (typeof location === 'undefined') return false;
     return new URLSearchParams(location.search).get('embed') === '1';
@@ -85,31 +93,108 @@ export function lockDownStorage(target: object = globalThis): string[] {
   return locked;
 }
 
-// ─── Session state the host controls (read-only, save hand-over) ──────────
+// ─── Session state the host controls ────────────────────────────────────
 
-let readOnly = false;
-const readOnlyListeners = new Set<() => void>();
-
-/** Host-controlled read-only switch of the embedded editor. */
-export function setEmbedReadOnly(value: boolean): void {
-  if (readOnly === value) return;
-  readOnly = value;
-  readOnlyListeners.forEach((l) => l());
+/** A value components follow with useSyncExternalStore. */
+function store<T>(initial: T) {
+  let value = initial;
+  const listeners = new Set<() => void>();
+  return {
+    get: (): T => value,
+    set(next: T): void {
+      if (Object.is(value, next)) return;
+      value = next;
+      listeners.forEach((l) => l());
+    },
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
 }
 
-export function getEmbedReadOnly(): boolean {
-  return readOnly;
+function useStore<T>(s: { get: () => T; subscribe: (l: () => void) => () => void }): T {
+  return useSyncExternalStore(s.subscribe, s.get, s.get);
 }
 
-function subscribeReadOnly(listener: () => void): () => void {
-  readOnlyListeners.add(listener);
-  return () => readOnlyListeners.delete(listener);
+/** An embed-mode URL parameter, read once at start-up (v0.11.0). */
+function startParam(name: string): string | null {
+  if (!embedMode) return null;
+  try {
+    return new URLSearchParams(location.search).get(name);
+  } catch {
+    return null;
+  }
 }
 
+const readOnlyStore = store(startParam('mode') === 'view');
+
+/** Host-controlled read-only switch of the embedded editor (view mode). */
+export const setEmbedReadOnly = (value: boolean): void => readOnlyStore.set(value);
+export const getEmbedReadOnly = (): boolean => readOnlyStore.get();
 /** The read-only switch, for components (false outside embed mode). */
-export function useEmbedReadOnly(): boolean {
-  return useSyncExternalStore(subscribeReadOnly, getEmbedReadOnly, getEmbedReadOnly);
+export const useEmbedReadOnly = (): boolean => useStore(readOnlyStore);
+
+/** Which parts of the editor's frame are shown (v0.11.0). */
+export const FULL_CHROME: ChromeState = {
+  toolbar: true,
+  menuBar: true,
+  statusBar: true,
+  breadcrumb: true,
+  rightPanel: true,
+  banner: true,
+};
+/** Editor and line numbers only; a host may add the status bar. */
+export const VIEWER_CHROME: ChromeState = {
+  toolbar: false,
+  menuBar: false,
+  statusBar: false,
+  breadcrumb: false,
+  rightPanel: false,
+  banner: false,
+};
+
+/**
+ * May the strip naming the controlling origin be hidden? Only when the host
+ * page is of the SAME origin: it could do anything to this frame anyway. A
+ * page of another origin can never hide it (v0.11.0).
+ */
+export function bannerMayBeHidden(win: Window = window): boolean {
+  try {
+    return win.parent !== win && win.parent.location.origin === win.location.origin;
+  } catch {
+    return false; // cross-origin: reading its location throws
+  }
 }
+
+const chromeStore = store<ChromeState>(
+  startParam('chrome') === 'viewer'
+    ? { ...VIEWER_CHROME, banner: !bannerMayBeHidden() }
+    : FULL_CHROME,
+);
+export const setEmbedChrome = (value: ChromeState): void => chromeStore.set(value);
+export const getEmbedChrome = (): ChromeState => chromeStore.get();
+export const useEmbedChrome = (): ChromeState => useStore(chromeStore);
+
+/** The host has set the theme: the user's own theme toggle is off (v0.11.0). */
+const hostThemeStore = store(false);
+export const setHostThemed = (value: boolean): void => hostThemeStore.set(value);
+export const useHostThemed = (): boolean => useStore(hostThemeStore);
+
+/**
+ * What the embed chunk adds to the editor of a document (v0.11.0:
+ * highlights, cursor and click events). `docKey` = document id + version.
+ * Null outside embed mode and until the chunk has loaded.
+ */
+export type EditorExtensionFactory = (docKey: string) => Extension;
+/** The React key of a document's editor: a new key is a new text view. */
+export const editorKeyOf = (doc: { id: string; documentVersion: number }): string =>
+  `editor-${doc.id}-${doc.documentVersion}`;
+const editorExtensionStore = store<EditorExtensionFactory | null>(null);
+export const setEmbedEditorExtension = (f: EditorExtensionFactory | null): void =>
+  editorExtensionStore.set(f);
+export const useEmbedEditorExtension = (): EditorExtensionFactory | null =>
+  useStore(editorExtensionStore);
 
 /**
  * Save in embed mode sends the text to the host instead of opening a file

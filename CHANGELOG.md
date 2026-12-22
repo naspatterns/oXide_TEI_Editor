@@ -5,6 +5,66 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] - 2026-12-22 — A text view for other apps
+
+A host app can now serve the editor from its own site and use it as a viewer
+for its XML: mark lines, follow clicks, jump to an element, switch to editing
+and back, and apply its own colours. The validator is also available to web
+pages without the editor. The first host is the TSP workbench
+([docs/embedding-workbench.md](docs/embedding-workbench.md)).
+
+The embedding protocol stays at **version 1**: everything is added, and the
+v0.10.0 embedding tests pass unchanged. The normal app behaves as before, and
+the validator is unchanged (the diagnostics of the 155-case snapshot are
+identical, references off and on).
+
+### Added
+
+- **An embed build to copy** — `npm run build:embed` → `dist-embed/` (33 files,
+  3.7 MB): relative URLs, always in embed mode, no service worker, manifest or
+  icons, no request to another origin (no Google Fonts, stricter CSP), only
+  `.html`, `.js`, `.css` and `.txt` files. The same source gives the same files.
+- **Protocol: viewing** — `reveal` also takes an `xml:id` or a character range,
+  can select the target, and answers with the place. `setHighlights` marks
+  lines and ranges in six fixed styles. `setChrome` hides the toolbar, menu
+  bar, status bar, breadcrumb, right panel and controller strip one by one
+  (preset `viewer`: text and line numbers); only a host of the same origin can
+  hide the strip that names it. New events `cursor` and `click` carry line,
+  column, offset, the enclosing element, its `xml:id` and its ancestors.
+- **Protocol: view ↔ edit** — `setMode` switches at any time and keeps or
+  discards unsaved edits. `getDocument` returns the text, whether it differs
+  from the loaded one, and the fingerprint of the loaded text. `markSaved`
+  also confirms a text taken with `getDocument`.
+- **Protocol: theme** — `setTheme` sets light/dark, 31 colour tokens and font
+  names. Values are parsed and written out again; nothing else gets into a
+  style sheet. The answer lists unknown tokens and text/background pairs under
+  4.5:1.
+- **`oxide-tei-editor/browser`** (`dist-lib/browser.js`) — `validate(xml,
+  { schema, schematron, references })` for web pages, with the results of the
+  Node library and without React, CodeMirror, jsdom, storage or network
+  (330 KB, gzip 89). Compiled schemas are kept; the XPath 2.0 engine and the
+  built-in grammars are lazy files.
+- `dist-lib/embed-host.d.ts` and `dist-lib/browser.d.ts`: one self-contained
+  type file next to each script, for hosts that copy the files. The helper has
+  a typed method for every call, and `linkFontStylesheet`.
+- `examples/embed/`: a host app's XML dialog, and a page with the validator
+  alone. The v0.10.0 example is `basic.html`.
+
+### Changed
+
+- **A schema supplied by the host is shown as such.** It already won over the
+  document's `xml-model`; now the status bar says that the page supplied it,
+  no schema controls are offered, tests pin that edits to the declaration do
+  not change it, and `validation` data has a `schemaSource`.
+- Loads run one after the other, and requests sent after a `load` are answered
+  for the new document.
+- An embedded read-only editor no longer opens the wrap-tag menu or the
+  character palette.
+- Colours that were written into single style rules are now variables, so that
+  a theme reaches them. The look is unchanged.
+- Main chunk 452.88 → 455.92 KB (gzip 140.62 → 141.60). `embed-host.js`
+  13 → 25 KB.
+
 ## [0.10.1] - 2026-12-18 — The whole interface in Korean, and four leftovers
 
 The interface is now fully translated (English and Korean), and four defects

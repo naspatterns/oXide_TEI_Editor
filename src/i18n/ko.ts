@@ -165,6 +165,7 @@ export const ko: Messages = {
   'embed.storageNote':
     '이 브라우저에는 아무것도 저장하지 않습니다. 저장하면 텍스트를 그 페이지에 넘깁니다.',
   'embed.readOnly': '읽기 전용',
+  'embed.editing': (unsaved) => `편집 중${unsaved ? ' — 저장하지 않은 변경 있음' : ''}`,
   'embed.noHost': '텍스트를 받을 페이지가 연결되어 있지 않아 저장하지 못했습니다.',
   'embed.savedToHost': '저장하도록 페이지에 보냈습니다.',
   'link.opened': (name) => `링크에서 ${name} 을(를) 열었습니다. 아직 어디에도 저장되지 않았습니다.`,

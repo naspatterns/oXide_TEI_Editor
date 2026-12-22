@@ -9,7 +9,13 @@ import { useXPath2Engine } from '../../hooks/useSchematronStatus';
 import { useCursor } from '../../store/useCursor';
 import { useFileDrop } from '../../hooks/useFileDrop';
 import { useWrapSelection } from '../../hooks/useWrapSelection';
-import { notifyLintResult, useEmbedReadOnly } from '../../embed/embedMode';
+import {
+  editorKeyOf,
+  getEmbedReadOnly,
+  notifyLintResult,
+  useEmbedEditorExtension,
+  useEmbedReadOnly,
+} from '../../embed/embedMode';
 import { createEditorExtensions, FILE_DROP_EVENT, QUICK_TAG_MENU_EVENT } from './extensions';
 import { usePreference } from '../../settings/preferences';
 import { validationErrorsCompartment, validationErrorsFacet } from './scrollbarMarkers';
@@ -185,9 +191,7 @@ export function XmlEditor() {
 
   // Remount CodeMirror only on tab switch / doc reload (id or documentVersion
   // change), never on a keystroke.
-  const editorKey = activeDoc
-    ? `editor-${activeDoc.id}-${activeDoc.documentVersion}`
-    : 'editor-empty';
+  const editorKey = activeDoc ? editorKeyOf(activeDoc) : 'editor-empty';
   // The value passed to CodeMirror is the doc content captured at MOUNT (keyed
   // on editorKey), NOT the live content. Feeding live content back made @uiw's
   // value-sync effect run on every keystroke — re-materializing the whole doc
@@ -311,6 +315,9 @@ export function XmlEditor() {
         return;
       }
 
+      // Nothing to wrap in a read-only editor (embed mode, v0.11.0).
+      if (getEmbedReadOnly()) return;
+
       // Check suppression timeout
       if (Date.now() < suppressMenuUntilRef.current) return;
 
@@ -358,9 +365,15 @@ export function XmlEditor() {
   );
   // Embed mode: the host can make the editor read-only (v0.10.0).
   const readOnly = useEmbedReadOnly();
+  // Highlights and cursor/click events of the embed chunk (v0.11.0).
+  const embedExtension = useEmbedEditorExtension();
+  const embedded = useMemo(
+    () => (embedExtension && activeDocId ? embedExtension(editorKey) : null),
+    [embedExtension, activeDocId, editorKey],
+  );
   const extensions = useMemo(() => {
     void xpath2Failed;
-    return createEditorExtensions(
+    const base = createEditorExtensions(
       schema,
       handleLintResult,
       isDarkMode,
@@ -369,6 +382,7 @@ export function XmlEditor() {
       // v0.10.1: CodeMirror's words and the lint tooltips follow the UI language.
       { readOnly, locale },
     );
+    return embedded ? [...base, embedded] : base;
   }, [
     schema,
     handleLintResult,
@@ -378,6 +392,7 @@ export function XmlEditor() {
     referenceChecks,
     readOnly,
     locale,
+    embedded,
   ]);
 
   // ═══════════════════════════════════════════════════════════════════════════

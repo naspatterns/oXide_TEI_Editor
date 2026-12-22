@@ -17,7 +17,11 @@ import { useDiagnosticText } from '../../i18n/diagnosticText';
 import { usePendingWrites } from '../../file/pendingWrites';
 import './StatusBar.css';
 
-export function StatusBar() {
+/**
+ * `showBar: false` (v0.11.0, an embedding page hides the bar): only the
+ * problems dialog remains, reachable with its keyboard shortcut.
+ */
+export function StatusBar({ showBar = true }: { showBar?: boolean } = {}) {
   const { state, scrollToLine, getActiveDocument } = useEditor();
   const t = useT();
   // v0.10.1: a schema still being written to browser storage.
@@ -82,6 +86,8 @@ export function StatusBar() {
   const schemaPending = !schema && !notCheckedAgainstSchema;
   // No schema declared: TEI Lite is ASSUMED — say so (v0.6.3).
   const assumedSchema = activeDocument?.schemaSource === 'default';
+  // Supplied by the embedding page (v0.11.0): it wins over the declaration.
+  const hostSchema = activeDocument?.schemaSource === 'host';
   // Cursor lives in its own context so typing/clicking does not re-render
   // every editor consumer. See C7 in CHANGELOG.
   const { line: cursorLine, column: cursorColumn } = useCursor();
@@ -151,203 +157,216 @@ export function StatusBar() {
 
   return (
     <>
-      <footer className="statusbar" role="status" aria-label={t('panels.status.label')}>
-        <div className="statusbar-left" aria-live="polite">
-          {errorCount > 0 ? (
-            <>
+      {showBar && (
+        <footer className="statusbar" role="status" aria-label={t('panels.status.label')}>
+          <div className="statusbar-left" aria-live="polite">
+            {errorCount > 0 ? (
+              <>
+                <span
+                  className="statusbar-errors statusbar-errors-clickable"
+                  onClick={() => handleErrorClick(problems[0])}
+                  onDoubleClick={handleDoubleClick}
+                  title={t('panels.status.errorsTitle')}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => e.key === 'Enter' && handleErrorClick(problems[0])}
+                  aria-label={t('panels.status.errorsAria', errorCount, truncated)}
+                >
+                  {t(
+                    'panels.status.errorsSummary',
+                    countLabel,
+                    errorCount,
+                    diag(problems[0]?.message ?? ''),
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className="statusbar-errors-list"
+                  onClick={() => setShowErrorDialog(true)}
+                  aria-haspopup="dialog"
+                  title={t('panels.status.showAllTitle')}
+                  aria-label={t('panels.status.showAllAria', countLabel, errorCount, kindCount)}
+                >
+                  {t('panels.status.showAll', errorCount, kindCount)}
+                </button>
+              </>
+            ) : schemaPending ? (
               <span
-                className="statusbar-errors statusbar-errors-clickable"
-                onClick={() => handleErrorClick(problems[0])}
-                onDoubleClick={handleDoubleClick}
-                title={t('panels.status.errorsTitle')}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => e.key === 'Enter' && handleErrorClick(problems[0])}
-                aria-label={t('panels.status.errorsAria', errorCount, truncated)}
+                className="statusbar-validating"
+                data-testid="statusbar-verdict"
+                data-level="pending"
               >
-                {t(
-                  'panels.status.errorsSummary',
-                  countLabel,
-                  errorCount,
-                  diag(problems[0]?.message ?? ''),
-                )}
+                {restoringCustom ? t('panels.status.restoring') : t('panels.status.loadingSchema')}
               </span>
+            ) : state.isValidating ? (
+              // No result for this document yet (v0.7.1): neutral — the verdicts
+              // below ("Valid", "Well-formed…") need one. A new tab used to say
+              // "Valid" for half a second before its first check.
+              <span
+                className="statusbar-validating"
+                aria-busy="true"
+                data-testid="statusbar-verdict"
+                data-level="checking"
+              >
+                {t('panels.status.checking')}
+              </span>
+            ) : notCheckedAgainstSchema || limitedNotice ? (
+              <span
+                className="statusbar-wellformed"
+                data-testid="statusbar-verdict"
+                data-level={level}
+                aria-label={
+                  limitedNotice && !notCheckedAgainstSchema
+                    ? t('panels.status.wellFormedLimitedAria')
+                    : t('panels.status.wellFormedNoSchemaAria')
+                }
+              >
+                {limitedNotice && !notCheckedAgainstSchema
+                  ? t('panels.status.wellFormedLimited')
+                  : t('panels.status.wellFormedNoSchema')}
+              </span>
+            ) : level === 'full' ? (
+              <span
+                className="statusbar-valid"
+                data-testid="statusbar-verdict"
+                data-level="full"
+                aria-label={t('panels.status.validAria')}
+              >
+                {t('panels.status.valid')}
+              </span>
+            ) : (
+              // Checked, but not with the full grammar: never a plain "Valid".
+              <span
+                className="statusbar-wellformed"
+                data-testid="statusbar-verdict"
+                data-level={level}
+                aria-label={t('panels.status.noErrorsAria', level === 'limited')}
+                title={
+                  level === 'limited'
+                    ? t('panels.status.limitedTitle')
+                    : t('panels.status.basicTitle')
+                }
+              >
+                {t('panels.status.noErrors', level === 'limited')}
+              </span>
+            )}
+          </div>
+          <div className="statusbar-center" aria-label={t('panels.status.currentFile')}>
+            {state.fileName ?? t('panels.status.untitled')}
+            {state.isDirty && ' *'}
+          </div>
+          <div className="statusbar-right">
+            <span
+              className="statusbar-cursor"
+              aria-label={t('panels.status.cursorAria', cursorLine, cursorColumn)}
+            >
+              {t('panels.lineColumn', cursorLine, cursorColumn)}
+            </span>
+            {missingLabels && (
               <button
                 type="button"
-                className="statusbar-errors-list"
+                className="statusbar-schema statusbar-schema-missing"
+                onClick={pickSchemaFile}
+                title={missingLabels.title}
+              >
+                {missingLabels.text}
+              </button>
+            )}
+            {schemaLoadError !== undefined && (
+              <button
+                type="button"
+                className="statusbar-schema statusbar-schema-missing"
+                onClick={() => void retrySchemaLoad()}
+                disabled={retrying}
+                title={loadFailedLabels.title}
+              >
+                {retrying ? loadFailedLabels.loading : loadFailedLabels.text}
+              </button>
+            )}
+            {grammarLoadError !== undefined && (
+              <button
+                type="button"
+                className="statusbar-schema statusbar-schema-limited"
+                onClick={() => void retrySchemaLoad()}
+                disabled={retrying}
+                title={t('panels.status.grammarFailedTitle', schema!.name, grammarLoadError)}
+              >
+                {retrying ? t('panels.status.loadingGrammar') : t('panels.status.grammarFailed')}
+              </button>
+            )}
+            {limitedNotice && (
+              <span
+                className="statusbar-schema statusbar-schema-limited"
+                title={diag(limitedNotice.message)}
+                data-testid="statusbar-limited-document"
+              >
+                {t('panels.status.entitiesLimited')}
+              </span>
+            )}
+            {referenceWarnings.length > 0 && (
+              <button
+                type="button"
+                className="statusbar-schema statusbar-schema-references"
+                data-testid="statusbar-references"
                 onClick={() => setShowErrorDialog(true)}
                 aria-haspopup="dialog"
-                title={t('panels.status.showAllTitle')}
-                aria-label={t('panels.status.showAllAria', countLabel, errorCount, kindCount)}
+                title={t('panels.status.referencesTitle')}
               >
-                {t('panels.status.showAll', errorCount, kindCount)}
+                {t('panels.referenceWarnings', referenceWarnings.length)}
               </button>
-            </>
-          ) : schemaPending ? (
-            <span
-              className="statusbar-validating"
-              data-testid="statusbar-verdict"
-              data-level="pending"
-            >
-              {restoringCustom ? t('panels.status.restoring') : t('panels.status.loadingSchema')}
-            </span>
-          ) : state.isValidating ? (
-            // No result for this document yet (v0.7.1): neutral — the verdicts
-            // below ("Valid", "Well-formed…") need one. A new tab used to say
-            // "Valid" for half a second before its first check.
-            <span
-              className="statusbar-validating"
-              aria-busy="true"
-              data-testid="statusbar-verdict"
-              data-level="checking"
-            >
-              {t('panels.status.checking')}
-            </span>
-          ) : notCheckedAgainstSchema || limitedNotice ? (
-            <span
-              className="statusbar-wellformed"
-              data-testid="statusbar-verdict"
-              data-level={level}
-              aria-label={
-                limitedNotice && !notCheckedAgainstSchema
-                  ? t('panels.status.wellFormedLimitedAria')
-                  : t('panels.status.wellFormedNoSchemaAria')
-              }
-            >
-              {limitedNotice && !notCheckedAgainstSchema
-                ? t('panels.status.wellFormedLimited')
-                : t('panels.status.wellFormedNoSchema')}
-            </span>
-          ) : level === 'full' ? (
-            <span
-              className="statusbar-valid"
-              data-testid="statusbar-verdict"
-              data-level="full"
-              aria-label={t('panels.status.validAria')}
-            >
-              {t('panels.status.valid')}
-            </span>
-          ) : (
-            // Checked, but not with the full grammar: never a plain "Valid".
-            <span
-              className="statusbar-wellformed"
-              data-testid="statusbar-verdict"
-              data-level={level}
-              aria-label={t('panels.status.noErrorsAria', level === 'limited')}
-              title={
-                level === 'limited'
-                  ? t('panels.status.limitedTitle')
-                  : t('panels.status.basicTitle')
-              }
-            >
-              {t('panels.status.noErrors', level === 'limited')}
-            </span>
-          )}
-        </div>
-        <div className="statusbar-center" aria-label={t('panels.status.currentFile')}>
-          {state.fileName ?? t('panels.status.untitled')}
-          {state.isDirty && ' *'}
-        </div>
-        <div className="statusbar-right">
-          <span
-            className="statusbar-cursor"
-            aria-label={t('panels.status.cursorAria', cursorLine, cursorColumn)}
-          >
-            {t('panels.lineColumn', cursorLine, cursorColumn)}
-          </span>
-          {missingLabels && (
-            <button
-              type="button"
-              className="statusbar-schema statusbar-schema-missing"
-              onClick={pickSchemaFile}
-              title={missingLabels.title}
-            >
-              {missingLabels.text}
-            </button>
-          )}
-          {schemaLoadError !== undefined && (
-            <button
-              type="button"
-              className="statusbar-schema statusbar-schema-missing"
-              onClick={() => void retrySchemaLoad()}
-              disabled={retrying}
-              title={loadFailedLabels.title}
-            >
-              {retrying ? loadFailedLabels.loading : loadFailedLabels.text}
-            </button>
-          )}
-          {grammarLoadError !== undefined && (
-            <button
-              type="button"
-              className="statusbar-schema statusbar-schema-limited"
-              onClick={() => void retrySchemaLoad()}
-              disabled={retrying}
-              title={t('panels.status.grammarFailedTitle', schema!.name, grammarLoadError)}
-            >
-              {retrying ? t('panels.status.loadingGrammar') : t('panels.status.grammarFailed')}
-            </button>
-          )}
-          {limitedNotice && (
-            <span
-              className="statusbar-schema statusbar-schema-limited"
-              title={diag(limitedNotice.message)}
-              data-testid="statusbar-limited-document"
-            >
-              {t('panels.status.entitiesLimited')}
-            </span>
-          )}
-          {referenceWarnings.length > 0 && (
-            <button
-              type="button"
-              className="statusbar-schema statusbar-schema-references"
-              data-testid="statusbar-references"
-              onClick={() => setShowErrorDialog(true)}
-              aria-haspopup="dialog"
-              title={t('panels.status.referencesTitle')}
-            >
-              {t('panels.referenceWarnings', referenceWarnings.length)}
-            </button>
-          )}
-          <SchematronCountsButton
-            documentNotices={skippedNotices}
-            className="statusbar-schema"
-            testId="statusbar-schematron"
-          />
-          {schema && (
-            <span
-              className={`statusbar-schema${assumedSchema ? ' statusbar-schema-assumed' : ''}`}
-              data-testid="statusbar-schema"
-              aria-label={t(
-                'panels.status.schemaAria',
-                schema.name,
-                schema.elements.length,
-                assumedSchema,
-              )}
-              title={assumedSchema ? t('panels.status.assumedTitle', schema.name) : undefined}
-            >
-              {schema.name} ({schema.elements.length})
-              {assumedSchema ? t('panels.status.assumed') : ''}
-            </span>
-          )}
-          {pendingWrites > 0 && (
-            <span
+            )}
+            <SchematronCountsButton
+              documentNotices={skippedNotices}
               className="statusbar-schema"
-              data-testid="storage-pending"
-              title={t('shell.storagePendingTitle')}
-            >
-              {t('shell.storagePending')}
-            </span>
-          )}
-          {basicChecking && (
-            <span
-              className="statusbar-schema statusbar-schema-basic"
-              title={t('panels.status.basicCheckingTitle')}
-            >
-              {t('panels.status.basicChecking')}
-            </span>
-          )}
-        </div>
-      </footer>
+              testId="statusbar-schematron"
+            />
+            {schema && (
+              <span
+                className={`statusbar-schema${assumedSchema ? ' statusbar-schema-assumed' : ''}`}
+                data-testid="statusbar-schema"
+                aria-label={t(
+                  'panels.status.schemaAria',
+                  schema.name,
+                  schema.elements.length,
+                  assumedSchema,
+                )}
+                data-source={activeDocument?.schemaSource}
+                title={
+                  assumedSchema
+                    ? t('panels.status.assumedTitle', schema.name)
+                    : hostSchema
+                      ? t('panels.status.hostSchemaTitle', schema.name)
+                      : undefined
+                }
+              >
+                {schema.name} ({schema.elements.length})
+                {assumedSchema
+                  ? t('panels.status.assumed')
+                  : hostSchema
+                    ? t('panels.status.hostSchema')
+                    : ''}
+              </span>
+            )}
+            {pendingWrites > 0 && (
+              <span
+                className="statusbar-schema"
+                data-testid="storage-pending"
+                title={t('shell.storagePendingTitle')}
+              >
+                {t('shell.storagePending')}
+              </span>
+            )}
+            {basicChecking && (
+              <span
+                className="statusbar-schema statusbar-schema-basic"
+                title={t('panels.status.basicCheckingTitle')}
+              >
+                {t('panels.status.basicChecking')}
+              </span>
+            )}
+          </div>
+        </footer>
+      )}
 
       {/* All problems of the active document, grouped by kind (v0.5.2) */}
       {showErrorDialog && (

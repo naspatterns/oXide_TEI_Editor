@@ -180,6 +180,7 @@ export const en = {
   'embed.controlledBy': (origin: string) => `Embedded editor — controlled by ${origin}`,
   'embed.storageNote': 'Nothing is stored in this browser; saving hands the text to that page.',
   'embed.readOnly': 'Read-only',
+  'embed.editing': (unsaved: boolean) => `Editing${unsaved ? ' — unsaved changes' : ''}`,
   'embed.noHost': 'No page is connected to receive the text — nothing was saved.',
   'embed.savedToHost': 'Sent to the page for saving.',
   'link.opened': (name: string) => `Opened ${name} from the link — it is not saved anywhere yet.`,

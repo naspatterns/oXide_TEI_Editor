@@ -112,7 +112,7 @@
 .quick-tag-item.selected .quick-tag-name,
 .quick-tag-item.selected .quick-tag-desc,
 .quick-tag-item.selected .quick-tag-usage {
-  color: #fff;
+  color: var(--color-on-primary);
 }
 
 .quick-tag-item:active {
@@ -122,7 +122,7 @@
 .quick-tag-item:active .quick-tag-name,
 .quick-tag-item:active .quick-tag-desc,
 .quick-tag-item:active .quick-tag-usage {
-  color: #fff;
+  color: var(--color-on-primary);
 }
 
 .quick-tag-name {
@@ -154,7 +154,7 @@
 
 .quick-tag-item.selected .quick-tag-required {
   background: rgba(255, 255, 255, 0.2);
-  color: #fff;
+  color: var(--color-on-primary);
 }
 
 .quick-tag-desc {

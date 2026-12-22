@@ -15,7 +15,7 @@ import './Toolbar.css';
 import { shortcutLabel, type TextKey } from '../../utils/appShortcuts';
 import { setPreference, usePreference } from '../../settings/preferences';
 import { LOCALES, LOCALE_NAMES, setLocale, useLocale, useT } from '../../i18n/i18n';
-import { isEmbedMode } from '../../embed/embedMode';
+import { isEmbedMode, useEmbedChrome, useHostThemed } from '../../embed/embedMode';
 
 /** Embed mode (v0.10.0): no file pickers, no new/closed documents, no workspace. */
 const EMBED = isEmbedMode();
@@ -77,6 +77,10 @@ export function Toolbar({
   const referenceChecks = usePreference('referenceChecks');
   const locale = useLocale();
   const t = useT();
+  // An embedding page may hide the menu bar or the tools, and set the theme
+  // itself (v0.11.0); outside embed mode everything is shown.
+  const chrome = useEmbedChrome();
+  const hostThemed = useHostThemed();
   const { state, setViewMode, getSelection } = useEditor();
   const wrapSelection = useWrapSelection();
   const [wrapDialogOpen, setWrapDialogOpen] = useState(false);
@@ -169,7 +173,7 @@ export function Toolbar({
           { label: t('app.menu.splitView'), action: () => setViewMode('split') },
           { label: t('app.menu.preview'), action: () => setViewMode('preview') },
           { divider: true, label: '' },
-          { label: t('app.menu.toggleTheme'), action: onToggleTheme },
+          ...(hostThemed ? [] : [{ label: t('app.menu.toggleTheme'), action: onToggleTheme }]),
           {
             label: t('app.menu.referenceChecks'),
             checked: referenceChecks,
@@ -233,6 +237,7 @@ export function Toolbar({
       onSnippets,
       onCopyLink,
       referenceChecks,
+      hostThemed,
       locale,
       t,
     ],
@@ -243,52 +248,56 @@ export function Toolbar({
       {/* Left section: Logo + Menu bar */}
       <div className="toolbar-section toolbar-left">
         <img src={logoUrl} alt="oXide TEI Editor" className="toolbar-logo" />
-        <MenuBar menus={menus} />
+        {chrome.menuBar && <MenuBar menus={menus} />}
       </div>
 
       {/* Center section: Schema (emphasized) + Edit tools */}
-      <div className="toolbar-section toolbar-center">
-        <div className="toolbar-group schema-group">
-          <span className="schema-label">{t('app.toolbar.schema')}</span>
-          <SchemaSelector />
-          {/* Rule files come from a file picker; the host supplies them in embed mode. */}
-          {!EMBED && <SchematronSelector />}
-        </div>
-        <div className="toolbar-separator" />
-        <div className="toolbar-group">
-          <XPathSearch />
-        </div>
-        <div className="toolbar-separator" />
-        <div className="toolbar-group">
-          <Tooltip content={t('app.toolbar.wrapTip')} shortcut={t('app.toolbar.wrapHint')}>
-            <button onClick={handleWrapClick}>{t('app.toolbar.wrap')}</button>
-          </Tooltip>
-          <Tooltip content={t('app.toolbar.searchTip')} shortcut="Ctrl+Shift+F">
-            <button
-              onClick={() => setSearchOpen((prev) => !prev)}
-              className={searchOpen ? 'toolbar-btn-active' : ''}
-            >
-              {t('app.toolbar.search')}
-            </button>
-          </Tooltip>
-        </div>
-      </div>
-
-      {/* Right section: View mode */}
-      <div className="toolbar-section toolbar-right">
-        <div className="toolbar-group">
-          {(['editor', 'split', 'preview'] as ViewMode[]).map((mode) => (
-            <Tooltip key={mode} content={t(VIEW_MODE_TEXT[mode].tipKey)}>
+      {chrome.toolbar && (
+        <div className="toolbar-section toolbar-center">
+          <div className="toolbar-group schema-group">
+            <span className="schema-label">{t('app.toolbar.schema')}</span>
+            <SchemaSelector />
+            {/* Rule files come from a file picker; the host supplies them in embed mode. */}
+            {!EMBED && <SchematronSelector />}
+          </div>
+          <div className="toolbar-separator" />
+          <div className="toolbar-group">
+            <XPathSearch />
+          </div>
+          <div className="toolbar-separator" />
+          <div className="toolbar-group">
+            <Tooltip content={t('app.toolbar.wrapTip')} shortcut={t('app.toolbar.wrapHint')}>
+              <button onClick={handleWrapClick}>{t('app.toolbar.wrap')}</button>
+            </Tooltip>
+            <Tooltip content={t('app.toolbar.searchTip')} shortcut="Ctrl+Shift+F">
               <button
-                className={state.viewMode === mode ? 'toolbar-btn-active' : ''}
-                onClick={() => setViewMode(mode)}
+                onClick={() => setSearchOpen((prev) => !prev)}
+                className={searchOpen ? 'toolbar-btn-active' : ''}
               >
-                {t(VIEW_MODE_TEXT[mode].labelKey)}
+                {t('app.toolbar.search')}
               </button>
             </Tooltip>
-          ))}
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* Right section: View mode */}
+      {chrome.toolbar && (
+        <div className="toolbar-section toolbar-right">
+          <div className="toolbar-group">
+            {(['editor', 'split', 'preview'] as ViewMode[]).map((mode) => (
+              <Tooltip key={mode} content={t(VIEW_MODE_TEXT[mode].tipKey)}>
+                <button
+                  className={state.viewMode === mode ? 'toolbar-btn-active' : ''}
+                  onClick={() => setViewMode(mode)}
+                >
+                  {t(VIEW_MODE_TEXT[mode].labelKey)}
+                </button>
+              </Tooltip>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Wrap Tag Dialog */}
       <WrapTagDialog

@@ -24,6 +24,9 @@ export function UpdateNotifier() {
   });
 
   useEffect(() => {
+    // The embed build (v0.11.0) ships no service worker: this is a build-time
+    // constant, so the registration code is not even in that bundle.
+    if (typeof __EMBED_BUILD__ !== 'undefined' && __EMBED_BUILD__) return;
     if (!import.meta.env.PROD) return;
     let shownId: string | null = null;
     return watchServiceWorkerUpdates(

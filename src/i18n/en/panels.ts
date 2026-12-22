@@ -89,6 +89,9 @@ export const panelsEn = {
   'panels.status.assumedTitle': (name: string) =>
     `The document declares no schema (no <?xml-model?>), so ${name} is assumed. Choose a schema in the toolbar and use "Write to document" to declare it.`,
   'panels.status.assumed': ' — assumed, none declared',
+  'panels.status.hostSchema': ' — from the embedding page',
+  'panels.status.hostSchemaTitle': (name: string) =>
+    `The page that embeds the editor supplied ${name}. It is used whatever schema the document itself declares.`,
   'panels.status.basicChecking': 'basic checking',
   'panels.status.basicCheckingTitle':
     'This schema could not be compiled into a full grammar (it uses a RELAX NG construct the editor does not support), so documents are checked with simpler rules.',

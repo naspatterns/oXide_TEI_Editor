@@ -18,7 +18,7 @@ function refused(fn: () => unknown): string {
     expect(err).toBeInstanceOf(ProtocolError);
     return (err as ProtocolError).code;
   }
-  throw new Error('expected a ProtocolError');
+  return 'accepted';
 }
 
 describe('parseHostMessage: total, never throws', () => {
@@ -302,5 +302,158 @@ describe('parseParams: field-by-field checks and limits', () => {
     expect(refused(() => parseParams('markSaved', { revision: 'x'.repeat(65) }))).toBe('too-large');
     expect(parseParams('getText', undefined)).toEqual({});
     expect(parseParams('getValidation', { anything: 1 })).toEqual({});
+  });
+
+  // v0.11.0
+  it('reveal: one target, with options', () => {
+    expect(parseParams('reveal', { xmlId: 'p1', select: true, focus: false })).toEqual({
+      xmlId: 'p1',
+      select: true,
+      focus: false,
+    });
+    expect(parseParams('reveal', { range: { from: 0, to: 0 } })).toEqual({
+      range: { from: 0, to: 0 },
+    });
+    for (const p of [
+      { line: 1, xmlId: 'a' },
+      { xmlId: 'a', range: { from: 0, to: 1 } },
+      { xmlId: '' },
+      { xmlId: 3 },
+      { range: { from: 2, to: 1 } },
+      { range: { from: -1, to: 1 } },
+      { range: { from: 0, to: LIMITS.maxDocumentChars + 1 } },
+      { range: { from: 0 } },
+      { range: [0, 1] },
+      { line: 1, select: 'yes' },
+      {},
+    ])
+      expect(
+        refused(() => parseParams('reveal', p)),
+        JSON.stringify(p),
+      ).toBe('bad-request');
+    expect(refused(() => parseParams('reveal', { xmlId: 'x'.repeat(LIMITS.maxIdChars + 1) }))).toBe(
+      'too-large',
+    );
+  });
+
+  it('setHighlights: fixed styles, whole numbers, capped over all lists together', () => {
+    expect(
+      parseParams('setHighlights', {
+        highlights: [
+          { style: 'changed', lines: [1, 2], junk: 1 },
+          { style: 'info', lineRanges: [{ from: 1, to: 3 }], ranges: [{ from: 0, to: 5 }] },
+        ],
+      }),
+    ).toEqual({
+      highlights: [
+        { style: 'changed', lines: [1, 2] },
+        { style: 'info', lineRanges: [{ from: 1, to: 3 }], ranges: [{ from: 0, to: 5 }] },
+      ],
+      append: false,
+    });
+    for (const h of [
+      { style: 'evil' },
+      { style: 'constructor' },
+      { lines: [1] },
+      { style: 'info', lines: 1 },
+      { style: 'info', lines: [0] },
+      { style: 'info', lines: [1.5] },
+      { style: 'info', lines: [LIMITS.maxLine + 1] },
+      { style: 'info', lines: new Array(3) },
+      { style: 'info', lineRanges: [{ from: 0, to: 1 }] },
+      { style: 'info', lineRanges: [{ from: 3, to: 2 }] },
+      { style: 'info', ranges: [null] },
+      'x',
+    ])
+      expect(refused(() => parseParams('setHighlights', { highlights: [h] }))).toBe('bad-request');
+    expect(refused(() => parseParams('setHighlights', {}))).toBe('bad-request');
+    expect(refused(() => parseParams('setHighlights', { highlights: [], append: 1 }))).toBe(
+      'bad-request',
+    );
+    const lines = (n: number) => Array.from({ length: n }, () => 1);
+    const half = LIMITS.maxHighlightItems / 2;
+    const three = (last: number) => ({
+      highlights: [
+        { style: 'info', lines: lines(half) },
+        { style: 'info', lines: lines(half - 1), ranges: Array(last).fill({ from: 0, to: 1 }) },
+      ],
+    });
+    expect(refused(() => parseParams('setHighlights', three(1)))).toBe('accepted');
+    expect(refused(() => parseParams('setHighlights', three(2)))).toBe('too-large');
+    const sets = (n: number) => ({ highlights: Array(n).fill({ style: 'info' }) });
+    expect(refused(() => parseParams('setHighlights', sets(LIMITS.maxHighlightSets)))).toBe(
+      'accepted',
+    );
+    expect(refused(() => parseParams('setHighlights', sets(LIMITS.maxHighlightSets + 1)))).toBe(
+      'too-large',
+    );
+  });
+
+  it('setMode / setChrome', () => {
+    expect(parseParams('setMode', { mode: 'view' })).toEqual({ mode: 'view', unsaved: 'keep' });
+    expect(parseParams('setMode', { mode: 'edit', unsaved: 'discard' })).toEqual({
+      mode: 'edit',
+      unsaved: 'discard',
+    });
+    for (const p of [{}, { mode: 'read' }, { mode: 'view', unsaved: 'maybe' }])
+      expect(refused(() => parseParams('setMode', p))).toBe('bad-request');
+    expect(parseParams('setChrome', { preset: 'viewer', statusBar: true, sidebar: 1 })).toEqual({
+      preset: 'viewer',
+      statusBar: true,
+    });
+    expect(refused(() => parseParams('setChrome', { preset: 'tiny' }))).toBe('bad-request');
+    expect(refused(() => parseParams('setChrome', { toolbar: 'no' }))).toBe('bad-request');
+  });
+
+  it('setTheme: only colours and plain font names get through', () => {
+    expect(
+      parseParams('setTheme', {
+        mode: 'dark',
+        tokens: { text: ' RGB(1, 2, 3) ', shiny: 'url(https://evil.example)' },
+        fonts: { ui: ['Pretendard Variable', '-apple-system'], code: ['본고딕'] },
+      }),
+    ).toEqual({
+      mode: 'dark',
+      // Rewritten from the parsed numbers; an unknown token keeps only its name.
+      tokens: { text: '#010203', shiny: '' },
+      fonts: { ui: ['Pretendard Variable', '-apple-system'], code: ['본고딕'] },
+    });
+    for (const p of [
+      { mode: 'auto' },
+      { tokens: { text: 'red' } },
+      { tokens: { text: 'url(x)' } },
+      { tokens: { text: 3 } },
+      { tokens: ['#fff'] },
+      { fonts: { ui: 'Arial' } },
+      { fonts: { ui: ['Arial, url(x)'] } },
+      { fonts: { ui: ['A"; } body { display: none'] } },
+      { fonts: { ui: ["Arial'"] } },
+      { fonts: { ui: ['a\\62'] } },
+      { fonts: { ui: [''] } },
+      { fonts: { ui: [' Arial'] } },
+      { fonts: { code: [3] } },
+      { fonts: [] },
+    ])
+      expect(
+        refused(() => parseParams('setTheme', p)),
+        JSON.stringify(p),
+      ).toBe('bad-request');
+    const tokens = (n: number) =>
+      Object.fromEntries(Array.from({ length: n }, (_, i) => [`t${i}`, '']));
+    expect(refused(() => parseParams('setTheme', { tokens: tokens(LIMITS.maxThemeTokens) }))).toBe(
+      'accepted',
+    );
+    for (const p of [
+      { tokens: tokens(LIMITS.maxThemeTokens + 1) },
+      { tokens: { ['x'.repeat(LIMITS.maxTokenNameChars + 1)]: '#fff' } },
+      { tokens: { text: '#'.repeat(65) } },
+      { fonts: { ui: Array(LIMITS.maxFontFamilies + 1).fill('A') } },
+      { fonts: { ui: ['A'.repeat(LIMITS.maxFontNameChars + 1)] } },
+    ])
+      expect(refused(() => parseParams('setTheme', p))).toBe('too-large');
+  });
+
+  it('getDocument takes nothing', () => {
+    expect(parseParams('getDocument', { x: 1 })).toEqual({});
   });
 });

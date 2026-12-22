@@ -82,6 +82,13 @@ jobs:
       - name: Build
         run: npm run build
 
+      # v0.11.0: the tests also open the vendorable embed build (dist-embed/)
+      # and the browser validator (dist-lib/browser.js).
+      - name: Build the embed build and the library
+        run: |
+          npm run build:embed
+          npm run build:lib
+
       - name: End-to-end tests
         run: npm run test:e2e
 
@@ -172,4 +179,5 @@ jobs:
       - name: CLI and library tests against the build
         env:
           OXIDE_CLI_BIN: dist-lib/cli.js
-        run: npx vitest run tests/cli.test.ts tests/cliBuilt.test.ts tests/libApi.test.ts tests/nodeSchematronFixtures.test.ts tests/coreImports.test.ts
+          OXIDE_LIB_DIST: dist-lib
+        run: npx vitest run tests/cli.test.ts tests/cliBuilt.test.ts tests/libApi.test.ts tests/nodeSchematronFixtures.test.ts tests/coreImports.test.ts tests/libBundles.test.ts

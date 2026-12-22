@@ -188,7 +188,17 @@ editor.on('save', async ({ revision, text }) => {
 });
 ```
 
-The host supplies the document (and, if it wants, a RELAX NG schema with its included files and Schematron rules); it receives change, unsaved-state and validation events and the user's saves, and can reveal a line, switch read-only and the UI language. An embedded editor answers only its parent page, pins that page's origin at the handshake and addresses every message to it; it **reads and writes no browser storage** (no autosave, stored schemas, snippets or settings), and its file pickers, project explorer, tabs and new-document commands are off. A strip at the top names the page that controls it. Protocol reference, limits, compatibility rule and threat model: [docs/embedding-protocol.md](docs/embedding-protocol.md); a working host page: [examples/embed/](examples/embed/).
+The host supplies the document (and, if it wants, a RELAX NG schema with its included files and Schematron rules); it receives change, unsaved-state and validation events and the user's saves, and can switch between viewing and editing at any time, go to a line, an `xml:id` or a character range, mark lines and passages, follow clicks and the caret, hide parts of the editor's frame, and set colours, fonts and the UI language. An embedded editor answers only its parent page, pins that page's origin at the handshake and addresses every message to it; it **reads and writes no browser storage** (no autosave, stored schemas, snippets or settings), and its file pickers, project explorer, tabs and new-document commands are off. A strip at the top names the page that controls it. Protocol reference, limits, compatibility rule and threat model: [docs/embedding-protocol.md](docs/embedding-protocol.md); working host pages: [examples/embed/](examples/embed/).
+
+`npm run build:embed` makes a copy of the editor to serve from your own site (`dist-embed/`: relative URLs, always in embed mode, no service worker, no request to any other server). [docs/embedding-workbench.md](docs/embedding-workbench.md) goes through a complete integration.
+
+To check documents in a web page **without** the editor, import `dist-lib/browser.js` (`npm run build:lib`; also `oxide-tei-editor/browser`). It gives the same results as the Node.js library, with no React, no editor, no storage and no network:
+
+```js
+import { validate } from './oxide/browser.js';
+
+const result = await validate(xmlText, { schema: rngText }); // or 'tei_all' / 'tei_lite'
+```
 
 ### Links
 

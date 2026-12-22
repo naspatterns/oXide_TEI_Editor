@@ -170,7 +170,7 @@
 
 .file-explorer-btn.primary {
   background: var(--accent-color);
-  color: white;
+  color: var(--color-on-primary);
 }
 
 .file-explorer-btn.primary:hover {
@@ -194,7 +194,7 @@
 
 .file-explorer-open-btn {
   background: var(--accent-color);
-  color: white;
+  color: var(--color-on-primary);
   border: none;
   padding: 8px 16px;
   border-radius: 4px;

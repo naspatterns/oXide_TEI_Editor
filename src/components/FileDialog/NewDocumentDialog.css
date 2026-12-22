@@ -101,7 +101,7 @@
 
 .dialog-primary {
   background: var(--color-primary) !important;
-  color: #fff !important;
+  color: var(--color-on-primary) !important;
   border-color: var(--color-primary) !important;
 }
 

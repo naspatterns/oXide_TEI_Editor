@@ -1,7 +1,7 @@
 {
   "name": "oxide-tei-editor",
   "private": true,
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "Browser-based TEI XML editor, plus its validator as a Node library and the oxide-validate command-line tool",
   "license": "GPL-3.0-only",
   "type": "module",
@@ -18,8 +18,12 @@
       "import": "./dist-lib/index.js"
     },
     "./embed-host": {
-      "types": "./dist-lib/types/embed/host.d.ts",
+      "types": "./dist-lib/embed-host.d.ts",
       "import": "./dist-lib/embed-host.js"
+    },
+    "./browser": {
+      "types": "./dist-lib/browser.d.ts",
+      "import": "./dist-lib/browser.js"
     },
     "./package.json": "./package.json"
   },
@@ -31,7 +35,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && tsc -p tsconfig.lib.json --noEmit && vite build",
-    "build:lib": "vite build -c vite.lib.config.ts && tsc -p tsconfig.lib.json --noEmit false --declaration --emitDeclarationOnly --outDir dist-lib/types",
+    "build:lib": "vite build -c vite.lib.config.ts && vite build -c vite.browser.config.ts && tsc -p tsconfig.lib.json --noEmit false --declaration --emitDeclarationOnly --outDir dist-lib/types && node scripts/bundleTypes.mjs",
+    "build:embed": "vite build -c vite.embed.config.ts",
     "preview": "vite preview",
     "test": "vitest",
     "test:run": "vitest run",

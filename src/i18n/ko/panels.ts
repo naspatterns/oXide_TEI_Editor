@@ -81,6 +81,9 @@ export const panelsKo: Translation<typeof panelsEn> = {
   'panels.status.assumedTitle': (name) =>
     `문서에 스키마 선언(<?xml-model?>)이 없어 ${name}(으)로 가정합니다. 도구 모음에서 스키마를 고른 뒤 "Write to document"로 선언하세요.`,
   'panels.status.assumed': ' — 가정함, 선언 없음',
+  'panels.status.hostSchema': ' — 이 편집기를 넣은 페이지가 제공',
+  'panels.status.hostSchemaTitle': (name) =>
+    `이 편집기를 넣은 페이지가 ${name} 스키마를 제공했습니다. 문서가 선언한 스키마와 관계없이 이 스키마로 검사합니다.`,
   'panels.status.basicChecking': '기본 검사',
   'panels.status.basicCheckingTitle':
     '이 스키마를 전체 문법으로 컴파일하지 못했습니다(편집기가 지원하지 않는 RELAX NG 구성을 씁니다). 그래서 문서를 더 단순한 규칙으로 검사합니다.',

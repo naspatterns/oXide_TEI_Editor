@@ -388,7 +388,7 @@
   border: none;
   border-radius: 8px;
   background: var(--color-primary, #1976d2);
-  color: white;
+  color: var(--color-on-primary);
   font-size: 16px;
   cursor: pointer;
   transition:

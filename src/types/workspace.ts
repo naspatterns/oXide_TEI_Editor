@@ -5,7 +5,7 @@
 import type { ValidationError } from './schema';
 
 /** Where an open document's schema id came from (v0.6.3). */
-export type SchemaSource = 'declared' | 'default' | 'user';
+export type SchemaSource = 'declared' | 'default' | 'user' | 'host';
 
 /**
  * Represents a single open document (tab) in the editor.
@@ -50,6 +50,8 @@ export interface OpenDocument {
    * - 'default'  — nothing declared, TEI Lite assumed (shown as an assumption);
    * - 'user'     — chosen in the schema selector / by loading a schema file
    *                for this document; re-detection never overrides it.
+   * - 'host'     — supplied by the embedding page (v0.11.0); re-detection
+   *                never overrides it and no schema control is offered.
    * Undefined (older code paths, tests) behaves like 'declared'.
    */
   schemaSource?: SchemaSource;

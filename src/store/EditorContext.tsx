@@ -85,6 +85,7 @@ type Action =
   // Specific tab updates
   | { type: 'UPDATE_TAB_CONTENT'; id: string; content: string }
   | { type: 'MARK_TAB_SAVED'; id: string }
+  | { type: 'RESET_TAB'; id: string; content: string }
   | { type: 'APPLY_SAVE_RESULT'; id: string; result: SaveResult }
   | { type: 'SET_TAB_ERRORS'; id: string; errors: ValidationError[] }
   | { type: 'SET_TAB_CURSOR'; id: string; line: number; column: number }
@@ -110,8 +111,8 @@ function updateDocument(
  * New text for a document, with its schema re-detected (v0.6.3): when the
  * xml-model declaration is added, edited or removed, the document follows it.
  * Only the PROLOG is read (detectSchemaDeclarations stops at the root start
- * tag), so this is cheap on every keystroke. A schema the USER chose is never
- * overridden by re-detection.
+ * tag), so this is cheap on every keystroke. A schema the USER chose, or the
+ * embedding page supplied ('host', v0.11.0), is never overridden.
  */
 function withContent(
   documents: OpenDocument[],
@@ -121,7 +122,7 @@ function withContent(
   return documents.map((doc) => {
     if (doc.id !== id) return doc;
     const next = { ...doc, ...updates };
-    if (doc.schemaSource === 'user') return next;
+    if (doc.schemaSource === 'user' || doc.schemaSource === 'host') return next;
     const detected = detectSchemaAssignment(updates.content);
     if (
       detected.schemaId !== doc.schemaId ||
@@ -301,6 +302,22 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
           isDirty: true,
         }),
       };
+
+    // Put a text back as the document's clean state (v0.11.0: the embedding
+    // page discards unsaved edits). The new version remounts the editor.
+    case 'RESET_TAB': {
+      const doc = state.openDocuments.find((d) => d.id === action.id);
+      if (!doc) return state;
+      return {
+        ...state,
+        openDocuments: withContent(state.openDocuments, action.id, {
+          content: action.content,
+          isDirty: false,
+          documentVersion: doc.documentVersion + 1,
+          isValidating: true,
+        }),
+      };
+    }
 
     case 'MARK_TAB_SAVED':
       return {
@@ -556,6 +573,10 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     [],
   );
   const markTabSaved = useCallback((id: string) => dispatch({ type: 'MARK_TAB_SAVED', id }), []);
+  const resetTabContent = useCallback(
+    (id: string, content: string) => dispatch({ type: 'RESET_TAB', id, content }),
+    [],
+  );
   const applySaveResult = useCallback(
     (id: string, result: SaveResult) => dispatch({ type: 'APPLY_SAVE_RESULT', id, result }),
     [],
@@ -646,6 +667,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       updateTabContent,
       markTabSaved,
       applySaveResult,
+      resetTabContent,
       setTabErrors,
       setTabCursor,
       setDocumentSchemaId,
@@ -679,6 +701,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
       updateTabContent,
       markTabSaved,
       applySaveResult,
+      resetTabContent,
       setTabErrors,
       setTabCursor,
       setDocumentSchemaId,
