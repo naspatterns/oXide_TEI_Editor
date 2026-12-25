@@ -83,10 +83,12 @@ jobs:
         run: npm run build
 
       # v0.11.0: the tests also open the vendorable embed build (dist-embed/)
-      # and the browser validator (dist-lib/browser.js).
-      - name: Build the embed build and the library
+      # and the browser validator (dist-lib/browser.js); v0.11.1 also the
+      # slim embed build (dist-embed-slim/).
+      - name: Build the embed builds and the library
         run: |
           npm run build:embed
+          npm run build:embed:slim
           npm run build:lib
 
       - name: End-to-end tests

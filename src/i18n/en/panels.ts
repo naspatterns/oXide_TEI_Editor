@@ -76,6 +76,9 @@ export const panelsEn = {
   'panels.status.loadFailedTitle': (name: string, error: string) =>
     `The ${name} schema could not be loaded (${error}). The document is only checked for well-formedness. Click to try again.`,
   'panels.status.loadingNamed': (name: string) => `Loading ${name}…`,
+  'panels.status.notInBuild': (name: string) => `${name} is not in this build`,
+  'panels.status.notInBuildTitle': (name: string) =>
+    `This copy of the editor has no built-in schemas (slim build), so ${name} cannot be used: the document is only checked for well-formedness. The page that embeds the editor supplies the schema.`,
   'panels.status.loadFailed': (name: string) => `⚠ ${name} could not be loaded — click to retry`,
   'panels.status.grammarFailedTitle': (name: string, error: string) =>
     `The full ${name} grammar could not be loaded (${error}). The document is checked with simpler rules that can miss some errors. Click to try again.`,

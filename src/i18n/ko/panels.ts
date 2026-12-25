@@ -68,6 +68,9 @@ export const panelsKo: Translation<typeof panelsEn> = {
   'panels.status.loadFailedTitle': (name, error) =>
     `${name} 스키마를 불러오지 못했습니다(${error}). 문서는 정형 여부만 검사합니다. 클릭해서 다시 시도하세요.`,
   'panels.status.loadingNamed': (name) => `${name} 불러오는 중…`,
+  'panels.status.notInBuild': (name) => `${name}은(는) 이 빌드에 없음`,
+  'panels.status.notInBuildTitle': (name) =>
+    `이 편집기 사본에는 기본 제공 스키마가 없어(슬림 빌드) ${name}을(를) 쓸 수 없습니다. 문서는 정형 여부만 검사합니다. 스키마는 편집기를 넣은 페이지가 제공합니다.`,
   'panels.status.loadFailed': (name) => `⚠ ${name} 불러오지 못함 — 클릭해서 다시 시도`,
   'panels.status.grammarFailedTitle': (name, error) =>
     `${name}의 전체 문법을 불러오지 못했습니다(${error}). 일부 오류를 놓칠 수 있는 더 단순한 규칙으로 검사합니다. 클릭해서 다시 시도하세요.`,

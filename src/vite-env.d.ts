@@ -11,3 +11,6 @@ declare const __BUILD_STAMP__: string;
 
 /** True only in the vendorable embed build (`define` in vite.embed.config.ts, v0.11.0). */
 declare const __EMBED_BUILD__: boolean;
+
+/** True only in the slim embed build (`npm run build:embed:slim`, v0.11.1). */
+declare const __EMBED_SLIM__: boolean;

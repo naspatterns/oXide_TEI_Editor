@@ -98,6 +98,8 @@ export function WrapTagDialog({ open, onClose, onWrap, selectedText }: Props) {
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // Claimed: in embed mode an unclaimed Escape goes to the host (v0.11.1).
+        e.preventDefault();
         onClose();
       }
     },

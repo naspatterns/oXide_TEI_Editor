@@ -3,7 +3,8 @@ import type { EditorView } from '@codemirror/view';
 import type { ViewMode } from '../types/editor';
 import type { ValidationError } from '../types/schema';
 import type { OpenDocument, MultiTabEditorState, SchemaSource } from '../types/workspace';
-import { generateDocumentId, createNewDocument } from '../types/workspace';
+import { createNewDocument } from '../types/workspace';
+import { DEFAULT_CONTENT, INITIAL_DOCUMENT } from './initialDocument';
 // Pure content→schema-id detection (keeps EditorProvider decoupled from
 // SchemaContext — the A1 boundary): every open/create path stamps the
 // document's schemaId here, and useActiveSchema resolves it later.
@@ -16,51 +17,6 @@ import {
   type RevealRequest,
   type SaveResult,
 } from './useEditor';
-
-const DEFAULT_CONTENT = `<?xml version="1.0" encoding="UTF-8"?>
-<?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_lite.rng" type="application/xml" schematypens="http://relaxng.org/ns/structure/1.0"?>
-<TEI xmlns="http://www.tei-c.org/ns/1.0">
-  <teiHeader>
-    <fileDesc>
-      <titleStmt>
-        <title>Untitled Document</title>
-      </titleStmt>
-      <publicationStmt>
-        <p>Unpublished</p>
-      </publicationStmt>
-      <sourceDesc>
-        <p>Born digital</p>
-      </sourceDesc>
-    </fileDesc>
-  </teiHeader>
-  <text>
-    <body>
-      <div>
-        <head>Section Title</head>
-        <p>Start writing here...</p>
-      </div>
-    </body>
-  </text>
-</TEI>`;
-
-// Create initial document
-function createInitialDocument(): OpenDocument {
-  return {
-    id: generateDocumentId(),
-    fileName: 'Untitled.xml',
-    filePath: null,
-    fileHandle: null,
-    content: DEFAULT_CONTENT,
-    isDirty: false,
-    cursorLine: 1,
-    cursorColumn: 1,
-    errors: [],
-    isValidating: true, // until its first lint result (v0.7.1)
-    documentVersion: 0,
-    schemaId: 'tei_lite', // matches DEFAULT_CONTENT's tei_lite xml-model PI
-    schemaSource: 'declared',
-  };
-}
 
 type Action =
   // Tab management
@@ -421,8 +377,8 @@ function reducer(state: MultiTabEditorState, action: Action): MultiTabEditorStat
   }
 }
 
-// Create initial state with one empty document
-const initialDoc = createInitialDocument();
+// Initial state with one document (src/store/initialDocument.ts)
+const initialDoc = INITIAL_DOCUMENT;
 const initialState: MultiTabEditorState = {
   openDocuments: [initialDoc],
   activeDocumentId: initialDoc.id,

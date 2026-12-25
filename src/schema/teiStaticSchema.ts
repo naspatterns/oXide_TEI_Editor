@@ -11,6 +11,7 @@ import {
   TEI_LITE_OPEN,
   TEI_LITE_REQUIRED_ATTRS,
 } from './teiLiteOfficial';
+import { IS_EMBED_SLIM, notInThisBuild } from './buildFlags';
 
 /**
  * Static TEI schema data for immediate autocompletion.
@@ -1945,7 +1946,10 @@ function loadP5Module(): Promise<P5Module> {
     // A failed fetch (offline cache miss) must not be remembered: forget the
     // rejected promise so a later attempt (the status bar's retry) imports
     // the chunk again.
-    p5ModulePromise = import('./teiP5Generated').catch((err: unknown) => {
+    // Not in the slim embed build (v0.11.1; a constant: the import is dropped).
+    p5ModulePromise = (
+      IS_EMBED_SLIM ? Promise.reject(notInThisBuild('TEI All')) : import('./teiP5Generated')
+    ).catch((err: unknown) => {
       p5ModulePromise = null;
       throw err;
     });
@@ -2056,7 +2060,9 @@ export async function getTeiAllElements(): Promise<ElementSpec[]> {
   const p5Elements = await getP5AllElements();
   // Child lists come from the official tei_all.rng (see teiAllOfficial.ts):
   // p5subset.json has no macro content, so P5-derived lists are partial.
-  const officialAll = await import('./teiAllOfficial');
+  const officialAll = await (IS_EMBED_SLIM
+    ? Promise.reject(notInThisBuild('TEI All'))
+    : import('./teiAllOfficial'));
 
   // Use a Map to merge: P5 data is primary, static data fills gaps
   const elementMap = new Map<string, ElementSpec>();

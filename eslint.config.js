@@ -9,6 +9,7 @@ export default tseslint.config(
       'dist',
       'dist-lib',
       'dist-embed',
+      'dist-embed-slim',
       'node_modules',
       'coverage',
       // Local agent scratch (git-ignored). Left-over worktrees under

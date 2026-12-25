@@ -25,6 +25,8 @@ import { SchemaLoadError } from '../schema/schemaFile';
 import { ToastContext } from '../components/Toast/useToast';
 import { builtinSchemaName } from '../utils/schemaDetector';
 import { t } from '../i18n/i18n';
+import { isEmbedMode } from '../embed/embedMode';
+import { builtinSchemasIncluded } from '../schema/buildFlags';
 
 const BUILTIN_SCHEMAS = ['tei_lite', 'tei_all'];
 
@@ -208,6 +210,9 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
         // Custom ids are registered explicitly at upload time; nothing to load.
         return null;
       }
+      // The slim embed build has no built-in schemas (v0.11.1): nothing to
+      // load, and nothing failed — the status bar says it is not in the build.
+      if (!builtinSchemasIncluded()) return null;
 
       const load = (async () => {
         setIsLoading(true);
@@ -289,8 +294,10 @@ export function SchemaProvider({ children }: { children: ReactNode }) {
   // Auto-load TEI Lite on mount.
   // This is a legitimate one-time async data fetch on mount; the alternative
   // (Suspense + use()) would require restructuring the whole provider tree.
+  // Not in embed mode (v0.11.1): the host usually supplies its schema, and a
+  // built-in one is loaded when a document needs it (embed/hostDocument.ts).
   useEffect(() => {
-    ensureSchema(DEFAULT_SCHEMA_ID);
+    if (!isEmbedMode()) void ensureSchema(DEFAULT_SCHEMA_ID);
   }, [ensureSchema]);
 
   const value = useMemo(

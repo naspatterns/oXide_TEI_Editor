@@ -1,7 +1,7 @@
 {
   "name": "oxide-tei-editor",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "Browser-based TEI XML editor, plus its validator as a Node library and the oxide-validate command-line tool",
   "license": "GPL-3.0-only",
   "type": "module",
@@ -37,6 +37,7 @@
     "build": "tsc -b && tsc -p tsconfig.lib.json --noEmit && vite build",
     "build:lib": "vite build -c vite.lib.config.ts && vite build -c vite.browser.config.ts && tsc -p tsconfig.lib.json --noEmit false --declaration --emitDeclarationOnly --outDir dist-lib/types && node scripts/bundleTypes.mjs",
     "build:embed": "vite build -c vite.embed.config.ts",
+    "build:embed:slim": "vite build -c vite.embed.config.ts --mode slim",
     "preview": "vite preview",
     "test": "vitest",
     "test:run": "vitest run",
@@ -52,7 +53,8 @@
     "generate-p5-schema": "npx tsx scripts/generateFromP5.ts",
     "generate-p5-schema:download": "npx tsx scripts/generateFromP5.ts --download",
     "generate-official-rng": "npx tsx scripts/generateFromOfficialRng.ts",
-    "generate-xsd-categories": "npx tsx scripts/generateXsdCategories.ts"
+    "generate-xsd-categories": "npx tsx scripts/generateXsdCategories.ts",
+    "generate-notices": "npx tsx scripts/generateNotices.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.18.0",

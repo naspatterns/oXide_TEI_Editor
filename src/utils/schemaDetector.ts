@@ -182,6 +182,11 @@ export function isCustomSchemaId(id: string | null | undefined): boolean {
 
 const BUILTIN_SCHEMA_NAMES: Record<string, string> = { tei_lite: 'TEI Lite', tei_all: 'TEI All' };
 
+/** True for 'tei_lite' and 'tei_all' (v0.11.1). */
+export function isBuiltinSchemaId(id: string | null | undefined): boolean {
+  return !!id && Object.prototype.hasOwnProperty.call(BUILTIN_SCHEMA_NAMES, id);
+}
+
 /** Display name of a built-in schema id ("tei_all" → "TEI All"); the id itself otherwise. */
 export function builtinSchemaName(id: string): string {
   return BUILTIN_SCHEMA_NAMES[id] ?? id;

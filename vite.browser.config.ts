@@ -10,15 +10,18 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
+import { thirdPartyNotices } from './vite-notices';
 
 const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')) as {
   version: string;
 };
 
 export default defineConfig({
+  plugins: [thirdPartyNotices(__dirname, 'dist-lib/browser.js')],
   publicDir: false,
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+    __EMBED_SLIM__: 'false',
     'import.meta.env.DEV': 'false',
     'process.env.NODE_ENV': '"production"',
   },

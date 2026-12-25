@@ -387,6 +387,12 @@ export interface EventData {
   cursor: CursorData;
   /** A plain click in the text — not a drag that selected something (v0.11.0). */
   click: ClickData;
+  /**
+   * Escape was pressed in the editor and nothing in it used the key (no
+   * completion list, search panel, menu or dialog to close; not while
+   * composing; no modifier) — for the host to close its own dialog (v0.11.1).
+   */
+  escape: Record<string, never>;
 }
 export type EventName = keyof EventData;
 export const EVENTS: readonly EventName[] = [
@@ -396,6 +402,7 @@ export const EVENTS: readonly EventName[] = [
   'save',
   'cursor',
   'click',
+  'escape',
 ];
 
 export interface ReadyMessage {

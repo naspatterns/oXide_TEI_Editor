@@ -5,6 +5,8 @@ export const HOST = 'http://127.0.0.1:4174/';
 /** The same files on a second origin. */
 export const OTHER = 'http://127.0.0.1:4175/';
 export const SUB_PATH = 'apps/oxide/';
+/** The slim embed build (v0.11.1). */
+export const SLIM_PATH = 'apps/oxide-slim/';
 
 export type DemoEvent = { event: string; data: Record<string, never> };
 /** What examples/embed/viewer.js leaves on `window` for the tests. */
@@ -22,14 +24,19 @@ export interface Demo {
 type W = { demo: Demo };
 
 /** Open the example viewer; `origin`: where the editor comes from. */
-export async function openViewer(page: Page, origin = HOST, query = ''): Promise<Frame> {
-  await page.goto(`${HOST}?app=${encodeURIComponent(`${origin}${SUB_PATH}`)}${query}`);
+export async function openViewer(
+  page: Page,
+  origin = HOST,
+  query = '',
+  sub = SUB_PATH,
+): Promise<Frame> {
+  await page.goto(`${HOST}?app=${encodeURIComponent(`${origin}${sub}`)}${query}`);
   await page.waitForFunction(() => {
     const { demo } = window as unknown as W;
     return demo?.ready || demo?.error;
   });
   expect(await page.evaluate(() => (window as unknown as W).demo.error)).toBeNull();
-  return page.frame({ url: (u) => u.pathname.startsWith(`/${SUB_PATH}`) })!;
+  return page.frame({ url: (u) => u.pathname.startsWith(`/${sub}`) })!;
 }
 
 /** One protocol call; an error answer becomes `{ code }`. */

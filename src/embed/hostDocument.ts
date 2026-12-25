@@ -7,7 +7,8 @@
  * the schema and the rules are known to be usable.
  */
 import { schemaEngine } from '../schema/SchemaEngine';
-import { schemaNameFromFileName } from '../utils/schemaDetector';
+import { detectSchemaAssignment, schemaNameFromFileName } from '../utils/schemaDetector';
+import { builtinSchemasIncluded } from '../schema/buildFlags';
 import { t } from '../i18n/i18n';
 import type { SchemaInfo } from '../types/schema';
 import type { SchemaContextValue } from '../store/useSchema';
@@ -48,6 +49,13 @@ export async function loadHostDocumentWith(
     }
     schemaId = custom.id;
   } else if (schema) {
+    // The slim embed build has none (v0.11.1): say so instead of a document
+    // that silently gets well-formedness checking only.
+    if (!builtinSchemasIncluded())
+      throw new HostLoadError(
+        'schema',
+        `"${schema.builtin}" is not part of this build (slim embed build): supply the schema as RELAX NG text`,
+      );
     schemaId = schema.builtin;
   }
   if (schematron) {
@@ -70,7 +78,13 @@ export async function loadHostDocumentWith(
     deps.clearSchematron();
   }
   if (custom) deps.registerCustomSchema(custom);
-  else if (schemaId) void deps.ensureSchema(schemaId);
+  // A built-in schema — named by the host, else the document's own (declared
+  // or TEI Lite by default) — is fetched first (v0.11.1: nothing is loaded at
+  // start-up any more), so that the document's first check is against it and
+  // no check runs against another schema or none. A load that fails resolves
+  // to null: the document opens with well-formedness checking only and the
+  // level says so (never throws). Uploaded ids resolve at once.
+  else await deps.ensureSchema(schemaId ?? detectSchemaAssignment(text).schemaId);
   // The host said this is the document — no "use as schema?" question.
   const id = deps.openFileAsTab(text, name, null, null);
   // No schema given: the document's own declaration (or TEI Lite) applies.

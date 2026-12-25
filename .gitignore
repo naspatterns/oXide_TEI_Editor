@@ -6,6 +6,7 @@ node_modules/
 dist/
 dist-lib/
 dist-embed/
+dist-embed-slim/
 
 # IDE / Editor
 .idea/

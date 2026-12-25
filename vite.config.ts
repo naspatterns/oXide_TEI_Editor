@@ -4,6 +4,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { manualChunks } from './vite-chunks';
 import { injectCsp } from './vite-csp';
+import { thirdPartyNotices } from './vite-notices';
 import { buildPrecacheList, applySwBuildData } from './vite-sw';
 
 // Read package.json synchronously so the version is available at config-load
@@ -49,7 +50,12 @@ function injectServiceWorkerBuildData(): Plugin {
 // index.html anchor is missing instead of silently shipping no CSP (audit #2).
 
 export default defineConfig({
-  plugins: [react(), injectServiceWorkerBuildData(), injectCsp()],
+  plugins: [
+    react(),
+    injectServiceWorkerBuildData(),
+    injectCsp(),
+    thirdPartyNotices(__dirname, 'dist'),
+  ],
   base: './',
   // Inject the package version as a build-time constant so user-visible
   // surfaces (About dialog, etc.) stay in lockstep with package.json.
@@ -58,6 +64,7 @@ export default defineConfig({
     __BUILD_STAMP__: JSON.stringify(BUILD_STAMP),
     // The app; the vendorable embed build is vite.embed.config.ts (v0.11.0).
     __EMBED_BUILD__: 'false',
+    __EMBED_SLIM__: 'false',
   },
   esbuild: {
     drop: ['console', 'debugger'], // Remove console.* and debugger in production

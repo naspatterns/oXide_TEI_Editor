@@ -336,6 +336,32 @@ describe('EmbedController', () => {
 
 const TEXT = '<a xml:id="r">\n<b>one</b>\n</a>';
 
+describe('EmbedController: Escape (v0.11.1)', () => {
+  const press = (claim = false) => {
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    if (claim) e.preventDefault();
+    act(() => {
+      document.body.dispatchEvent(e);
+    });
+  };
+
+  it('an Escape nothing used is sent to the host as `escape`; a used one is not', async () => {
+    const { unmount } = render(<EmbedController />);
+    fromHost({ protocol: PROTOCOL, version: 1, type: 'hello' });
+    press();
+    await flush();
+    expect(events('escape')).toEqual([{}]);
+    expect(sent.find((s) => s.message.event === 'escape')?.origin).toBe(HOST);
+    press(true);
+    await flush();
+    expect(events('escape')).toHaveLength(1);
+    unmount();
+    press();
+    await flush();
+    expect(events('escape')).toHaveLength(1);
+  });
+});
+
 describe('EmbedController: viewing, marking, modes and theme', () => {
   /** Connect and load `text` as document d1. */
   async function loaded(text = TEXT, extra: Partial<OpenDocument> = {}) {

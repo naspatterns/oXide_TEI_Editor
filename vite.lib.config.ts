@@ -33,6 +33,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     'import.meta.env.DEV': 'false',
+    __EMBED_SLIM__: 'false',
   },
   esbuild: {
     // As in the web build: the results carry what the console messages said.

@@ -5,6 +5,7 @@
 dist
 dist-lib
 dist-embed
+dist-embed-slim
 coverage
 node_modules
 package-lock.json

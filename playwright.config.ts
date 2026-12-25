@@ -8,7 +8,8 @@ import { defineConfig, devices } from '@playwright/test';
  * They exist for what jsdom cannot do: evaluate namespaced XPath
  * (Schematron, XPath search), real focus management, the service worker.
  *
- *   npm run build && npm run build:embed && npm run build:lib && npm run test:e2e
+ *   npm run build && npm run build:embed && npm run build:embed:slim \
+ *     && npm run build:lib && npm run test:e2e
  *
  * Set PW_CHANNEL=chrome to use an installed Chrome instead of the bundled
  * Chromium (`npx playwright install chromium`).
@@ -20,7 +21,11 @@ const PORT = 4173;
  * cross-origin postMessage (v0.10.0).
  */
 export const HOST_PAGE_PORT = 4174;
-/** The same server once more: the vendored build on a second origin (v0.11.0). */
+/**
+ * The same server once more: the vendored build on a second origin (v0.11.0).
+ * Both example servers also serve the slim embed build (dist-embed-slim/) at
+ * /apps/oxide-slim/ (v0.11.1) — no extra port.
+ */
 export const VENDOR_PORT = 4175;
 
 export default defineConfig({

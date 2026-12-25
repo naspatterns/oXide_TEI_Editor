@@ -11,7 +11,7 @@ const params = new URLSearchParams(location.search);
 const appUrl = params.get('app') || './apps/oxide/index.html';
 const lang = params.get('lang') === 'ko' ? 'ko' : 'en';
 
-const demo = { editor: null, events: [], taken: [], theme: null, error: null };
+const demo = { editor: null, events: [], taken: [], theme: null, error: null, closed: 0 };
 window.demo = demo; // what the tests look at
 
 const iframe = $('editor');
@@ -151,6 +151,23 @@ try {
     const { dirty } = await editor.markSaved(doc.revision);
     $('take').hidden = !dirty;
     $('status').textContent = `Took ${doc.text.length} characters (changed: ${doc.changed})`;
+  };
+  // Closing the dialog. A key press inside the iframe stays there: the editor
+  // passes on an Escape it did not use itself as the `escape` event (0.11.1),
+  // e.g. not the one that closes its completion list.
+  const close = () => {
+    if ($('viewer').hidden) return;
+    $('viewer').hidden = true;
+    $('reopen').hidden = false;
+    $('reopen').focus();
+    demo.closed += 1;
+  };
+  editor.on('escape', close);
+  document.addEventListener('keydown', (e) => e.key === 'Escape' && close());
+  $('close').onclick = close;
+  $('reopen').onclick = () => {
+    $('reopen').hidden = true;
+    $('viewer').hidden = false;
   };
   $('theme').onclick = async () => {
     const dark = document.documentElement.dataset.theme !== 'dark';

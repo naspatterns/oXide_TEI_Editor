@@ -5,6 +5,48 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.1] - 2026-12-25 — Embed polish
+
+Four leftovers of the embed work. The normal app (`npm run build` → `dist/`)
+behaves as before: every change is limited to embed mode, the embed build
+configs, the build checks and the documentation. The embedding protocol stays
+at **version 1** (one event added), and the validator is unchanged (the
+diagnostics of the 155-case snapshot are identical).
+
+### Added
+
+- **`escape` event** — Escape pressed in the embedded editor reaches the host
+  when nothing in the editor used it: no dialog, menu, completion list, search
+  field or tag menu open, no input method composing, no modifier. Host helper:
+  `editor.on('escape', …)`. The example dialog (`examples/embed/index.html`)
+  now closes on Escape from inside the editor. The search field and the wrap
+  dialog now mark the Escape they use as used.
+- **Slim embed build** — `npm run build:embed:slim` → `dist-embed-slim/`
+  (23 files, 1.6 MB; the full embed build is 33 files, 3.7 MB), for hosts
+  that always supply the schema: no built-in TEI schemas (grammars and
+  tables), no AI demo, no Problems panel. Without a supplied schema it checks
+  well-formedness only and says so (`checkingLevel: 'none'`, status bar "TEI
+  Lite is not in this build"); `load` with a built-in schema answers
+  `schema-error`. It never tries to fetch what was left out.
+- **Third-party notices for everything bundled** —
+  `THIRD-PARTY-NOTICES.txt` now lists every npm package bundled into
+  `dist/`, `dist-embed/` and `dist-lib/browser.js` (28 + 4: React,
+  CodeMirror, idb-keyval, fontoxpath and their dependencies) with version,
+  licence, copyright lines and the licence texts, grouped, plus the TEI
+  schema files. Written by `npm run generate-notices` from the modules Rollup
+  actually bundles; every build stops when a bundled package is missing from
+  the file.
+
+### Changed
+
+- **The embedded editor no longer loads TEI Lite at start-up.** A built-in
+  schema is loaded only when a document needs one; a host that supplies its
+  schema never downloads it (first load of the example: 14 files,
+  1,791,547 bytes → 13 files, 1,505,512 bytes). `load` without a schema now
+  answers once the built-in schema it needs is ready, so the first
+  `validation` event already uses it. The status bar shows no "not loaded"
+  state in between.
+
 ## [0.11.0] - 2026-12-22 — A text view for other apps
 
 A host app can now serve the editor from its own site and use it as a viewer

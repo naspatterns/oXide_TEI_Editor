@@ -13,7 +13,7 @@
       host owns the tabs, the buttons and the text; the editor in the iframe
       shows, marks, checks and (when asked to) edits it.
     -->
-    <div class="dialog" role="dialog" aria-labelledby="title">
+    <div class="dialog" id="viewer" role="dialog" aria-labelledby="title">
       <header>
         <h1 id="title">Letters from a lighthouse</h1>
         <span class="version">version 3</span>
@@ -22,6 +22,7 @@
         <button id="mode" aria-pressed="false">Edit</button>
         <button id="take" hidden>Use edited text</button>
         <button id="theme" aria-pressed="false">Dark</button>
+        <button id="close" aria-label="Close">×</button>
       </header>
       <nav role="tablist" aria-label="View">
         <button role="tab" data-tab="base">Version 3</button>
@@ -45,6 +46,8 @@
         <span id="validation" data-valid=""></span>
       </footer>
     </div>
+    <!-- Escape — on this page or inside the editor — closes the dialog. -->
+    <button id="reopen" hidden>Open the XML dialog</button>
     <script type="module" src="./viewer.js"></script>
   </body>
 </html>

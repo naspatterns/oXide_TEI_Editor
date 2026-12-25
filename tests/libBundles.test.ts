@@ -12,11 +12,18 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { missingNotices, type BundledPackage } from '../vite-notices';
 
 const ROOT = path.resolve(__dirname, '..');
 let out = path.join(ROOT, 'node_modules/.cache/oxide-lib-test');
+/** What browser.js bundled, from its third-party-notices plugin (v0.11.1). */
+const REPORT = path.join(ROOT, 'node_modules/.cache/oxide-lib-test.packages.jsonl');
+let bundled: BundledPackage[] | null = null;
 const run = (script: string, ...args: string[]) =>
-  promisify(execFile)(process.execPath, [path.join(ROOT, script), ...args], { cwd: ROOT });
+  promisify(execFile)(process.execPath, [path.join(ROOT, script), ...args], {
+    cwd: ROOT,
+    env: { ...process.env, OXIDE_BUNDLE_REPORT: REPORT },
+  });
 const read = (name: string) => fs.readFileSync(path.join(out, name), 'utf8');
 
 beforeAll(async () => {
@@ -24,6 +31,7 @@ beforeAll(async () => {
     out = path.resolve(ROOT, process.env.OXIDE_LIB_DIST);
     return;
   }
+  fs.rmSync(REPORT, { force: true });
   const vite = (config: string, ...rest: string[]) =>
     run(
       'node_modules/vite/bin/vite.js',
@@ -54,6 +62,12 @@ beforeAll(async () => {
   fs.rmSync(types, { recursive: true, force: true });
   fs.cpSync(path.join(ROOT, 'node_modules/.cache/oxide-lib-types'), types, { recursive: true });
   await run('scripts/bundleTypes.mjs', types, out);
+  bundled = fs
+    .readFileSync(REPORT, 'utf8')
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(l) as { build: string; packages: BundledPackage[] })
+    .find((l) => l.build === 'dist-lib/browser.js')!.packages;
 }, 240_000);
 
 const imports = (js: string) => [
@@ -67,6 +81,13 @@ const imports = (js: string) => [
 const lazy = (js: string) => [...js.matchAll(/\bimport\(\s*["'`]([^"'`]+)/g)].map((m) => m[1]!);
 
 describe('browser.js', () => {
+  it('every package it bundles is in THIRD-PARTY-NOTICES.txt (v0.11.1)', (ctx) => {
+    if (!bundled) return ctx.skip();
+    expect(bundled.map((p) => p.name)).toEqual(['fontoxpath', 'prsc', 'whynot', 'xspattern']);
+    const notices = fs.readFileSync(path.join(ROOT, 'public/THIRD-PARTY-NOTICES.txt'), 'utf8');
+    expect(missingNotices(bundled, notices)).toEqual([]);
+  });
+
   it('imports nothing up front; its lazy chunks are its own files', () => {
     const js = read('browser.js');
     expect(imports(js)).toEqual([]);

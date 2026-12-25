@@ -13,6 +13,8 @@
  *     await store(text);
  *     await editor.markSaved(revision);
  *   });
+ *   // Escape inside the editor that the editor did not use (0.11.1):
+ *   editor.on('escape', () => closeMyDialog());
  *
  * Security: messages are accepted only from the iframe's window and the
  * editor's origin (taken from the iframe's URL unless given), and are sent

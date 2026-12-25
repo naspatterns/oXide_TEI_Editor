@@ -10,6 +10,7 @@
  * with one button per call, `/validate.html` the validator without the editor.
  * What a host app would vendor is served from sub-folders (v0.11.0):
  *   /apps/oxide/  ← dist-embed/ (npm run build:embed) — the same-origin editor
+ *   /apps/oxide-slim/ ← dist-embed-slim/ (npm run build:embed:slim, v0.11.1)
  *   /validator/   ← dist-lib/   (npm run build:lib)   — browser.js
  *
  * `/oxide-embed-host.js` is the host helper, bundled from src/embed/host.ts
@@ -42,6 +43,7 @@ const TYPES = {
 /** URL prefix → folder; the first match counts. */
 const FOLDERS = [
   ['/apps/oxide/', join(root, 'dist-embed')],
+  ['/apps/oxide-slim/', join(root, 'dist-embed-slim')],
   ['/validator/', join(root, 'dist-lib')],
   ['/', exampleDir],
 ];

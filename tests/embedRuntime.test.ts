@@ -97,8 +97,33 @@ describe('loadHostDocumentWith', () => {
       id: 'doc1',
       schemaId: null,
     });
-    expect(d.calls).toEqual(['clearSchematron', 'open']);
+    // v0.11.1: TEI Lite (nothing declared) is fetched before the document opens.
+    expect(d.calls).toEqual(['clearSchematron', 'ensure', 'open']);
+    expect(d.ensureSchema).toHaveBeenCalledWith('tei_lite');
     expect(d.openFileAsTab).toHaveBeenCalledWith('<a/>', 'a.xml', null, null);
+  });
+
+  it('no schema: the declared built-in is loaded first, and awaited (v0.11.1)', async () => {
+    const d = deps();
+    let release!: () => void;
+    (d.ensureSchema as ReturnType<typeof vi.fn>).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          d.calls.push('ensure');
+          release = () => resolve(null);
+        }),
+    );
+    const text =
+      '<?xml-model href="http://www.tei-c.org/release/xml/tei/custom/schema/relaxng/tei_all.rng"?><TEI/>';
+    const done = loadHostDocumentWith({ text, name: 'a.xml' }, d);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(d.calls).toEqual(['clearSchematron', 'ensure']);
+    release();
+    expect(await done).toEqual({ id: 'doc1', schemaId: null });
+    expect(d.calls).toEqual(['clearSchematron', 'ensure', 'open']);
+    expect(d.ensureSchema).toHaveBeenCalledWith('tei_all');
+    // Nothing is pinned: the document's declaration keeps deciding.
+    expect(d.setDocumentSchemaId).not.toHaveBeenCalled();
   });
 
   it('built-in schema', async () => {
@@ -119,6 +144,9 @@ describe('loadHostDocumentWith', () => {
       expect.objectContaining({ id: 'custom_mine' }),
     );
     expect((d.registerCustomSchema as ReturnType<typeof vi.fn>).mock.calls[0]).toHaveLength(1);
+    // Its own schema: no built-in is fetched for it (v0.11.1).
+    expect(d.ensureSchema).not.toHaveBeenCalled();
+    expect(d.calls).toEqual(['clearSchematron', 'register', 'open', 'setSchema']);
   });
 
   it('a broken schema or rule set changes nothing', async () => {

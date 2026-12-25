@@ -1,15 +1,25 @@
 import { useState, useCallback, lazy, Suspense } from 'react';
 import { OutlinePanel } from '../Outline/OutlinePanel';
 import { useT } from '../../i18n/i18n';
+import { IS_EMBED_SLIM, notInThisBuild } from '../../schema/buildFlags';
 import './RightPanel.css';
 
 // Lazy load heavy panels to reduce initial bundle size
 const PreviewPanel = lazy(() =>
   import('../Preview/PreviewPanel').then((m) => ({ default: m.PreviewPanel })),
 );
-const AIPanel = lazy(() => import('../AI/AIPanel').then((m) => ({ default: m.AIPanel })));
+// Neither is in the slim embed build (v0.11.1; a constant, so the bundler
+// drops both chunks there): the AI panel is a demo, and the Problems panel
+// checks the open folder, which embed mode never has. Their tabs are hidden.
+const AIPanel = lazy(() =>
+  IS_EMBED_SLIM
+    ? Promise.reject(notInThisBuild('The AI demo'))
+    : import('../AI/AIPanel').then((m) => ({ default: m.AIPanel })),
+);
 const ProblemsPanel = lazy(() =>
-  import('../Problems/ProblemsPanel').then((m) => ({ default: m.ProblemsPanel })),
+  IS_EMBED_SLIM
+    ? Promise.reject(notInThisBuild('The Problems panel'))
+    : import('../Problems/ProblemsPanel').then((m) => ({ default: m.ProblemsPanel })),
 );
 
 type PanelMode = 'outline' | 'preview' | 'problems' | 'ai';
@@ -55,21 +65,25 @@ export function RightPanel() {
         >
           {t('panels.preview')}
         </button>
-        <button
-          className={`right-panel-tab ${mode === 'problems' ? 'right-panel-tab-active' : ''}`}
-          onClick={() => handleModeChange('problems')}
-          title={t('panels.right.problemsTitle')}
-        >
-          {t('panels.problems')}
-        </button>
-        <button
-          className={`right-panel-tab ${mode === 'ai' ? 'right-panel-tab-active' : ''}`}
-          onClick={() => handleModeChange('ai')}
-          title={t('panels.right.aiTitle')}
-          aria-label={t('panels.right.aiLabel')}
-        >
-          {t('panels.right.ai')}
-        </button>
+        {!IS_EMBED_SLIM && (
+          <button
+            className={`right-panel-tab ${mode === 'problems' ? 'right-panel-tab-active' : ''}`}
+            onClick={() => handleModeChange('problems')}
+            title={t('panels.right.problemsTitle')}
+          >
+            {t('panels.problems')}
+          </button>
+        )}
+        {!IS_EMBED_SLIM && (
+          <button
+            className={`right-panel-tab ${mode === 'ai' ? 'right-panel-tab-active' : ''}`}
+            onClick={() => handleModeChange('ai')}
+            title={t('panels.right.aiTitle')}
+            aria-label={t('panels.right.aiLabel')}
+          >
+            {t('panels.right.ai')}
+          </button>
+        )}
       </div>
       <div className="right-panel-content">
         {mode === 'outline' && <OutlinePanel />}

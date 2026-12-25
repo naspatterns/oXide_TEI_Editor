@@ -37,6 +37,8 @@ import {
   resolveTarget,
 } from './editorBridge';
 import { applyHostTheme } from './hostTheme';
+import { forwardUnclaimedEscape } from './escapeKey';
+import { openDialogCount } from '../hooks/useDialogFocus';
 import { CHROME_PARTS, ProtocolError, type CursorData, type EmbedModeName } from './protocol';
 import { useEditor } from '../store/useEditor';
 import { useActiveSchema } from '../hooks/useActiveSchema';
@@ -410,6 +412,14 @@ export default function EmbedController() {
       setLintListener(null);
     };
   }, [origin]);
+
+  // Escape nothing in the editor used → the host (v0.11.1).
+  useEffect(() => {
+    const forwarding = forwardUnclaimedEscape(window, openDialogCount, () => {
+      channelRef.current?.emit('escape', {});
+    });
+    return () => forwarding.dispose();
+  }, []);
 
   // The text view's events, and its highlights (v0.11.0).
   useEffect(() => {

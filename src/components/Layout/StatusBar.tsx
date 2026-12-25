@@ -5,7 +5,8 @@ import { useCursor } from '../../store/useCursor';
 import { useSchema } from '../../store/useSchema';
 import type { ValidationError } from '../../types/schema';
 import { useSchemaIntake } from '../SchemaIntake/useSchemaIntake';
-import { builtinSchemaName, isCustomSchemaId } from '../../utils/schemaDetector';
+import { builtinSchemaName, isCustomSchemaId, isBuiltinSchemaId } from '../../utils/schemaDetector';
+import { builtinSchemasIncluded } from '../../schema/buildFlags';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { GroupedDiagnosticList } from '../Diagnostics/GroupedDiagnosticList';
 import { groupDiagnostics } from '../../utils/diagnosticGroups';
@@ -81,7 +82,11 @@ export function StatusBar({ showBar = true }: { showBar?: boolean } = {}) {
       setRetrying(false);
     }
   }, [ensureSchema, failedSchemaId]);
-  const notCheckedAgainstSchema = missingSchemaName !== null || schemaLoadError !== undefined;
+  // The slim embed build has no built-in schemas (v0.11.1): well-formedness
+  // only, said as such (not "loading" for ever).
+  const builtinLeftOut = !schema && isBuiltinSchemaId(failedSchemaId) && !builtinSchemasIncluded();
+  const notCheckedAgainstSchema =
+    missingSchemaName !== null || schemaLoadError !== undefined || builtinLeftOut;
   // No schema yet, and it neither failed nor is missing: still loading.
   const schemaPending = !schema && !notCheckedAgainstSchema;
   // No schema declared: TEI Lite is ASSUMED — say so (v0.6.3).
@@ -271,6 +276,15 @@ export function StatusBar({ showBar = true }: { showBar?: boolean } = {}) {
               >
                 {missingLabels.text}
               </button>
+            )}
+            {builtinLeftOut && (
+              <span
+                className="statusbar-schema statusbar-schema-missing"
+                data-testid="statusbar-not-in-build"
+                title={t('panels.status.notInBuildTitle', failedSchemaName)}
+              >
+                {t('panels.status.notInBuild', failedSchemaName)}
+              </span>
             )}
             {schemaLoadError !== undefined && (
               <button

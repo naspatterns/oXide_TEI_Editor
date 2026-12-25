@@ -1,6 +1,7 @@
 import type { SchemaInfo, ElementSpec } from '../types/schema';
 import { schemaSourceFingerprint } from '../utils/contentFingerprint';
 import { getTeiLiteElements, getTeiAllElements, getElementCounts } from './teiStaticSchema';
+import { IS_EMBED_SLIM, notInThisBuild } from './buildFlags';
 import { parseRng } from './rngParser';
 import { extractEmbeddedSchematron } from './schematron';
 import { t } from '../i18n/translate';
@@ -59,6 +60,9 @@ export class SchemaEngine {
 
   /** Fetch the official .rng source of a built-in (lazy chunk). Overridable in tests. */
   protected importOfficialGrammar(id: string): Promise<string> {
+    // The slim embed build has no grammar chunks (v0.11.1): a constant, so
+    // the bundler drops both imports there.
+    if (IS_EMBED_SLIM) return Promise.reject(notInThisBuild(`The ${id} grammar`));
     return (
       id === 'tei_all'
         ? import('./official/tei_all.rng?raw')

@@ -8,6 +8,7 @@
 import type { AIMessage, XMLContext } from '../types';
 import type { IAIProvider, ChatOptions } from './types';
 import { t } from '../../i18n/i18n';
+import { IS_EMBED_SLIM, notInThisBuild } from '../../schema/buildFlags';
 
 /** Simulate network delay */
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -29,7 +30,10 @@ export class MockAIProvider implements IAIProvider {
 
     // The canned answers (both languages) load with the first question,
     // not with the app (v0.8.0: kept out of the main bundle).
-    const { getMockResponse } = await import('../prompts/mockResponses');
+    // No AI demo in the slim embed build (v0.11.1; the import is dropped).
+    const { getMockResponse } = await (IS_EMBED_SLIM
+      ? Promise.reject(notInThisBuild('The AI demo'))
+      : import('../prompts/mockResponses'));
     return getMockResponse(lastUserMessage.content, context);
   }
 

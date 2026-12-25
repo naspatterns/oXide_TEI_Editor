@@ -7,7 +7,8 @@ user's saves. The two pages talk with `window.postMessage`.
 
 - Protocol name: `oxide-embed`
 - Protocol version: **1** (first shipped in oXide 0.10.0; methods, events and
-  fields marked _0.11.0_ were added in that release)
+  fields marked _0.11.0_ were added in that release; the `escape` event in
+  0.11.1)
 - Host helper: `src/embed/host.ts`, built as `dist-lib/embed-host.js` with
   its types in `dist-lib/embed-host.d.ts`. Each is one file without imports
   that can be copied; the package exports them as
@@ -50,6 +51,19 @@ host to copy into any sub-folder of its own site. Unlike the public site it
 - consists of `.html`, `.js`, `.css` and `.txt` files with relative URLs.
 
 It is 33 files, 3.7 MB in all; `tests/embedBuild.test.ts` checks these rules.
+`THIRD-PARTY-NOTICES.txt` in it lists the packages bundled into it (0.11.1).
+
+### The slim build (0.11.1)
+
+`npm run build:embed:slim` writes `dist-embed-slim/`: the same build without
+the built-in TEI schemas (TEI Lite and TEI All grammars and tables), the AI
+demo and the Problems panel, for a host that **always** supplies the schema as
+RELAX NG text (23 files, 1.6 MB). With a supplied schema it checks exactly
+like the full build. Without one, it checks well-formedness only and says so:
+the validation data has `checkingLevel: 'none'`, `schemaId: null` and
+`valid: false`, and the status bar says the schema is not in this build. A
+`load` with `schema: { builtin }` is answered with `schema-error`. Nothing is
+fetched for the parts that were left out.
 Same-origin embedding does not weaken storage isolation: the editor neither
 reads nor writes the host's `localStorage`, `sessionStorage` or IndexedDB.
 
@@ -163,7 +177,11 @@ The `load` parameters:
   it as supplied by the page and offers no schema controls (0.11.0).
 
   Without `schema`, the document's own `<?xml-model?>` declaration decides,
-  and TEI Lite is used if there is none.
+  and TEI Lite is used if there is none. Since 0.11.1 the embedded editor
+  loads a built-in schema only when a document needs it, and `load` answers
+  once that schema is ready, so the first `validation` event already uses
+  it. A host that supplies its schema never downloads TEI Lite. In the slim
+  build (above) there are no built-in schemas.
 
 - `schematron`: `{ text, name?, files?: [{ path, text }] }`. These rules run
   on top of the schema. Without it, no extra rules run (the grammar's
@@ -330,6 +348,7 @@ Editor → host:
 | `save`       | `{ revision, text, name }`          | the user pressed Save; store `text`, then call `markSaved` |
 | `cursor`     | a place, see below (0.11.0)         | the caret or the selection moved (debounced, 150 ms)       |
 | `click`      | a place + `highlights` (0.11.0)     | a plain click in the text, not a drag that selected        |
+| `escape`     | `{}` (0.11.1)                       | Escape that nothing in the editor used, see below          |
 
 The data of `cursor` and `click`:
 
@@ -345,6 +364,14 @@ The data of `cursor` and `click`:
 ```
 
 `xmlId` is `null` for an element without `xml:id`.
+
+`escape` (0.11.1): the user pressed Escape in the editor and nothing in the
+editor used it — no dialog, menu, completion list, search field or tag menu
+was open, no input method was composing, and no modifier was held. A host
+that shows the editor in a dialog or an overlay can close it on this event,
+as it would on its own Escape. An Escape that closes a completion list is not
+sent; the next one is. With the host helper: `editor.on('escape', …)`. A
+0.11.0 editor never sends it; look for it in `ready.events`.
 
 `markSaved(revision)` marks the document clean only if its text is still the
 one that was saved. If the user typed on in the meantime, it stays dirty, and

@@ -20,15 +20,23 @@ In the oXide repository:
 
 ```bash
 npm ci
-npm run build:embed   # → dist-embed/  the editor (33 files, 3.7 MB)
-npm run build:lib     # → dist-lib/    the host helper and the validator
+npm run build:embed:slim   # → dist-embed-slim/  the editor (23 files, 1.6 MB)
+npm run build:lib          # → dist-lib/         the host helper and the validator
 ```
+
+The workbench always supplies its schema (step 3), so it can take the **slim**
+build (0.11.1): the same editor without the built-in TEI schemas, the AI demo
+and the Problems panel. The full build is `npm run build:embed` →
+`dist-embed/` (33 files, 3.7 MB); it is the one to take if a text may ever be
+loaded without a schema. On first load the slim editor downloads 12 files,
+1.50 MB (the full one 13 files, 1.51 MB: neither fetches a TEI grammar when
+the page supplies the schema).
 
 Copy into the workbench:
 
 | from                                                                          | to              |
 | ----------------------------------------------------------------------------- | --------------- |
-| everything in `dist-embed/`                                                   | `public/oxide/` |
+| everything in `dist-embed-slim/` (or `dist-embed/`)                           | `public/oxide/` |
 | `dist-lib/embed-host.js` + `embed-host.d.ts`                                  | `src/oxide/`    |
 | `dist-lib/browser.js`, `browser.d.ts` and `browser-chunks/` (only for step 8) | `src/oxide/`    |
 
@@ -100,8 +108,17 @@ function OxideView({ lang, onReady }: { lang: 'ko' | 'en'; onReady(e: OxideEmbed
   before the first text is loaded. The editor needs its size.
 - Every call returns a promise. Calls may follow `load` without waiting for
   it: they are answered for the new text.
-- **Escape** pressed inside the iframe does not reach the dialog, and Tab can
-  move from the dialog into the iframe. Keep the visible close button.
+- **Escape** pressed inside the iframe is sent to the page as an `escape`
+  event when nothing in the editor used it (0.11.1). Close the dialog on it
+  as on the dialog's own Escape:
+
+  ```ts
+  editor.on('escape', () => closeDialog());
+  ```
+
+  An Escape that closes the editor's completion list, search field or one of
+  its dialogs is not sent; the next one is. Tab can still move from the
+  dialog into the iframe; keep the visible close button.
 
 If the workbench ever sends a Content-Security-Policy or `X-Frame-Options`,
 it must allow framing its own pages (`frame-src 'self'`,
@@ -125,6 +142,10 @@ await editor.load({
 - Pass the schema with every `load`. The same text is compiled only once.
 - A schema that cannot be used rejects with code `schema-error`, and the
   previous text stays.
+- In the slim build, a text loaded **without** `schema` is checked for
+  well-formedness only: `v.checkingLevel === 'none'`, `v.valid === false`,
+  and the status bar says the schema is not in this build. `schema: {
+builtin: … }` rejects with `schema-error` there.
 
 The result arrives as an event:
 
@@ -299,6 +320,16 @@ permission is for the workbench only; anyone else who copies these files has
 the GPL. Keep `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt` in `public/oxide/`:
 third-party parts have their own licences, which the permission does not
 change.
+
+`THIRD-PARTY-NOTICES.txt` (0.11.1) names every package bundled into the
+editor and into `browser.js`, with its version, licence, copyright lines and
+licence text, and the TEI schema files. All are MIT, except idb-keyval
+(Apache-2.0, whose full text is included) and the TEI files (CC BY 3.0 /
+BSD-2-Clause, TEI Consortium). The build stops when a bundled package is
+missing from it; `npm run generate-notices` writes it again after a
+dependency change. `browser.js` bundles fontoxpath, prsc, whynot and
+xspattern (MIT): if the workbench ships `browser.js` without `public/oxide/`,
+carry the notices file with it.
 
 ## Checklist
 

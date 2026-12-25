@@ -13,14 +13,18 @@ All texts are made up.
 To run them:
 
 ```bash
-npm run build:embed && npm run build:lib
+npm run build:embed && npm run build:embed:slim && npm run build:lib
 node scripts/serveEmbedExample.mjs
 ```
 
 and open http://127.0.0.1:4174/. The server also provides what a host app
 would copy into its own site: the editor (`dist-embed/`) at `/apps/oxide/`, the
 validator (`dist-lib/`) at `/validator/`, and the host helper at
-`/oxide-embed-host.js`. The end-to-end tests use the same server.
+`/oxide-embed-host.js`; the slim editor (`dist-embed-slim/`, 0.11.1) is at
+`/apps/oxide-slim/`. The end-to-end tests use the same server.
+
+In `index.html`, Escape closes the dialog also while the focus is in the
+editor (the `escape` event, 0.11.1); "Open the XML dialog" brings it back.
 
 `?app=<editor URL>` embeds another copy of the editor. `basic.html` uses
 `http://localhost:4173/` by default when it is served from this machine
