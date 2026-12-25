@@ -8,7 +8,7 @@ user's saves. The two pages talk with `window.postMessage`.
 - Protocol name: `oxide-embed`
 - Protocol version: **1** (first shipped in oXide 0.10.0; methods, events and
   fields marked _0.11.0_ were added in that release; the `escape` event in
-  0.11.1)
+  0.11.1; the data fields of diagnostics in 0.12.0)
 - Host helper: `src/embed/host.ts`, built as `dist-lib/embed-host.js` with
   its types in `dist-lib/embed-host.d.ts`. Each is one file without imports
   that can be copied; the package exports them as
@@ -391,9 +391,20 @@ This has the same shape as a document in the `oxide-validate` JSON report
   checkingLevel,    // 'full' | 'limited' | 'basic' | 'none'
   errorCount, warningCount, referenceWarningCount, skippedChecks,
   diagnostics: [{ severity, source, message, line, column,
-                  endLine?, endColumn?, notice?, checks? }]
+                  endLine?, endColumn?, notice?, checks?,
+                  // 0.12.0:
+                  code?, element?, parent?, otherElement?, attribute?, value?,
+                  expectedElements?, missingElements?, expectedAttributes?,
+                  missingAttributes?, allowedValues?, allowedValuesOpen? }]
 }
 ```
+
+The fields added in 0.12.0 say as data what `message` says as text: a stable
+`code`, the names involved, and the complete lists of what the schema allows
+at that place. [diagnostics.md](diagnostics.md) describes them. An older
+editor does not send them, and codes can be added, so fall back to `message`.
+The lists make the event larger: about 2 KB for each misplaced element in a
+TEI paragraph.
 
 `source` is one of `well-formedness`, `relaxng`, `schematron`, `reference`
 or `checker`.

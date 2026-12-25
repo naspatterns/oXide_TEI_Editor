@@ -28,7 +28,8 @@ import { getXPath2EngineSnapshot, loadXPath2Engine } from '../schema/xpath2Engin
 export { SchemaLoadError } from '../schema/schemaFile';
 export type { SchemaLoadErrorCode } from '../schema/schemaFile';
 export type { BuiltinSchemaId } from '../core/api';
-export type { Diagnostic, DocumentResult } from '../core/result';
+export type { Diagnostic, DiagnosticCode, DiagnosticData, DocumentResult } from '../core/result';
+export { diagnosticText, type DiagnosticLocale } from '../i18n/diagnosticDisplay';
 export type { DiagnosticSource } from '../core/corpus';
 export type { CheckingLevel } from '../schema/schemaQuery';
 

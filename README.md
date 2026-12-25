@@ -167,7 +167,7 @@ const rules = await loadSchematron(await readFile('house.sch', 'utf8'), {
 const { files } = await validatePaths(['a.xml', 'b.xml'], { schematron: rules });
 ```
 
-`source` says what produced a diagnostic: `well-formedness`, `relaxng`, `schematron`, `reference` (advisory pointer warnings) or `checker` (a note about the check itself). Entries with a `notice` are notes, not problems in the document. `validateFiles()` takes any `{ path, read() }` inputs and a `resolveSchemaFile` callback, for files that are not on disk. The types are in `dist-lib/types/`.
+`source` says what produced a diagnostic: `well-formedness`, `relaxng`, `schematron`, `reference` (advisory pointer warnings) or `checker` (a note about the check itself). Entries with a `notice` are notes, not problems in the document. `validateFiles()` takes any `{ path, read() }` inputs and a `resolveSchemaFile` callback, for files that are not on disk. Each diagnostic also carries a stable `code`, the element and attribute names involved and the complete lists of what the schema allows there: [docs/diagnostics.md](docs/diagnostics.md). The types are in `dist-lib/types/`.
 
 ## Embedding, links and opening files
 

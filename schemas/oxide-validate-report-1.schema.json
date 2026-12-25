@@ -213,8 +213,58 @@
           "description": "Present when the entry is a note about the check, not a problem in the document: skipped Schematron checks, a document not checked against its schema because of its entities (limited), the 1,000-problem cut-off (truncated), or a schema that could not be loaded (not-checked).",
           "enum": ["skipped", "limited", "truncated", "not-checked"]
         },
-        "checks": { "$ref": "#/$defs/count" }
+        "checks": { "$ref": "#/$defs/count" },
+        "code": {
+          "description": "The kind of problem (since oXide 0.12.0, like all properties below; docs/diagnostics.md). A code keeps its meaning; codes may be added.",
+          "type": "string"
+        },
+        "element": {
+          "description": "The element the problem is about. Names are written as in the document (prefix:name), as {namespace}name when no prefix is declared; * is any name.",
+          "type": "string"
+        },
+        "parent": {
+          "description": "The parent of `element`; absent for the document element.",
+          "type": "string"
+        },
+        "otherElement": {
+          "description": "The element that excludes `element` (element-conflict).",
+          "type": "string"
+        },
+        "attribute": { "type": "string" },
+        "value": {
+          "description": "The wrong value or text, the repeated ID or the reference that leads nowhere.",
+          "type": "string"
+        },
+        "expectedElements": {
+          "description": "All elements the schema allows at this place.",
+          "$ref": "#/$defs/names"
+        },
+        "missingElements": {
+          "description": "Elements that must still come: one entry per requirement, one of whose names must come.",
+          "$ref": "#/$defs/requirements"
+        },
+        "expectedAttributes": {
+          "description": "All attributes the element may have besides those it already has.",
+          "$ref": "#/$defs/names"
+        },
+        "missingAttributes": {
+          "description": "Required attributes that are missing, entries as in `missingElements`.",
+          "$ref": "#/$defs/requirements"
+        },
+        "allowedValues": {
+          "description": "The values the schema lists by name ('' = empty).",
+          "$ref": "#/$defs/names"
+        },
+        "allowedValuesOpen": {
+          "description": "The schema also accepts values that are not listed (by a datatype).",
+          "const": true
+        }
       }
+    },
+    "names": { "type": "array", "items": { "type": "string" } },
+    "requirements": {
+      "type": "array",
+      "items": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
     }
   }
 }

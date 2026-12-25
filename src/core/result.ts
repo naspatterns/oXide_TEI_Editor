@@ -4,10 +4,17 @@
  * (api.ts) and the embedding protocol (src/embed/, v0.10.0).
  */
 import type { ValidationError } from '../types/schema';
+import type { DiagnosticCode, DiagnosticData } from '../types/diagnostic';
 import type { CheckingLevel } from '../schema/schemaQuery';
 import { summarizeErrors, type DiagnosticSource } from './corpus';
 
-export interface Diagnostic {
+export type { DiagnosticCode, DiagnosticData };
+
+/**
+ * One problem or note. The fields of `DiagnosticData` (v0.12.0) say as data
+ * what the English `message` says as text; see docs/diagnostics.md.
+ */
+export interface Diagnostic extends DiagnosticData {
   severity: 'error' | 'warning';
   source: DiagnosticSource;
   message: string;
@@ -47,10 +54,42 @@ export interface DocumentResult {
   diagnostics: Diagnostic[];
 }
 
+const NAME_KEYS = ['code', 'element', 'parent', 'otherElement', 'attribute', 'value'] as const;
+const LIST_KEYS = [
+  'expectedElements',
+  'missingElements',
+  'expectedAttributes',
+  'missingAttributes',
+  'allowedValues',
+] as const;
+
+/**
+ * Copies the data fields that are there. Lists are copied once and frozen:
+ * they come from the schema's own tables or are shared by many diagnostics,
+ * so a caller must not be able to change them — and sharing keeps a result
+ * with 1,000 misplaced elements small.
+ */
+function copyData(from: ValidationError, to: Diagnostic, copies: Map<unknown, unknown>): void {
+  const target = to as unknown as Record<string, unknown>;
+  for (const key of NAME_KEYS) if (from[key] !== undefined) target[key] = from[key];
+  for (const key of LIST_KEYS) {
+    const list = from[key] as readonly (string | readonly string[])[] | undefined;
+    if (!list) continue;
+    if (!copies.has(list))
+      copies.set(
+        list,
+        Object.freeze(list.map((x) => (typeof x === 'string' ? x : Object.freeze([...x])))),
+      );
+    target[key] = copies.get(list);
+  }
+  if (from.allowedValuesOpen) to.allowedValuesOpen = true;
+}
+
 export function toDiagnostics(
   errors: readonly ValidationError[],
   sources: readonly DiagnosticSource[],
 ) {
+  const copies = new Map<unknown, unknown>();
   return errors.map((e, i): Diagnostic => {
     const d: Diagnostic = {
       severity: e.severity,
@@ -67,6 +106,7 @@ export function toDiagnostics(
     // already says it, and it must not count as a problem in the document.
     else if (d.source === 'checker' && d.severity === 'warning') d.notice = 'not-checked';
     if (e.checks !== undefined) d.checks = e.checks;
+    copyData(e, d, copies);
     return d;
   });
 }

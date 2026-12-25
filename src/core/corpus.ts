@@ -155,6 +155,7 @@ export async function checkDocumentText(
       line: 1,
       column: 1,
       severity: 'warning',
+      code: 'schema-not-loaded',
     });
     sources.push('checker');
   }
@@ -249,6 +250,7 @@ export async function validateCorpus(
           line: 1,
           column: 1,
           severity: 'error',
+          code: 'file-unreadable',
         },
       ];
       sources = ['checker'];

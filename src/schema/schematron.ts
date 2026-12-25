@@ -44,6 +44,7 @@
  */
 
 import type { ValidationError } from '../types/schema';
+import type { DiagnosticData } from '../types/diagnostic';
 import { createNodeLocator, type SourceSpan } from './xmlTokenizer';
 import {
   DOCUMENT_POSITION_FOLLOWING,
@@ -1166,6 +1167,21 @@ export function validateSchematron(
   return new SchematronRun(xmlContent, doc, schema).run();
 }
 
+/** The element (and attribute) a rule fired on, as written (v0.12.0). */
+function namesOfNode(node: Node): DiagnosticData {
+  const attribute = node.nodeType === NODE_TYPE.ATTRIBUTE_NODE ? (node as Attr) : null;
+  const element = attribute
+    ? attribute.ownerElement
+    : node.nodeType === NODE_TYPE.ELEMENT_NODE
+      ? (node as Element)
+      : node.parentElement;
+  return {
+    ...(element ? { element: element.nodeName } : {}),
+    ...(element?.parentElement ? { parent: element.parentElement.nodeName } : {}),
+    ...(attribute ? { attribute: attribute.nodeName, value: attribute.value } : {}),
+  };
+}
+
 class SchematronRun {
   private readonly errors: ValidationError[] = [];
   private readonly runtimeSkips = new Map<string, number>();
@@ -1214,6 +1230,7 @@ class SchematronRun {
         severity: 'warning',
         notice: 'skipped',
         checks: count,
+        code: 'schematron-skipped',
       });
     }
     return this.errors;
@@ -1313,6 +1330,8 @@ class SchematronRun {
         column: span?.column ?? 1,
         ...(span ? { endLine: span.endLine, endColumn: span.endColumn } : {}),
         severity: t.severity,
+        code: t.kind === 'assert' ? 'schematron-assert' : 'schematron-report',
+        ...namesOfNode(node),
       });
     }
   }

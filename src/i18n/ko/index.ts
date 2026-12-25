@@ -3,6 +3,7 @@ import type { Translation } from '../messages';
 import type { uiEn } from '../en';
 import { appKo } from './app';
 import { diagnosticsKo } from './diagnostics';
+import { editorKo } from './editor';
 import { filesKo } from './files';
 import { panelsKo } from './panels';
 import { shellKo } from './shell';
@@ -12,5 +13,6 @@ export const uiKo: Translation<typeof uiEn> = {
   ...panelsKo,
   ...filesKo,
   ...diagnosticsKo,
+  ...editorKo,
   ...shellKo,
 };

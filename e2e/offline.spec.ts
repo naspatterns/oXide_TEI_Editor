@@ -261,6 +261,50 @@ test('two deploys, two tabs: Reload works in both, the other tab’s build stays
   }
 });
 
+test('an update leaves the caches of other apps on the same origin alone (v0.12.0)', async ({
+  page,
+}) => {
+  const build = deployer();
+  await gotoApp(page);
+  // Another app of this origin (another path) keeps its offline files here:
+  // Cache Storage is shared by the whole origin.
+  await page.evaluate(async () => {
+    const cache = await caches.open('oxide-students-v1');
+    await cache.put('/students/index.html', new Response('students shell'));
+  });
+  const foreign = () =>
+    page.evaluate(async () => {
+      if (!(await caches.has('oxide-students-v1'))) return null;
+      const cache = await caches.open('oxide-students-v1');
+      return (await cache.match('/students/index.html'))?.text() ?? null;
+    });
+  // First activation…
+  await controlled(page);
+  await page.reload();
+  await controlled(page);
+  expect(await foreign()).toBe('students shell');
+  await page.evaluate(() => caches.open('oxide-tei-v1.0.0')); // a leftover of ours
+  try {
+    // …and two updates taken with "Reload".
+    for (const n of [2, 3]) {
+      build.deploy(n);
+      await checkForUpdate(page);
+      const reloaded = page.waitForEvent('load');
+      await notices(page).getByRole('button', { name: 'Reload' }).click();
+      await reloaded;
+      expect(await page.content()).toContain(`e2e-build-${n}`);
+      await expect.poll(() => page.evaluate(async () => caches.keys())).toContain(build.cacheOf(n));
+    }
+    // Our own obsolete cache is gone, so the clean-up has run.
+    await expect
+      .poll(() => page.evaluate(async () => caches.keys()))
+      .not.toContain('oxide-tei-v1.0.0');
+    expect(await foreign()).toBe('students shell');
+  } finally {
+    build.restore();
+  }
+});
+
 test('a tab that never clicks Reload keeps working across deploys', async ({ page, context }) => {
   const build = deployer();
   await gotoApp(page);

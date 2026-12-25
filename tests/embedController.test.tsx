@@ -55,6 +55,7 @@ import {
   type EditorExtensionFactory,
 } from '../src/embed/embedMode';
 import { PROTOCOL } from '../src/embed/protocol';
+import { RngGrammar } from '../src/schema/relaxng';
 import { contentFingerprint } from '../src/utils/contentFingerprint';
 import { setLocale } from '../src/i18n/i18n';
 
@@ -318,6 +319,33 @@ describe('EmbedController', () => {
       expect.objectContaining({ revision: contentFingerprint('<a>12</a>'), schemaId: 'tei_lite' }),
     ]);
     for (const s of sent) expect(s.origin).toBe(HOST);
+  });
+
+  it('validation data carries the codes, names and lists of a diagnostic (v0.12.0)', () => {
+    state.docs = [doc('d1', '<a><c/></a>')];
+    state.active = 'd1';
+    vi.useFakeTimers();
+    render(<EmbedController />);
+    fromHost({ protocol: PROTOCOL, version: 1, type: 'hello' });
+    // The bridge switches the engine's complete lists on.
+    const grammar = new RngGrammar(
+      '<element name="a" xmlns="http://relaxng.org/ns/structure/1.0"><optional><element name="b"><empty/></element></optional></element>',
+    );
+    notifyLintResult('d1', grammar.validate('<a><c/></a>'), () => '<a><c/></a>');
+    act(() => vi.advanceTimersByTime(EVENT_DEBOUNCE_MS));
+    vi.useRealTimers();
+    const [data] = events('validation') as { diagnostics: object[] }[];
+    expect(data.diagnostics).toEqual([
+      expect.objectContaining({
+        message: 'Unknown element <c>',
+        code: 'unknown-element',
+        element: 'c',
+        parent: 'a',
+        expectedElements: ['b'],
+      }),
+    ]);
+    // It is posted to another window: it must survive structured cloning.
+    expect(structuredClone(data)).toEqual(data);
   });
 
   it('ignores a host on another origin or a frame that is not the parent', async () => {

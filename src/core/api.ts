@@ -24,7 +24,13 @@ import {
   type SchematronSchema,
 } from '../schema/schematron';
 import { SchemaLoadError } from '../schema/schemaFile';
-import { hasExternalReferences, listRngReferences, type RngFile } from '../schema/relaxng';
+import {
+  hasExternalReferences,
+  listRngReferences,
+  setExpectationReader,
+  type RngFile,
+} from '../schema/relaxng';
+import { createExpectationReader } from '../schema/relaxng/expectations';
 import { parseErrorElement, parseXml } from '../schema/platform';
 import type { CheckingLevel } from '../schema/schemaQuery';
 import {
@@ -33,7 +39,13 @@ import {
   findCustomSchemaDeclaration,
   schemaNameFromFileName,
 } from '../utils/schemaDetector';
-import { toResult, type Diagnostic, type DocumentResult } from './result';
+import {
+  toResult,
+  type Diagnostic,
+  type DiagnosticCode,
+  type DiagnosticData,
+  type DocumentResult,
+} from './result';
 import {
   checkDocumentText,
   validateCorpus,
@@ -41,8 +53,18 @@ import {
   type DiagnosticSource,
 } from './corpus';
 
-export type { CheckingLevel, DiagnosticSource, Diagnostic, DocumentResult };
+export type {
+  CheckingLevel,
+  DiagnosticCode,
+  DiagnosticData,
+  DiagnosticSource,
+  Diagnostic,
+  DocumentResult,
+};
 export { SchemaLoadError };
+
+// Programs get the complete lists of what the grammar expected (v0.12.0).
+setExpectationReader(createExpectationReader);
 
 // ─── Schemas ────────────────────────────────────────────────────────────────
 

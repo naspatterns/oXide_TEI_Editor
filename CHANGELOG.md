@@ -5,6 +5,54 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-12-26 — Diagnostics as data
+
+For programs that use the validator: each diagnostic now says as data what its
+message says as text. And a fix for the service worker, which deleted the
+offline caches of other apps on the same origin. The editor itself looks and
+behaves as before; all messages, their order and their positions are unchanged
+(the 155-case snapshot, references off and on, and 81 CLI outputs are
+identical apart from the new fields and the version). The embedding protocol
+stays at **version 1**, the JSON report at `"version": 1`.
+
+### Fixed
+
+- **An update deleted other apps' caches.** Cache Storage is shared by every
+  page of an origin (`naspatterns.github.io` serves more than oXide), and on
+  activation the service worker removed every cache it did not want to keep.
+  It now deletes only caches whose name starts with `oxide-tei-v`, which
+  covers every name oXide has ever used. Looking up a file had the same
+  fault: `caches.match()` could answer from another app's cache; only oXide's
+  own caches are searched now. The fix works from this update on, since the
+  clean-up runs in the new worker.
+
+### Added
+
+- **Data fields on every diagnostic**, all optional: `code` (30 stable kinds),
+  `element`, `parent`, `otherElement`, `attribute`, `value`, and the lists
+  `expectedElements`, `missingElements`, `expectedAttributes`,
+  `missingAttributes`, `allowedValues` (with `allowedValuesOpen`). The lists
+  are complete where the message stops after a few names. Names are written as
+  in the document, with its prefixes. Reference:
+  [docs/diagnostics.md](docs/diagnostics.md).
+  - In the Node library, the browser validator, the protocol's `validation`
+    data and the CLI's JSON report (schema updated).
+  - SARIF results carry `code`, `element`, `parent` and `attribute` in
+    `properties`; `ruleId` is as before.
+- **`diagnosticText(diagnostic, 'ko' | 'en')`** in `oxide-tei-editor/browser`:
+  the editor's Korean or English wording of a diagnostic.
+
+### Sizes
+
+- `browser.js` 330 → 352 KB (gzip 89 → 95): the Korean and English diagnostic
+  texts with their rules, and the reader of the complete lists.
+- Main chunk of the normal app 456.4 → 459.4 KB (gzip 141.1 → 142.2): the
+  codes and names, which are made where the engine finds a problem. The reader
+  of the lists is not in it. `EmbedController` chunk 30.9 → 34.4 KB.
+- A validation result with many misplaced elements is much longer as JSON:
+  1,000 misplaced elements in TEI paragraphs 0.2 → 2.2 MB. In memory the
+  diagnostics share their lists.
+
 ## [0.11.1] - 2026-12-25 — Embed polish
 
 Four leftovers of the embed work. The normal app (`npm run build` → `dist/`)

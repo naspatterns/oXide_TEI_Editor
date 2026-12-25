@@ -1,6 +1,7 @@
 /**
- * English messages: validator diagnostics as the UI shows them, and the
- * CodeMirror phrases (v0.10.1). See ../messages.ts.
+ * English messages: validator diagnostics as the UI shows them (v0.10.1).
+ * See ../messages.ts. With the Korean ones they are also bundled into the
+ * browser library (../diagnosticDisplay.ts), so keep other texts out.
  *
  * The validator produces English text itself (the engine, the library, the
  * CLI and the embedding protocol depend on it staying stable); these entries
@@ -97,35 +98,4 @@ export const diagnosticsEn = {
   // ─── Schematron (schema/schematron.ts); rule text itself is the rule author's ───
   'diag.schematronSkipped': (count: number, ruleSet: string, reason: string) =>
     `[Schematron] ${count} check${count === 1 ? '' : 's'} of “${ruleSet}” could not be evaluated on this document: ${reason}`,
-
-  // ─── CodeMirror's own phrases (search panel, lint panel, folding…) ───
-  'cm.find': 'Find',
-  'cm.replace': 'Replace',
-  'cm.next': 'next',
-  'cm.previous': 'previous',
-  'cm.all': 'all',
-  'cm.matchCase': 'match case',
-  'cm.regexp': 'regexp',
-  'cm.byWord': 'by word',
-  'cm.replaceOne': 'replace',
-  'cm.replaceAll': 'replace all',
-  'cm.close': 'close',
-  'cm.currentMatch': 'current match',
-  'cm.onLine': 'on line',
-  'cm.replacedMatches': 'replaced $ matches',
-  'cm.replacedMatchOnLine': 'replaced match on line $',
-  'cm.goToLine': 'Go to line',
-  'cm.go': 'go',
-  'cm.selectionDeleted': 'Selection deleted',
-  'cm.diagnostics': 'Diagnostics',
-  'cm.noDiagnostics': 'No diagnostics',
-  'cm.completions': 'Completions',
-  'cm.controlCharacter': 'Control character',
-  'cm.foldedCode': 'folded code',
-  'cm.unfold': 'unfold',
-  'cm.foldLine': 'Fold line',
-  'cm.unfoldLine': 'Unfold line',
-  'cm.foldedLines': 'Folded lines',
-  'cm.unfoldedLines': 'Unfolded lines',
-  'cm.to': 'to',
 };

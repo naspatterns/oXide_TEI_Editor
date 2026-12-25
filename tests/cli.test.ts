@@ -362,6 +362,35 @@ describe('text format', () => {
 });
 
 describe('JSON format', () => {
+  it('data fields: complete lists, one line each, any character (v0.12.0)', async () => {
+    const values = ['a"b', 'c\\d', '$& $1', '', '[x], y', '한 글', 'l\u2028m'];
+    const xml = (v: string) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    fs.writeFileSync(
+      path.join(corpus.root, 'schemas/odd.rng'),
+      `<element name="r" xmlns="http://relaxng.org/ns/structure/1.0"><attribute name="v"><choice>${values
+        .map((v) => `<value type="string">${xml(v)}</value>`)
+        .join('')}</choice></attribute><element name="a"><empty/></element></element>`,
+    );
+    fs.writeFileSync(path.join(corpus.root, 'elsewhere/odd.xml'), '<r v="?"/>');
+    const { stdout } = await cli(
+      '--format',
+      'json',
+      '--schema',
+      'schemas/odd.rng',
+      'elsewhere/odd.xml',
+    );
+    const report = JSON.parse(stdout);
+    expect(validators.json(report), JSON.stringify(validators.json.errors)).toBe(true);
+    const [value, content] = report.files[0].diagnostics;
+    expect(value).toMatchObject({ code: 'invalid-attribute-value', element: 'r', attribute: 'v' });
+    expect([...value.allowedValues].sort()).toEqual([...values].sort());
+    expect(content).toMatchObject({ code: 'incomplete-content', missingElements: [['a']] });
+    expect(stdout).toContain('"missingElements": [["a"]]');
+    expect(stdout.split('\n').filter((l) => l.includes('"allowedValues": ['))[0]).toContain(
+      '한 글',
+    );
+  });
+
   it('validates against the published report schema, every case', async () => {
     for (const argv of [
       [...corpus.valid],
@@ -413,6 +442,20 @@ describe('SARIF format', () => {
       expect(log.version).toBe('2.1.0');
       expect(log.runs[0].invocations[0].exitCode).toBe(r.code);
     }
+  });
+
+  it('results carry the kind and the names in `properties` (v0.12.0)', async () => {
+    const [report, log] = await Promise.all(
+      ['json', 'sarif'].map(async (f) =>
+        JSON.parse((await cli('--format', f, ...corpus.invalid)).stdout),
+      ),
+    );
+    const diagnostics = report.files.flatMap((f: { diagnostics: object[] }) => f.diagnostics);
+    const pick = ({ code, element, parent, attribute }: Record<string, string>) =>
+      JSON.parse(JSON.stringify({ code, element, parent, attribute }));
+    const properties = log.runs[0].results.map((r: { properties: object }) => r.properties);
+    expect(properties).toEqual(diagnostics.map(pick));
+    expect(properties.some((p: { element?: string }) => p.element)).toBe(true);
   });
 
   it('results carry the rule (source), level and region', async () => {

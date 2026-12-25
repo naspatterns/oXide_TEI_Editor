@@ -130,6 +130,19 @@ describe('browser.js', () => {
   });
 });
 
+describe('Korean in browser.js (v0.12.0)', () => {
+  it('the diagnostic messages and nothing else of the interface', async () => {
+    const { diagnosticsKo } = await import('../src/i18n/ko/diagnostics');
+    const own = JSON.stringify(Object.values(diagnosticsKo as Record<string, unknown>).map(String));
+    const js = read('browser.js');
+    const words = new Set(js.match(/[가-힣]{2,}/g));
+    expect(words.size).toBeGreaterThan(50);
+    expect([...words].filter((w) => !own.includes(w))).toEqual([]);
+    for (const chunk of fs.readdirSync(path.join(out, 'browser-chunks')))
+      if (!/^tei/i.test(chunk)) expect(read(`browser-chunks/${chunk}`)).not.toMatch(/[가-힣]/);
+  });
+});
+
 describe('embed-host.js', () => {
   it('is one file without imports', () => {
     const js = read('embed-host.js');
@@ -178,7 +191,7 @@ describe('the .d.ts next to each file', () => {
   it('a strict TypeScript host compiles against them alone', { timeout: 60_000 }, () => {
     const { files, errors } = errorsOf(
       `import { OxideEmbed, oxideEmbedUrl, linkFontStylesheet, type ClickData, type ThemeParams } from './embed-host.js';
-       import { validate, SchemaLoadError, type DocumentResult, type Diagnostic } from './browser.js';
+       import { validate, diagnosticText, SchemaLoadError, type DocumentResult, type Diagnostic, type DiagnosticCode } from './browser.js';
        export async function host(iframe: HTMLIFrameElement, xml: string, rng: string) {
          iframe.src = oxideEmbedUrl('/oxide/index.html', { mode: 'view', chrome: 'viewer' });
          const editor = await OxideEmbed.connect(iframe);
@@ -194,7 +207,11 @@ describe('the .d.ts next to each file', () => {
          const { dirty } = await editor.setMode('view', { unsaved: 'discard' });
          const r: DocumentResult = await validate(xml, { schema: rng, references: false });
          const d: Diagnostic | undefined = r.diagnostics[0];
-         return [ignored, lowContrast[0]?.ratio, text, changed, dirty, d?.line, SchemaLoadError.name];
+         const code: DiagnosticCode | undefined = d?.code;
+         const names: readonly string[] = d?.expectedElements ?? d?.missingElements?.[0] ?? [];
+         const shown: string = d ? diagnosticText(d, 'ko') : '';
+         editor.on('validation', (v) => v.diagnostics[0]?.expectedElements?.join(', '));
+         return [code, names, shown, ignored, lowContrast[0]?.ratio, text, changed, dirty, d?.line, SchemaLoadError.name];
        }`,
       LIB,
     );
@@ -205,15 +222,16 @@ describe('the .d.ts next to each file', () => {
   it('wrong calls do not compile (the types are not just "any")', { timeout: 60_000 }, () => {
     const { errors } = errorsOf(
       `import { OxideEmbed } from './embed-host.js';
-       import { validate } from './browser.js';
+       import { diagnosticText, validate } from './browser.js';
        export function host(e: OxideEmbed) {
          e.setMode('read');
          e.setHighlights([{ style: 'purple' }]);
          e.reveal({ line: 1, xmlId: 'a' });
          validate('<a/>', { schema: 3 });
+         diagnosticText({ message: '' }, 'de');
        }`,
       LIB,
     );
-    expect(errors).toHaveLength(4);
+    expect(errors).toHaveLength(5);
   });
 });

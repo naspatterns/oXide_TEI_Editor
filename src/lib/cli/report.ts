@@ -138,6 +138,23 @@ export function formatText(report: CliReport, quiet: boolean): string {
   return lines.length ? lines.join('\n') + '\n' : '';
 }
 
+/**
+ * Name lists (v0.12.0) on one line each: a misplaced element can have 200
+ * expected names, which would otherwise be 200 lines. A list is replaced by a
+ * marked string of its JSON while the report is laid out, then unwrapped.
+ */
+const MARK = '\u0001list:';
+const COMPACT = /"\\u0001list:((?:[^"\\]|\\.)*)"/g;
+const LISTS = new Set([
+  'expectedElements',
+  'missingElements',
+  'expectedAttributes',
+  'missingAttributes',
+  'allowedValues',
+]);
+const compactLists = (key: string, value: unknown) =>
+  LISTS.has(key) && Array.isArray(value) ? MARK + JSON.stringify(value) : value;
+
 export function formatJson(report: CliReport, quiet: boolean): string {
   const t = totals(report.files);
   const out = {
@@ -187,7 +204,10 @@ export function formatJson(report: CliReport, quiet: boolean): string {
       diagnostics: f.diagnostics.filter((d) => shown(d, quiet)).map((d) => ({ ...d })),
     })),
   };
-  return JSON.stringify(out, null, 2) + '\n';
+  return (
+    JSON.stringify(out, compactLists, 2).replace(COMPACT, (_, json) => JSON.parse(`"${json}"`)) +
+    '\n'
+  );
 }
 
 const SARIF_RULES: { id: DiagnosticSource; text: string }[] = [
@@ -232,6 +252,13 @@ export function formatSarif(report: CliReport, quiet: boolean): string {
         ...(d.notice ? { kind: 'informational' } : {}),
         message: { text: d.message },
         locations: [location(f.path, region)],
+        // The kind and the names (v0.12.0); the lists are in the JSON report.
+        properties: {
+          code: d.code,
+          element: d.element,
+          parent: d.parent,
+          attribute: d.attribute,
+        },
       });
     }
     const note = quiet ? null : levelNote(f);

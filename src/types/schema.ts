@@ -1,5 +1,6 @@
 import type { SchematronSchema } from '../schema/schematron';
 import type { RngGrammar } from '../schema/relaxng';
+import type { DiagnosticData } from './diagnostic';
 
 // ============================================================================
 // Content Model Types (Phase 2: Accurate Context Recognition)
@@ -95,8 +96,8 @@ export interface AttrSpec {
   datatype?: string;
 }
 
-/** A validation error with position information */
-export interface ValidationError {
+/** A validation error with position information, and what it is about as data (v0.12.0). */
+export interface ValidationError extends DiagnosticData {
   /** Error message */
   message: string;
   /** 1-based line number */

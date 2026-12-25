@@ -38,7 +38,15 @@ async function lastValidation(page: Page) {
         valid: boolean;
         checkingLevel: string;
         errorCount: number;
-        diagnostics: { source: string; line: number; message: string; severity: string }[];
+        diagnostics: {
+          source: string;
+          line: number;
+          message: string;
+          severity: string;
+          code?: string;
+          element?: string;
+          expectedElements?: string[];
+        }[];
       }
     | undefined;
 }
@@ -76,7 +84,11 @@ test.describe('embedding: example host page on another origin', () => {
     const invalid = await lastValidation(page);
     expect(invalid?.checkingLevel).toBe('full');
     expect(invalid?.valid).toBe(false);
-    expect(invalid?.diagnostics.some((d) => d.source === 'relaxng' && d.line === 12)).toBe(true);
+    const problem = invalid?.diagnostics.find((d) => d.source === 'relaxng' && d.line === 12);
+    expect(problem).toBeDefined();
+    // v0.12.0: the kind, the names and the complete lists, from the built editor.
+    expect(problem).toMatchObject({ code: expect.any(String), element: expect.any(String) });
+    expect(problem?.expectedElements?.length).toBeGreaterThan(12);
 
     await page.click('#load-valid');
     await expect.poll(async () => (await lastValidation(page))?.valid).toBe(true);

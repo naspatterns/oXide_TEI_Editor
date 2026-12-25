@@ -21,7 +21,12 @@ export {
   type RngFile,
   type RngResolver,
 } from './includes';
-export { validateWithGrammar, referenceProblem, type GrammarValidateOptions } from './validate';
+export {
+  validateWithGrammar,
+  referenceProblem,
+  setExpectationReader,
+  type GrammarValidateOptions,
+} from './validate';
 
 /**
  * Derivatives are memoized on the pattern graph, which therefore grows with

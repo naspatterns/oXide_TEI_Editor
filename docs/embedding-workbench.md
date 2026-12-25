@@ -304,12 +304,24 @@ const result = await validate(xml, { schema: rng });
 ```
 
 The result has the same shape as the Node API and the command-line tool. The
-entry has no React and no editor in it (330 KB, gzip 89 KB; import it lazily).
+entry has no React and no editor in it (352 KB, gzip 95 KB; import it lazily).
 The XPath 2.0 engine and the built-in TEI grammars are separate files, loaded
 only when used. A bundler still emits the built-in grammars (about 2.2 MB,
 never downloaded unless `'tei_all'` or `'tei_lite'` is asked for). The last
 four schemas stay compiled; `clearCache()` frees them. It needs a page: it
 does not run in a worker.
+
+To explain a problem in the workbench's own words, use the data each
+diagnostic carries (0.12.0) instead of parsing `message`: `code`, `element`,
+`parent`, `attribute`, `value` and the complete lists `expectedElements`,
+`missingElements`, `expectedAttributes`, `missingAttributes` and
+`allowedValues`. The editor's `validation` event has the same fields.
+[diagnostics.md](diagnostics.md) lists the codes. For the editor's own wording:
+
+```ts
+import { diagnosticText } from '../oxide/browser.js';
+diagnosticText(result.diagnostics[0], 'ko'); // or 'en'
+```
 
 ## Licence
 

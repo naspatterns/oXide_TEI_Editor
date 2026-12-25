@@ -50,9 +50,16 @@ writeFileSync(
   BANNER +
     pick('schema/schemaQuery.d.ts', 'CheckingLevel') +
     pick('core/corpus.d.ts', 'DiagnosticSource') +
+    pick('types/diagnostic.d.ts', 'DiagnosticCode') +
+    pick('types/diagnostic.d.ts', 'DiagnosticData') +
     pick('core/result.d.ts', 'Diagnostic') +
     pick('core/result.d.ts', 'DocumentResult') +
     pick('core/api.d.ts', 'BuiltinSchemaId') +
+    pick('i18n/diagnosticDisplay.d.ts', 'DiagnosticLocale') +
+    read('i18n/diagnosticDisplay.d.ts').replace(
+      /[\s\S]*(?=\/\*\*[\s\S]*?\*\/\nexport declare function)/,
+      '',
+    ) +
     pick('schema/schemaFile.d.ts', 'SchemaFileKind') +
     pick('schema/schemaFile.d.ts', 'SchemaLoadErrorCode') +
     pick('schema/schemaFile.d.ts', 'SchemaLoadError') +

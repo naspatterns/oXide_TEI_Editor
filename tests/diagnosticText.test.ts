@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { diagnosticText } from '../src/i18n/diagnosticDisplay';
 import { isKnownDiagnostic, localizeDiagnostic } from '../src/i18n/diagnosticText';
 import { parseRng } from '../src/schema/rngParser';
 import { RngGrammar } from '../src/schema/relaxng';
@@ -125,6 +126,16 @@ describe('validator messages in the UI language', () => {
       for (const name of message.match(/<\/?[^<>\s]+>|"[^"]*"|\d+/g) ?? [])
         expect(ko, `${message} → ${ko}`).toContain(name);
     }
+  });
+
+  it('the library’s diagnosticText gives the editor’s wording (v0.12.0)', () => {
+    for (const { message } of messages) {
+      expect(diagnosticText({ message }, 'en')).toBe(message);
+      expect(diagnosticText({ message }, 'ko')).toBe(localizeDiagnostic('ko', message));
+    }
+    expect(diagnosticText({ message: 'Unknown element <foo>' }, 'ko')).toBe(
+      '알 수 없는 요소 <foo>',
+    );
   });
 
   it('typical messages', () => {

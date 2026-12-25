@@ -1,0 +1,35 @@
+/** Korean messages: CodeMirror's own phrases. Glossary: ../ko.ts. */
+import type { Translation } from '../messages';
+import type { editorEn } from '../en/editor';
+
+export const editorKo: Translation<typeof editorEn> = {
+  'cm.find': '찾기',
+  'cm.replace': '바꾸기',
+  'cm.next': '다음',
+  'cm.previous': '이전',
+  'cm.all': '모두',
+  'cm.matchCase': '대소문자 구분',
+  'cm.regexp': '정규식',
+  'cm.byWord': '단어 단위',
+  'cm.replaceOne': '바꾸기',
+  'cm.replaceAll': '모두 바꾸기',
+  'cm.close': '닫기',
+  'cm.currentMatch': '현재 일치 항목',
+  'cm.onLine': '줄',
+  'cm.replacedMatches': '일치 항목 $개를 바꿨습니다',
+  'cm.replacedMatchOnLine': '$번째 줄의 일치 항목을 바꿨습니다',
+  'cm.goToLine': '줄로 이동',
+  'cm.go': '이동',
+  'cm.selectionDeleted': '선택 영역을 삭제했습니다',
+  'cm.diagnostics': '진단',
+  'cm.noDiagnostics': '진단 없음',
+  'cm.completions': '자동 완성',
+  'cm.controlCharacter': '제어 문자',
+  'cm.foldedCode': '접힌 코드',
+  'cm.unfold': '펼치기',
+  'cm.foldLine': '줄 접기',
+  'cm.unfoldLine': '줄 펼치기',
+  'cm.foldedLines': '접힌 줄',
+  'cm.unfoldedLines': '펼친 줄',
+  'cm.to': '까지',
+};

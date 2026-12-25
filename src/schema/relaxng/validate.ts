@@ -32,8 +32,10 @@
  */
 
 import type { ValidationError } from '../../types/schema';
+import type { DiagnosticData } from '../../types/diagnostic';
 import type { Grammar } from './compile';
 import { Derivatives } from './derivative';
+import type { ExpectationReader } from './expectations';
 import type { Pattern } from './pattern';
 import { documentEntities, unresolvedEntitiesMessage } from '../xmlEntities';
 
@@ -41,8 +43,22 @@ const XML_NS = 'http://www.w3.org/XML/1998/namespace';
 /** Problems listed at most; past it a final 'truncated' notice says so. */
 export const MAX_ERRORS = 1000;
 
+/** Reads the complete "expected" lists; installed by those who hand them out. */
+let newExpectationReader: (() => ExpectationReader) | null = null;
+
+/**
+ * v0.12.0: with a reader (`createExpectationReader`, expectations.ts) the
+ * errors carry the complete lists of expected names and values; without one
+ * (the editor, which shows none of them) only the code and the names involved.
+ */
+export function setExpectationReader(create: (() => ExpectationReader) | null): void {
+  newExpectationReader = create;
+}
+
 interface Frame {
   name: string;
+  /** Name of the parent element; undefined for the document element. */
+  parent: string | undefined;
   /** Offset of the element name in the start tag. */
   nameOffset: number;
   /** Pattern to return to when this element ends; undefined = normal flow. */
@@ -106,6 +122,7 @@ export function validateWithGrammar(
   const errorOffsets: number[] = [];
   const b = grammar.builder;
   const d = new Derivatives(b);
+  const lists = newExpectationReader?.();
   // Entities declared in the DOCTYPE are expanded when that is certain (v0.6.1).
   const entities = documentEntities(xml);
 
@@ -128,7 +145,8 @@ export function validateWithGrammar(
    * they come BEFORE this point, so the list stays "the first N problems".
    */
   let cutoff = -1;
-  const add = (offset: number, length: number, message: string) => {
+  type Data = () => DiagnosticData;
+  const add = (offset: number, length: number, message: string, data: Data) => {
     const { line, column } = position(offset);
     errors.push({
       message,
@@ -136,20 +154,21 @@ export function validateWithGrammar(
       column,
       endColumn: column + Math.max(1, length),
       severity: 'error',
+      ...data(),
     });
     errorOffsets.push(offset);
   };
-  const report = (offset: number, length: number, message: string) => {
+  const report = (offset: number, length: number, message: string, data: Data) => {
     if (cutoff !== -1) return;
     if (errors.length >= MAX_ERRORS) {
       cutoff = offset;
       return;
     }
-    add(offset, length, message);
+    add(offset, length, message, data);
   };
   /** Report from the end-of-document phase (see `cutoff`). */
-  const reportLate = (offset: number, length: number, message: string) => {
-    if (cutoff === -1 || offset < cutoff) add(offset, length, message);
+  const reportLate = (offset: number, length: number, message: string, data: Data) => {
+    if (cutoff === -1 || offset < cutoff) add(offset, length, message, data);
   };
 
   // ─── state ───
@@ -160,9 +179,21 @@ export function validateWithGrammar(
   // Resolved once the document is read (the parser registers every xml:id
   // before validation, and IDREFs may point forward).
   /** xml:id values in document order, as written. */
-  const xmlIds: { value: string; offset: number; qname: string; certain: boolean }[] = [];
+  const xmlIds: {
+    value: string;
+    offset: number;
+    qname: string;
+    certain: boolean;
+    frame: Frame;
+  }[] = [];
   /** Values of other attributes certainly typed ID, in document order. */
-  const typedIds: { value: string; offset: number; qname: string; xmlIdIndex: number }[] = [];
+  const typedIds: {
+    value: string;
+    offset: number;
+    qname: string;
+    xmlIdIndex: number;
+    frame: Frame;
+  }[] = [];
   /**
    * Values that MAY be IDs for another validator (attributes of unknown
    * elements, attributes typed ID in only some declarations): never reported
@@ -170,15 +201,14 @@ export function validateWithGrammar(
    */
   const maybeIds = new Set<string>();
   /** IDREF(S) values, checked against the IDs once the document is read. */
-  const idrefs: { token: string; qname: string; offset: number; element: string }[] = [];
+  const idrefs: { token: string; qname: string; offset: number; frame: Frame }[] = [];
   /** anyURI attribute values, for the opt-in reference checks (v0.8.0). */
   const uriRefs: {
     value: string;
     list: boolean;
     qname: string;
     offset: number;
-    element: string;
-    based: boolean;
+    frame: Frame;
   }[] = [];
   /**
    * Values of every attribute named "id" (any namespace, any element) —
@@ -199,6 +229,13 @@ export function validateWithGrammar(
     }
     return '';
   };
+
+  const placeOf = (frame: Frame): DiagnosticData => ({
+    element: frame.name,
+    ...(frame.parent === undefined ? {} : { parent: frame.parent }),
+  });
+  /** The open elements down to `frame`, also when it was just closed. */
+  const scopeOf = (frame: Frame) => (top() === frame ? frames : [...frames, frame]);
 
   const flushText = (frame: Frame, atEnd: boolean) => {
     const s = frame.text;
@@ -223,10 +260,17 @@ export function validateWithGrammar(
         } else {
           frame.contentError = true;
           const shown = s.trim().replace(/\s+/g, ' ');
+          const here = cur;
           report(
             frame.textOffset,
             Math.min(shown.length, 40),
             `"${shown.length > 40 ? shown.slice(0, 40) + '…' : shown}" is not a valid value for <${frame.name}>`,
+            () => ({
+              code: 'invalid-text',
+              ...placeOf(frame),
+              value: shown,
+              ...lists?.textValues(here),
+            }),
           );
         }
       } else {
@@ -235,13 +279,20 @@ export function validateWithGrammar(
       return;
     }
     if (blank) return;
-    const next = d.mixedText(cur);
+    const here = cur;
+    const next = d.mixedText(here);
     if (next.t === 'notAllowed') {
       frame.contentError = true;
       report(
         frame.textOffset,
         Math.min(s.trim().length, 40),
         `Text is not allowed in <${frame.name}>`,
+        () => ({
+          code: 'text-not-allowed',
+          ...placeOf(frame),
+          value: s.trim().replace(/\s+/g, ' '),
+          ...lists?.expectedElements(here, scopeOf(frame)),
+        }),
       );
     } else {
       cur = next;
@@ -272,6 +323,7 @@ export function validateWithGrammar(
     flushText(frame, true);
     let after: Pattern | null = null;
     if (cur !== null) {
+      const here = cur;
       after = d.endTag(cur);
       if (after.t === 'notAllowed') {
         const missing = d.requiredElements(cur);
@@ -282,6 +334,12 @@ export function validateWithGrammar(
             missing.length > 0
               ? `<${frame.name}> is incomplete: missing ${list(missing)}`
               : `<${frame.name}> is incomplete: required content is missing`,
+            () => ({
+              code: 'incomplete-content',
+              ...placeOf(frame),
+              ...lists?.missingElements(here, scopeOf(frame)),
+              ...lists?.expectedElements(here, scopeOf(frame)),
+            }),
           );
         }
         after = d.endTag(cur, true);
@@ -408,6 +466,7 @@ export function validateWithGrammar(
 
     const frame: Frame = {
       name: qname,
+      parent: parent?.name,
       nameOffset,
       hadChild: false,
       text: '',
@@ -441,7 +500,10 @@ export function validateWithGrammar(
     if (cur === null) {
       // Below an unknown element: children are checked on their own terms.
       if (!enterByDeclaration(null) && grammar.elementsNamed(local).length === 0) {
-        report(nameOffset, qname.length, `Unknown element <${qname}>`);
+        report(nameOffset, qname.length, `Unknown element <${qname}>`, () => ({
+          code: 'unknown-element',
+          ...placeOf(frame),
+        }));
       }
     } else {
       const here: Pattern = cur;
@@ -450,17 +512,37 @@ export function validateWithGrammar(
         if (parent) parent.contentError = true;
         const expected = d.expectedElements(here);
         const hint = expected.length > 0 ? `; expected ${list(expected)}` : '';
+        const about = (code: DiagnosticData['code']) => () => ({
+          code,
+          ...placeOf(frame),
+          ...lists?.expectedElements(here, frames),
+        });
         opened = d.startTagOpen(here, ns, local, true);
         if (opened.t !== 'notAllowed') {
-          report(nameOffset, qname.length, `<${qname}> is not allowed here yet${hint}`);
+          report(
+            nameOffset,
+            qname.length,
+            `<${qname}> is not allowed here yet${hint}`,
+            about('element-not-allowed-yet'),
+          );
           cur = opened;
         } else if (enterByDeclaration(here)) {
           const where = parent ? ` in <${parent.name}>` : ' as the document element';
-          report(nameOffset, qname.length, `<${qname}> is not allowed here${where}${hint}`);
+          report(
+            nameOffset,
+            qname.length,
+            `<${qname}> is not allowed here${where}${hint}`,
+            about(parent ? 'element-not-allowed' : 'root-not-allowed'),
+          );
         } else if (grammar.elementsNamed(local).length > 0) {
-          report(nameOffset, qname.length, `<${qname}> is in the wrong namespace for this schema`);
+          report(
+            nameOffset,
+            qname.length,
+            `<${qname}> is in the wrong namespace for this schema`,
+            about('wrong-namespace'),
+          );
         } else {
-          report(nameOffset, qname.length, `Unknown element <${qname}>`);
+          report(nameOffset, qname.length, `Unknown element <${qname}>`, about('unknown-element'));
         }
       } else {
         cur = opened;
@@ -494,8 +576,7 @@ export function validateWithGrammar(
           list: kind === 'uris',
           qname: attr.qname,
           offset: attr.offset,
-          element: qname,
-          based: frame.based,
+          frame,
         });
       });
     }
@@ -508,6 +589,7 @@ export function validateWithGrammar(
           offset: attr.offset,
           qname: attr.qname,
           certain: kind === 'ID',
+          frame,
         });
         if (kind === 'maybeID') maybeIds.add(strip(attr.value));
       } else if (kind === 'ID') {
@@ -516,13 +598,14 @@ export function validateWithGrammar(
           offset: attr.offset,
           qname: attr.qname,
           xmlIdIndex: xmlIds.length,
+          frame,
         });
       } else if (kind === 'maybeID') {
         maybeIds.add(strip(attr.value));
         maybeIds.add(attr.value);
       } else if (kind === 'IDREF' || kind === 'IDREFS') {
         for (const token of tokens(attr.value))
-          idrefs.push({ token, qname: attr.qname, offset: attr.offset, element: qname });
+          idrefs.push({ token, qname: attr.qname, offset: attr.offset, frame });
       }
     });
 
@@ -540,6 +623,17 @@ export function validateWithGrammar(
             attr.offset,
             attr.qname.length,
             `Attribute "${attr.qname}" is not allowed on <${qname}>`,
+            () => ({
+              code: 'attribute-not-allowed',
+              ...placeOf(frame),
+              attribute: attr.qname,
+              value: attr.value,
+              ...lists?.expectedAttributes(
+                here,
+                frames,
+                attrs.map((a) => a.qname),
+              ),
+            }),
           );
         } else {
           const values = d
@@ -553,6 +647,13 @@ export function validateWithGrammar(
             attr.offset,
             attr.qname.length,
             `Invalid value "${attr.value}" for attribute "${attr.qname}" on <${qname}>.${hint}`,
+            () => ({
+              code: 'invalid-attribute-value',
+              ...placeOf(frame),
+              attribute: attr.qname,
+              value: attr.value,
+              ...lists?.attributeValues(here, attrNs, attrLocal),
+            }),
           );
           // The attribute IS there (with a wrong value): carry on as if its
           // value were right, so it is not also reported as missing (v0.6.1).
@@ -568,6 +669,11 @@ export function validateWithGrammar(
           nameOffset,
           qname.length,
           `<${qname}> is missing required attribute${missing.length === 1 ? '' : 's'}: ${missing.join(', ') || '?'}`,
+          () => ({
+            code: 'missing-attribute',
+            ...placeOf(frame),
+            ...lists?.missingAttributes(here, frames),
+          }),
         );
         closed = d.startTagClose(here, true);
       }
@@ -587,6 +693,7 @@ export function validateWithGrammar(
         column: 1,
         severity: 'warning',
         notice: 'limited',
+        code: 'entities-not-expanded',
       },
     ];
   }
@@ -603,11 +710,15 @@ export function validateWithGrammar(
     ids.add(x.value);
     return true;
   });
-  const duplicate = (offset: number, qname: string, id: string) =>
+  const duplicate = (
+    { offset, qname, frame }: (typeof xmlIds)[0] | (typeof typedIds)[0],
+    id: string,
+  ) =>
     reportLate(
       offset,
       qname.length,
       `Duplicate ${qname === 'xml:id' ? 'xml:id' : 'ID'} "${id}" — an ID must be unique in the document`,
+      () => ({ code: 'duplicate-id', ...placeOf(frame), attribute: qname, value: id }),
     );
   // Validation-time registrations, in document order: typed IDs and the
   // certainly-ID-typed xml:ids the parser did not register.
@@ -615,7 +726,7 @@ export function validateWithGrammar(
   const registerTyped = (upTo: number) => {
     for (; t < typedIds.length && typedIds[t].xmlIdIndex <= upTo; t++) {
       const x = typedIds[t];
-      if (ids.has(x.value)) duplicate(x.offset, x.qname, x.value);
+      if (ids.has(x.value)) duplicate(x, x.value);
       else ids.add(x.value);
     }
   };
@@ -623,7 +734,7 @@ export function validateWithGrammar(
     registerTyped(k);
     if (!x.certain || registered[k]) return;
     const id = strip(x.value);
-    if (ids.has(id)) duplicate(x.offset, x.qname, id);
+    if (ids.has(id)) duplicate(x, id);
     else ids.add(id);
   });
   registerTyped(Infinity);
@@ -632,7 +743,13 @@ export function validateWithGrammar(
     reportLate(
       ref.offset,
       ref.qname.length,
-      `"${ref.token}" in attribute "${ref.qname}" on <${ref.element}> does not refer to any ID in the document`,
+      `"${ref.token}" in attribute "${ref.qname}" on <${ref.frame.name}> does not refer to any ID in the document`,
+      () => ({
+        code: 'dangling-idref',
+        ...placeOf(ref.frame),
+        attribute: ref.qname,
+        value: ref.token,
+      }),
     );
   }
   // Reference warnings (v0.8.0, opt-in): after every ID is known.
@@ -644,11 +761,11 @@ export function validateWithGrammar(
       // A single anyURI with white space in it is not certainly one URI.
       if (!ref.list && /[ \t\n\r]/.test(stripped)) continue;
       for (const token of ref.list ? tokens(ref.value) : stripped === '' ? [] : [stripped]) {
-        const problem = referenceProblem(token, ref.based, isTarget);
+        const problem = referenceProblem(token, ref.frame.based, isTarget);
         if (problem === null) continue;
         if (cutoff !== -1 && ref.offset >= cutoff) continue;
         const { line, column } = position(ref.offset);
-        const where = `in attribute "${ref.qname}" on <${ref.element}>`;
+        const where = `in attribute "${ref.qname}" on <${ref.frame.name}>`;
         advisories.push({
           message:
             problem === 'percent'
@@ -661,6 +778,15 @@ export function validateWithGrammar(
           endColumn: column + Math.max(1, ref.qname.length),
           severity: 'warning',
           advisory: 'reference',
+          code:
+            problem === 'percent'
+              ? 'malformed-uri-escape'
+              : problem === 'hash'
+                ? 'multiple-fragments'
+                : 'dangling-pointer',
+          ...placeOf(ref.frame),
+          attribute: ref.qname,
+          value: token,
         });
         advisoryOffsets.push(ref.offset);
       }
@@ -688,6 +814,7 @@ export function validateWithGrammar(
       column,
       severity: 'warning',
       notice: 'truncated',
+      code: 'too-many-problems',
     });
   }
   if (advisories.length === 0) return listed;

@@ -48,10 +48,15 @@ import {
   type HostDocumentInput,
 } from '../components/SchemaIntake/useSchemaIntake';
 import { useToast } from '../components/Toast/useToast';
+import { setExpectationReader } from '../schema/relaxng';
+import { createExpectationReader } from '../schema/relaxng/expectations';
 import { contentFingerprint } from '../utils/contentFingerprint';
 import { safeDocumentName } from '../utils/safeName';
 import { setLocale, useT } from '../i18n/i18n';
 import './EmbedController.css';
+
+// The host gets the complete lists of what the grammar expected (v0.12.0).
+setExpectationReader(createExpectationReader);
 
 /** Debounce of `change` and `validation` events. */
 export const EVENT_DEBOUNCE_MS = 300;

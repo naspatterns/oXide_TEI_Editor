@@ -21,6 +21,11 @@ const PRECACHE_URLS = [
   /*__PRECACHE_ASSETS__*/
 ];
 
+// Cache Storage is shared by the whole ORIGIN, not just this app's path
+// (naspatterns.github.io also serves other apps), so only names that start
+// with this prefix are ours to delete or to answer from (v0.12.0). Every
+// cache name this worker has ever used starts with it: 'oxide-tei-v1' (beta),
+// 'oxide-tei-v1.0.0' (until v0.2.0), 'oxide-tei-v<version>-<build time>'.
 const CACHE_PREFIX = 'oxide-tei-v';
 
 // Small bookkeeping cache shared by every version of this worker (v0.6.2):
@@ -59,15 +64,15 @@ async function writeMeta(key, value) {
  *    them in its generation's cache (audit H-3);
  *  - the generation that was active until now (`previousActive`) — the one
  *    tabs that never reported their build run on.
- * Dropped: everything else, in particular generations that installed but
- * were never activated (superseded while waiting) and leftovers of failed
+ * Dropped: every other cache OF OURS, in particular generations that
+ * installed but were never activated (superseded while waiting) and leftovers of failed
  * installs — previously "the newest other cache" was kept, which could be a
  * never-used waiting generation while the build open tabs ran was deleted.
  *
  * Without bookkeeping (the first update from a version that kept none), the
  * old rule applies: keep the newest other generation by build stamp
- * (`<version>-<base36 time>`). Caches that are not ours are dropped; the
- * bookkeeping cache is kept.
+ * (`<version>-<base36 time>`). Caches of other apps on this origin are never
+ * touched (v0.12.0; they used to be deleted); the bookkeeping cache is kept.
  */
 function cachesToDelete(keys, current, previousActive, clientGenerations) {
   const keep = new Set([current, META_CACHE]);
@@ -91,7 +96,7 @@ function cachesToDelete(keys, current, previousActive, clientGenerations) {
     }
     if (newest) keep.add(newest);
   }
-  return keys.filter((key) => !keep.has(key));
+  return keys.filter((key) => key.startsWith(CACHE_PREFIX) && !keep.has(key));
 }
 
 self.addEventListener('install', (event) => {
@@ -151,15 +156,21 @@ self.addEventListener('activate', (event) => {
 });
 
 /**
- * Look in THIS generation's cache first, then in any. `caches.match()` alone
- * searches caches in creation order, so after an update it served the OLDER
- * build's copy of unhashed files (index.html, manifest, icons) — an offline
- * start then ran the previous build (v0.6.2).
+ * Look in THIS generation's cache first, then in our older ones. A plain
+ * `caches.match()` searches every cache of the origin in creation order, so
+ * after an update it served the OLDER build's copy of unhashed files
+ * (index.html, manifest, icons) — an offline start then ran the previous
+ * build (v0.6.2) — and it could answer from another app's cache (v0.12.0).
  */
-function matchCurrentFirst(request, options) {
-  return caches.open(CACHE_NAME)
-    .then((cache) => cache.match(request, options))
-    .then((hit) => hit || caches.match(request, options));
+async function matchCurrentFirst(request, options) {
+  const older = (await caches.keys()).filter(
+    (name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME
+  );
+  for (const cacheName of [CACHE_NAME, ...older]) {
+    const hit = await caches.match(request, { ...options, cacheName });
+    if (hit) return hit;
+  }
+  return undefined;
 }
 
 self.addEventListener('fetch', (event) => {
@@ -179,7 +190,7 @@ self.addEventListener('fetch', (event) => {
   // Cache-first for Google Fonts (long-lived, well-known immutable URLs).
   if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
     event.respondWith(
-      caches.match(event.request).then((cached) =>
+      matchCurrentFirst(event.request).then((cached) =>
         cached || fetch(event.request).then((response) => {
           if (response.ok) {
             const clone = response.clone();

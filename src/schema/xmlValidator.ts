@@ -1,5 +1,6 @@
 import type { ValidationError, ContentModel, ContentItem, ElementSpec } from '../types/schema';
 import type { SchemaInfo } from '../types/schema';
+import type { DiagnosticData } from '../types/diagnostic';
 // NOTE: the validator keeps its own well-formedness path (see file header);
 // only the quote-aware attribute-name scanner is shared with the tokenizer.
 import { scanAttributeNames } from './xmlTokenizer';
@@ -76,6 +77,7 @@ function validateAgainstSchema(
         column: 1,
         severity: 'warning',
         notice: 'limited',
+        code: 'entities-not-expanded',
       },
     ];
   }
@@ -107,6 +109,7 @@ function checkWellFormedness(xmlStr: string, parsed?: Document): ValidationError
 
     let line = lineMatch ? parseInt(lineMatch[1], 10) : 1;
     let column = colMatch ? parseInt(colMatch[1], 10) : 1;
+    let data: DiagnosticData = { code: 'xml-syntax' };
 
     // Clean up the error message - extract only the actual error description
     // Chrome format: "This page contains the following errors:error on line X at column Y: StartTag: invalid element name\n\nBelow is..."
@@ -150,6 +153,7 @@ function checkWellFormedness(xmlStr: string, parsed?: Document): ValidationError
     if (malformedPos) {
       line = malformedPos.line;
       column = malformedPos.column;
+      data = { code: 'malformed-tag' };
     } else {
       // Try 2: Check for tag mismatch errors (unclosed/orphan tags)
       const tagErrors = findTagMismatchErrors(xmlStr, -1);
@@ -158,6 +162,7 @@ function checkWellFormedness(xmlStr: string, parsed?: Document): ValidationError
         line = firstTagError.line;
         column = firstTagError.column;
         message = firstTagError.message;
+        data = { code: firstTagError.code, element: firstTagError.element };
       }
     }
 
@@ -166,6 +171,7 @@ function checkWellFormedness(xmlStr: string, parsed?: Document): ValidationError
       line,
       column,
       severity: 'error',
+      ...data,
     });
 
     // DOMParser only reports first error - use regex to find more issues
@@ -218,6 +224,7 @@ function findAdditionalWellFormednessErrors(
         line: lineNum,
         column: match.index + 1,
         severity: 'error',
+        code: 'malformed-tag',
       });
     }
   }
@@ -391,6 +398,8 @@ function findTagMismatchErrors(xmlStr: string, firstErrorLine: number): Validati
             line: tag.line,
             column: tag.column,
             severity: 'error',
+            code: 'orphan-closing-tag',
+            element: tag.name,
           });
         }
       } else {
@@ -415,6 +424,8 @@ function findTagMismatchErrors(xmlStr: string, firstErrorLine: number): Validati
             line: firstUnclosed.line,
             column: firstUnclosed.column,
             severity: 'error',
+            code: 'unclosed-tag',
+            element: tagName,
           });
         }
       }
@@ -466,6 +477,11 @@ function tagRange(name: string, line: number, column: number | undefined) {
   return column === undefined
     ? { line, column: col }
     : { line, column: col, endColumn: col + 1 + name.length };
+}
+
+/** The `parent` of a tag, given the open elements around it. */
+function parentOf(stack: StackEntry[]): DiagnosticData {
+  return stack.length > 0 ? { parent: stack[stack.length - 1].name } : {};
 }
 
 function checkSchemaConformance(xmlStr: string, schema: SchemaInfo): ValidationError[] {
@@ -532,6 +548,10 @@ function checkSchemaConformance(xmlStr: string, schema: SchemaInfo): ValidationE
                 message: `<${tagName}> requires <${reqChild}> child element`,
                 ...tagRange(tagName, closedElement.line, closedElement.column),
                 severity: 'warning', // Warning to avoid blocking valid partial edits
+                code: 'incomplete-content',
+                element: tagName,
+                ...parentOf(stack),
+                missingElements: [[reqChild]],
               });
             }
           }
@@ -542,6 +562,7 @@ function checkSchemaConformance(xmlStr: string, schema: SchemaInfo): ValidationE
 
     // Opening tag (or self-closing)
     const elSpec = schema.elementMap.get(tagName);
+    const on = { element: tagName, ...parentOf(stack) };
 
     // Check 1: Is this element known?
     if (!elSpec && tagName !== 'xml') {
@@ -549,6 +570,8 @@ function checkSchemaConformance(xmlStr: string, schema: SchemaInfo): ValidationE
         message: `Unknown element <${tagName}>`,
         ...tagRange(tagName, lineNum, col),
         severity: 'warning',
+        code: 'unknown-element',
+        ...on,
       });
     }
 
@@ -571,6 +594,9 @@ function checkSchemaConformance(xmlStr: string, schema: SchemaInfo): ValidationE
             message: `<${tagName}> is not allowed inside <${parent.name}>`,
             ...tagRange(tagName, lineNum, col),
             severity: 'error',
+            code: 'element-not-allowed',
+            ...on,
+            expectedElements: parentSpec.children,
           });
         }
       }
@@ -586,7 +612,9 @@ function checkSchemaConformance(xmlStr: string, schema: SchemaInfo): ValidationE
         // Quote-aware scan: `name=` patterns inside quoted attribute VALUES
         // (URLs with query strings — routine in TEI @target/@url linking)
         // must not be mistaken for attribute names.
-        for (const { name: attrName, index: attrIndex } of scanAttributeNames(attrString)) {
+        const scanned = scanAttributeNames(attrString);
+        const attributeNames = scanned.map((a) => a.name);
+        for (const { name: attrName, index: attrIndex } of scanned) {
           presentAttrs.add(attrName);
           // Skip xmlns attributes for unknown check
           if (attrName === 'xmlns' || attrName.startsWith('xmlns:')) continue;
@@ -600,6 +628,12 @@ function checkSchemaConformance(xmlStr: string, schema: SchemaInfo): ValidationE
               column: attrPos.column,
               endColumn: attrPos.column + attrName.length,
               severity: 'warning',
+              code: 'attribute-not-allowed',
+              ...on,
+              attribute: attrName,
+              expectedAttributes: elSpec.attributes
+                ?.map((a) => a.name)
+                .filter((name) => !attributeNames.includes(name)),
             });
           } else if (attrSpec.values && attrSpec.values.length > 0 && !attrSpec.valuesOpen) {
             // Check 3.5: Validate enum attribute values — CLOSED lists only.
@@ -626,6 +660,11 @@ function checkSchemaConformance(xmlStr: string, schema: SchemaInfo): ValidationE
                 column: attrPos.column,
                 endColumn: attrPos.column + attrName.length,
                 severity: 'warning',
+                code: 'invalid-attribute-value',
+                ...on,
+                attribute: attrName,
+                value: bad,
+                allowedValues: attrSpec.values,
               });
             }
           }
@@ -640,6 +679,9 @@ function checkSchemaConformance(xmlStr: string, schema: SchemaInfo): ValidationE
               message: `Missing required attribute "${attr.name}" on <${tagName}>`,
               ...tagRange(tagName, lineNum, col),
               severity: 'error',
+              code: 'missing-attribute',
+              ...on,
+              missingAttributes: [[attr.name]],
             });
           }
         }
@@ -663,6 +705,9 @@ function checkSchemaConformance(xmlStr: string, schema: SchemaInfo): ValidationE
             message: `<${tagName}/> is self-closing but requires children: ${required.slice(0, 3).join(', ')}${required.length > 3 ? '...' : ''}`,
             ...tagRange(tagName, lineNum, col),
             severity: 'warning',
+            code: 'incomplete-content',
+            ...on,
+            missingElements: required.map((name) => [name]),
           });
         }
       }
@@ -746,6 +791,10 @@ export function validateContentModel(
           message: `<${parentSpec.name}> should be empty but contains children`,
           ...tagRange(first.name, first.line, first.column),
           severity: 'error',
+          code: 'element-not-allowed',
+          element: first.name,
+          parent: parentSpec.name,
+          expectedElements: [],
         },
       ];
     }
@@ -834,6 +883,10 @@ function validateChoice(
         message: `<${child.name}> cannot be used together with <${firstUsed.child.name}> inside <${parentName}> (choice violation)`,
         ...tagRange(child.name, child.line, child.column),
         severity: 'error',
+        code: 'element-conflict',
+        element: child.name,
+        parent: parentName,
+        otherElement: firstUsed.child.name,
       });
       break;
     }
@@ -876,6 +929,9 @@ function validateSequenceOrInterleave(
           message: `<${item.name}> must appear at least ${item.minOccurs} time(s) in <${parentName}>`,
           ...(anchor ? tagRange(anchor.name, anchor.line, anchor.column) : { line: 1, column: 1 }),
           severity: 'warning', // Warning since we may not have complete content yet
+          code: 'too-few-elements',
+          element: item.name,
+          parent: parentName,
         });
       }
 
@@ -891,6 +947,9 @@ function validateSequenceOrInterleave(
                 message: `<${item.name}> can appear at most ${item.maxOccurs} time(s) in <${parentName}>`,
                 ...tagRange(child.name, child.line, child.column),
                 severity: 'error',
+                code: 'too-many-elements',
+                element: child.name,
+                parent: parentName,
               });
               break;
             }

@@ -53,9 +53,10 @@ class FakeCaches {
     };
   };
 
-  /** Like the real one: searches caches in creation order. */
-  match = async (request: string | { url: string }) => {
-    for (const store of this.stores.values()) {
+  /** Like the real one: searches caches in creation order, or only `cacheName`. */
+  match = async (request: string | { url: string }, options?: { cacheName?: string }) => {
+    for (const [name, store] of this.stores) {
+      if (options?.cacheName !== undefined && options.cacheName !== name) continue;
       const body = store.get(this.key(request));
       if (body !== undefined) return new Response(body);
     }
@@ -132,16 +133,85 @@ describe('sw.js', () => {
       'oxide-tei-v0.4.0-mxofk4g0': {}, // the generation still-open tabs run on
       'oxide-tei-v0.3.1-mxobk7mu': {},
       [CURRENT]: {},
-      'some-other-cache': {},
     });
     const { dispatch } = loadWorker(caches);
     await dispatch('activate');
     expect(caches.deleted.sort()).toEqual([
       'oxide-tei-v0.3.1-mxobk7mu',
       'oxide-tei-v0.3.2-mxods9ek',
-      'some-other-cache',
     ]);
     expect(await meta(caches, 'active')).toBe(CURRENT);
+  });
+
+  // Cache Storage belongs to the ORIGIN, not to a path: naspatterns.github.io
+  // serves other apps next to this one (v0.12.0).
+  it.each([
+    ['first update, no bookkeeping', null],
+    ['later update', 'oxide-tei-v0.4.0-mxofk4g0'],
+  ])('leaves the caches of other apps on this origin alone (%s)', async (_label, active) => {
+    const foreign = {
+      'oxide-students-v3': { 'https://example.test/students/index.html': 'students' },
+      'oxide-tei': {},
+      'my-oxide-tei-v1': {},
+      'workbox-precache-v2-https://example.test/': {},
+    };
+    const caches = new FakeCaches({
+      ...foreign,
+      'oxide-tei-v0.3.1-mxobk7mu': {},
+      'oxide-tei-v0.4.0-mxofk4g0': {},
+      [CURRENT]: {},
+    });
+    if (active)
+      await (
+        await caches.open(META)
+      ).put('./__oxide-meta/active', new Response(JSON.stringify(active)));
+    const { dispatch } = loadWorker(caches);
+    await dispatch('activate');
+    expect(caches.deleted).toEqual(['oxide-tei-v0.3.1-mxobk7mu']);
+    for (const name of Object.keys(foreign)) expect(caches.stores.has(name), name).toBe(true);
+    expect(caches.stores.get('oxide-students-v3')!.size).toBe(1);
+  });
+
+  it('cleans up every cache name oXide has ever used', async () => {
+    // git history of public/sw.js: 'oxide-tei-v1' (beta), `oxide-tei-v1.0.0`
+    // (v0.1/v0.2.0), then `oxide-tei-v<version>-<build time>`.
+    const caches = new FakeCaches({
+      'oxide-tei-v1': {},
+      'oxide-tei-v1.0.0': {},
+      'oxide-tei-v0.2.1-mo000000': {},
+      [CURRENT]: {},
+    });
+    await (
+      await caches.open(META)
+    ).put('./__oxide-meta/active', new Response(JSON.stringify(CURRENT)));
+    const { dispatch } = loadWorker(caches);
+    await dispatch('activate');
+    // (the newest stamped generation is kept for tabs still running it)
+    expect(caches.deleted.sort()).toEqual(['oxide-tei-v1', 'oxide-tei-v1.0.0']);
+  });
+
+  it('never answers a request from another app’s cache (v0.12.0)', async () => {
+    const caches = new FakeCaches({
+      'oxide-students-v3': {
+        'https://example.test/app/data.json': 'foreign',
+        'https://fonts.gstatic.com/s/x.woff2': 'foreign font',
+      },
+      [CURRENT]: {},
+    });
+    const { dispatch, fetch } = loadWorker(caches);
+    fetch.mockImplementation(async () => new Response('network') as never);
+    for (const url of [
+      'https://example.test/app/data.json',
+      'https://fonts.gstatic.com/s/x.woff2',
+    ]) {
+      expect(await (await dispatch('fetch', get(url)))!.text(), url).toBe('network');
+      // Kept in our own cache, and answered from there the next time.
+      expect(await (await dispatch('fetch', get(url)))!.text(), url).toBe('network');
+    }
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(caches.stores.get('oxide-students-v3')!.get('https://example.test/app/data.json')).toBe(
+      'foreign',
+    );
   });
 
   it('deletes nothing when only the current cache exists', async () => {
