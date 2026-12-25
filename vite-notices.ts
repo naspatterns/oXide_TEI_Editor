@@ -13,8 +13,8 @@
  *   bundles without writing them, and writes the notices file from the
  *   packages found and their own licence files in node_modules.
  */
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
 
 export interface BundledPackage {
@@ -89,6 +89,8 @@ export function thirdPartyNotices(root: string, label: string): Plugin {
           build: label,
           packages: bundled.map(({ name, version, dir }) => ({ name, version, dir })),
         };
+        // The folder may not exist yet (a fresh checkout: node_modules/.cache).
+        mkdirSync(dirname(resolve(root, report)), { recursive: true });
         appendFileSync(resolve(root, report), `${JSON.stringify(line)}\n`);
       }
       if (process.env.OXIDE_NOTICES_SKIP_CHECK === '1') return; // the generator itself
