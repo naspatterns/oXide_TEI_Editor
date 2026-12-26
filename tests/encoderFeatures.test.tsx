@@ -40,6 +40,7 @@ const idb = vi.hoisted(() => ({
   failWrites: false,
 }));
 vi.mock('idb-keyval', () => ({
+  createStore: () => 'own store',
   get: vi.fn(async (k: string) => {
     await new Promise((r) => setTimeout(r, 0));
     if (idb.failReads) throw new DOMException('InvalidStateError');

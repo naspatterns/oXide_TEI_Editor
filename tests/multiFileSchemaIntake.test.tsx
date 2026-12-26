@@ -33,6 +33,7 @@ beforeEach(() => setLocale('ko'));
 
 const idb = vi.hoisted(() => ({ data: new Map<string, unknown>() }));
 vi.mock('idb-keyval', () => ({
+  createStore: () => 'own store',
   get: vi.fn(async (k: string) => idb.data.get(k)),
   set: vi.fn(async (k: string, v: unknown) => {
     idb.data.set(k, JSON.parse(JSON.stringify(v)));

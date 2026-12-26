@@ -114,7 +114,7 @@ test.describe('launch by URL', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'ko');
     await expect(statusBar(page)).toContainText('5행, 3열');
     await expect(page.locator('.right-panel, [aria-label="Outline"]')).toHaveCount(0);
-    expect(await page.evaluate(() => localStorage.getItem('oxide-locale'))).toBe(null);
+    expect(await page.evaluate(() => localStorage.getItem('oxide-tei:locale'))).toBe(null);
     // The schema of the start-up document is unchanged by an unknown value.
     await expect(statusBar(page)).toContainText('TEI Lite');
     // Applied parameters are removed from the address; unknown ones stay.

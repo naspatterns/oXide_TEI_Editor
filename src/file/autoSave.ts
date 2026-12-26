@@ -1,5 +1,5 @@
 /**
- * IndexedDB-based autosave using the lightweight idb-keyval library.
+ * IndexedDB-based autosave.
  *
  * Every 30 seconds, snapshots ALL dirty documents (not just the active tab)
  * so a crash can recover a whole multi-tab session.
@@ -18,15 +18,26 @@
  * offered on Monday. Every recoverable record is offered at once, so an older
  * one cannot hide behind a newer one. Dismissing the prompt keeps them all.
  *
+ * WHERE (v0.12.1): in the app's own database. Records that v0.12.0 or earlier
+ * left in the old one are carried over when recovery looks for them, except
+ * those of a tab that is still alive (src/storage/legacyStore.ts).
+ *
  * All read/write entry points accept an optional `onError` callback so the
  * UI layer can surface failures (e.g. Private Mode in Firefox/Safari)
  * instead of relying on console warnings nobody will see.
  */
-import { get, set, del, keys } from 'idb-keyval';
 import { storageAllowed } from '../embed/embedMode';
+import { forgetLegacyAutosave, moveAutosaves } from '../storage/legacyStore';
+import {
+  AUTOSAVE_KEY,
+  AUTOSAVE_KEY_PREFIX,
+  LIVENESS_CHANNEL,
+  LIVENESS_LOCK_PREFIX,
+  isAutosaveKey,
+  type AutosaveKey,
+} from '../storage/names';
+import { autosaveKeys, deleteAutosave, readAutosave, writeAutosave } from '../storage/records';
 
-const AUTOSAVE_PREFIX = 'tei-editor-autosave'; // also the pre-P2 single key
-const LIVENESS_CHANNEL = 'oxide-autosave-liveness';
 // Only the BroadcastChannel FALLBACK waits this long (Web Locks is instant and
 // deterministic). Kept generous so a briefly-busy sibling still answers in time.
 const LIVENESS_WAIT_MS = 1000;
@@ -44,7 +55,7 @@ function generateInstanceId(): string {
 }
 
 export const INSTANCE_ID = generateInstanceId();
-const SELF_KEY = `${AUTOSAVE_PREFIX}:${INSTANCE_ID}`;
+const SELF_KEY: AutosaveKey = `${AUTOSAVE_KEY_PREFIX}${INSTANCE_ID}`;
 
 /** One document inside an autosave snapshot. */
 export interface AutosavedDocument {
@@ -132,11 +143,11 @@ export async function saveSnapshotToIDB(
   if (!storageAllowed()) return false;
   try {
     if (documents.length === 0) {
-      await del(SELF_KEY);
+      await deleteAutosave(SELF_KEY);
       return true;
     }
     const data: InstanceSnapshot = { instanceId: INSTANCE_ID, documents, timestamp: Date.now() };
-    await set(SELF_KEY, data);
+    await writeAutosave(SELF_KEY, data);
     return true;
   } catch (error) {
     // IndexedDB unavailable (Private Mode, quota exceeded, ...) — log and
@@ -157,8 +168,7 @@ export async function saveSnapshotToIDB(
 // a heavy Schematron pass) as crashed and then deleted its live recovery record
 // (audit P5). BroadcastChannel remains the fallback for browsers without locks.
 
-const LOCK_PREFIX = 'oxide-autosave-lock';
-const instanceLockName = (id: string): string => `${LOCK_PREFIX}:${id}`;
+const instanceLockName = (id: string): string => `${LIVENESS_LOCK_PREFIX}${id}`;
 
 function locksAvailable(): boolean {
   return typeof navigator !== 'undefined' && typeof navigator.locks?.request === 'function';
@@ -302,6 +312,23 @@ function migrateLegacy(
   return null;
 }
 
+/** A stored record as a recovery candidate; null when it holds no document. */
+function snapshotOf(key: AutosaveKey, value: unknown): RecoverableSnapshot | null {
+  if (key === AUTOSAVE_KEY) {
+    // Pre-P2 legacy single record
+    const migrated = migrateLegacy(value as LegacyMultiDoc | LegacySingleDoc | undefined);
+    return migrated && { ...migrated, sourceKey: key, instanceId: null };
+  }
+  const snap = value as InstanceSnapshot | undefined;
+  if (!snap?.documents?.length) return null;
+  return {
+    documents: snap.documents,
+    timestamp: snap.timestamp,
+    sourceKey: key,
+    instanceId: snap.instanceId ?? null,
+  };
+}
+
 /**
  * Read every OTHER instance's snapshot from IndexedDB (plus a migrated legacy
  * record if present). Deletes nothing — see RETENTION above. Pure of
@@ -315,31 +342,11 @@ export async function collectSnapshots(
   // Embed mode: another session's documents are never read (v0.10.0).
   if (!storageAllowed()) return [];
   try {
-    const allKeys = await keys();
     const out: RecoverableSnapshot[] = [];
-
-    for (const rawKey of allKeys) {
-      if (typeof rawKey !== 'string') continue;
-      if (rawKey === SELF_KEY) continue;
-
-      if (rawKey === AUTOSAVE_PREFIX) {
-        // Pre-P2 legacy single record
-        const migrated = migrateLegacy(await get(rawKey));
-        if (migrated) out.push({ ...migrated, sourceKey: rawKey, instanceId: null });
-        continue;
-      }
-
-      if (rawKey.startsWith(`${AUTOSAVE_PREFIX}:`)) {
-        const snap = await get<InstanceSnapshot>(rawKey);
-        if (snap?.documents?.length) {
-          out.push({
-            documents: snap.documents,
-            timestamp: snap.timestamp,
-            sourceKey: rawKey,
-            instanceId: snap.instanceId ?? null,
-          });
-        }
-      }
+    for (const key of await autosaveKeys()) {
+      if (key === SELF_KEY) continue;
+      const snapshot = snapshotOf(key, await readAutosave(key));
+      if (snapshot) out.push(snapshot);
     }
     return out;
   } catch (error) {
@@ -371,7 +378,15 @@ export function pickRecoverable(
 export async function loadRecoverableSnapshots(
   onError?: AutosaveErrorHandler,
 ): Promise<RecoverableSnapshot[]> {
+  if (!storageAllowed()) return [];
+  // v0.12.1: first bring over what an earlier version left in its database.
+  // Whatever could not be moved is offered from there.
+  const unmoved = await moveAutosaves(getLiveInstanceIds);
   const candidates = await collectSnapshots(onError);
+  for (const [key, value] of unmoved) {
+    const snapshot = snapshotOf(key, value);
+    if (snapshot && !candidates.some((c) => c.sourceKey === key)) candidates.push(snapshot);
+  }
   if (candidates.length === 0) return [];
   // Only real (non-legacy) instance ids can be probed for liveness; legacy
   // records (instanceId null) are always eligible via pickRecoverable.
@@ -392,15 +407,17 @@ export async function keepSnapshotDocuments(
 ): Promise<void> {
   if (!storageAllowed()) return;
   try {
+    if (!isAutosaveKey(snapshot.sourceKey)) return;
     if (documents.length === 0) {
-      await del(snapshot.sourceKey);
-      return;
+      await deleteAutosave(snapshot.sourceKey);
+    } else {
+      await writeAutosave(snapshot.sourceKey, {
+        instanceId: snapshot.instanceId,
+        documents,
+        timestamp: snapshot.timestamp,
+      });
     }
-    await set(snapshot.sourceKey, {
-      instanceId: snapshot.instanceId,
-      documents,
-      timestamp: snapshot.timestamp,
-    });
+    await forgetLegacyAutosave(snapshot.sourceKey);
   } catch {
     // Private Mode / storage gone — the record (if any) stays as it was.
   }
@@ -410,7 +427,9 @@ export async function keepSnapshotDocuments(
 export async function clearSnapshotByKey(key: string): Promise<void> {
   if (!storageAllowed()) return;
   try {
-    await del(key);
+    if (!isAutosaveKey(key)) return;
+    await deleteAutosave(key);
+    await forgetLegacyAutosave(key);
   } catch {
     // Ignore — Private Mode / already gone
   }

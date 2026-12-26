@@ -24,6 +24,7 @@ import { __setEmbedModeForTests } from '../src/embed/embedMode';
 import { setLocale } from '../src/i18n/i18n';
 
 vi.mock('idb-keyval', () => ({
+  createStore: () => 'own store',
   get: vi.fn(async () => undefined),
   set: vi.fn(async () => undefined),
   del: vi.fn(async () => undefined),
@@ -127,7 +128,7 @@ describe('launch by URL', () => {
     expect(linked.fileHandle).toBeNull();
     expect(linked.schemaId).toBe('tei_all');
     expect(document.documentElement.lang).toBe('ko');
-    expect(localStorage.getItem('oxide-locale')).toBeNull();
+    expect(localStorage.getItem('oxide-tei:locale')).toBeNull();
     await waitFor(() => expect(location.search).toBe('?keep=1'));
     expect(location.hash).toBe('');
   });

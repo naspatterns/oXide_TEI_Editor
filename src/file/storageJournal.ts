@@ -23,9 +23,9 @@
  * Never throws: without localStorage (private mode, embed mode) the journal
  * is simply not kept, and the writes behave as before.
  */
-import { storageAllowed } from '../embed/embedMode';
+import { readJournalText, writeJournalText } from '../storage/settings';
 
-export const JOURNAL_KEY = 'oxide-storage-journal';
+export { JOURNAL_KEY } from '../storage/names';
 
 export interface JournalSnippet {
   id: string;
@@ -66,9 +66,8 @@ function isEntry(v: unknown): v is JournalEntry {
 }
 
 function read(): JournalEntry[] {
-  if (!storageAllowed()) return [];
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(JOURNAL_KEY) ?? '[]');
+    const raw: unknown = JSON.parse(readJournalText() ?? '[]');
     return Array.isArray(raw) ? raw.filter(isEntry) : [];
   } catch {
     return [];
@@ -76,14 +75,7 @@ function read(): JournalEntry[] {
 }
 
 function write(entries: JournalEntry[]): boolean {
-  if (!storageAllowed()) return false;
-  try {
-    if (entries.length === 0) localStorage.removeItem(JOURNAL_KEY);
-    else localStorage.setItem(JOURNAL_KEY, JSON.stringify(entries));
-    return true;
-  } catch {
-    return false;
-  }
+  return writeJournalText(entries.length === 0 ? null : JSON.stringify(entries));
 }
 
 let counter = 0;

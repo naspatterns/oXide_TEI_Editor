@@ -59,6 +59,7 @@ import {
   storageAllowed,
   useEmbedChrome,
 } from './embed/embedMode';
+import { writeSetting } from './storage/settings';
 import { useLaunchHandling } from './launch/useLaunchHandling';
 import { LazyDialog } from './components/LazyDialog/LazyDialog';
 import { preloadable } from './components/LazyDialog/preloadable';
@@ -101,16 +102,6 @@ const EmbedController = lazy(() => import('./embed/EmbedController'));
  * autosave/recovery, the update notice and the leave-page prompt are off.
  */
 const EMBED = isEmbedMode();
-
-/** Safely set localStorage item (handles Private Mode) */
-function safeSetItem(key: string, value: string): void {
-  if (!storageAllowed()) return; // embed mode: nothing is stored (v0.10.0)
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Private Mode — theme will reset on reload
-  }
-}
 
 function EditorLayout() {
   const { state, multiTabState, openTab, createNewTab, setActiveTab, editorViewRef } = useEditor();
@@ -207,10 +198,10 @@ function EditorLayout() {
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
     if (isDark) {
       document.documentElement.removeAttribute('data-theme');
-      safeSetItem('tei-editor-theme', 'light');
+      writeSetting('theme', 'light');
     } else {
       document.documentElement.setAttribute('data-theme', 'dark');
-      safeSetItem('tei-editor-theme', 'dark');
+      writeSetting('theme', 'dark');
     }
   }, []);
 

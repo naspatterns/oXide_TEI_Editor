@@ -120,12 +120,12 @@ test('a stored schema that cannot be restored is listed and can be removed', asy
   // What an older version stored: the main file of a multi-file schema only.
   await page.evaluate(async (rng) => {
     await new Promise<void>((resolve, reject) => {
-      const open = indexedDB.open('keyval-store');
-      open.onupgradeneeded = () => open.result.createObjectStore('keyval');
+      const open = indexedDB.open('oxide-tei:data');
+      open.onupgradeneeded = () => open.result.createObjectStore('records');
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
-        const tx = open.result.transaction('keyval', 'readwrite');
-        tx.objectStore('keyval').put(
+        const tx = open.result.transaction('records', 'readwrite');
+        tx.objectStore('records').put(
           [
             {
               id: 'custom_modular',

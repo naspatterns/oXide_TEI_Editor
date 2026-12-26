@@ -168,15 +168,15 @@ test('recovery: a crashed session is offered again, and recovered text survives 
 }) => {
   // Simulate a crashed instance: an autosave record whose owner is gone.
   await page.evaluate(async () => {
-    const open = indexedDB.open('keyval-store');
+    const open = indexedDB.open('oxide-tei:data');
     const db: IDBDatabase = await new Promise((resolve, reject) => {
-      open.onupgradeneeded = () => open.result.createObjectStore('keyval');
+      open.onupgradeneeded = () => open.result.createObjectStore('records');
       open.onsuccess = () => resolve(open.result);
       open.onerror = () => reject(open.error);
     });
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction('keyval', 'readwrite');
-      tx.objectStore('keyval').put(
+      const tx = db.transaction('records', 'readwrite');
+      tx.objectStore('records').put(
         {
           instanceId: 'crashed-friday',
           documents: [
@@ -208,14 +208,14 @@ test('recovery: a crashed session is offered again, and recovered text survives 
     .poll(() =>
       second.evaluate(async () => {
         const db: IDBDatabase = await new Promise((resolve, reject) => {
-          const open = indexedDB.open('keyval-store');
+          const open = indexedDB.open('oxide-tei:data');
           open.onsuccess = () => resolve(open.result);
           open.onerror = () => reject(open.error);
         });
         const all: { key: IDBValidKey; value: { documents?: { fileName: string }[] } }[] =
           await new Promise((resolve) => {
             const out: { key: IDBValidKey; value: { documents?: { fileName: string }[] } }[] = [];
-            const cursor = db.transaction('keyval').objectStore('keyval').openCursor();
+            const cursor = db.transaction('records').objectStore('records').openCursor();
             cursor.onsuccess = () => {
               const c = cursor.result;
               if (!c) return resolve(out);

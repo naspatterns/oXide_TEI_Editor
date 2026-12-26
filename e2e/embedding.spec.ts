@@ -302,32 +302,38 @@ test.describe('embedding: storage isolation', () => {
     await page.evaluate(async (secret) => {
       localStorage.setItem('oxide-locale', 'ko');
       localStorage.setItem('tei-editor-theme', 'dark');
-      await new Promise<void>((resolve, reject) => {
-        const open = indexedDB.open('keyval-store');
-        open.onupgradeneeded = () => open.result.createObjectStore('keyval');
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const tx = open.result.transaction('keyval', 'readwrite');
-          const store = tx.objectStore('keyval');
-          store.put(
-            {
-              instanceId: 'dead-instance',
-              documents: [{ content: `<TEI>${secret}</TEI>`, fileName: 'secret.xml' }],
-              timestamp: Date.now(),
-            },
-            'tei-editor-autosave:dead-instance',
-          );
-          store.put(
-            [{ id: 'user:1', name: secret, body: secret, savedAt: 1 }],
-            'oxide-user-snippets',
-          );
-          tx.oncomplete = () => {
-            open.result.close();
-            resolve();
+      localStorage.setItem('oxide-tei:locale', 'ko');
+      localStorage.setItem('oxide-tei:theme', 'dark');
+      // Where v0.12.0 kept its records, and where they are since v0.12.1.
+      const seed = (database: string, records: string) =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open(database);
+          open.onupgradeneeded = () => open.result.createObjectStore(records);
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const tx = open.result.transaction(records, 'readwrite');
+            const store = tx.objectStore(records);
+            store.put(
+              {
+                instanceId: 'dead-instance',
+                documents: [{ content: `<TEI>${secret}</TEI>`, fileName: 'secret.xml' }],
+                timestamp: Date.now(),
+              },
+              'tei-editor-autosave:dead-instance',
+            );
+            store.put(
+              [{ id: 'user:1', name: secret, body: secret, savedAt: 1 }],
+              'oxide-user-snippets',
+            );
+            tx.oncomplete = () => {
+              open.result.close();
+              resolve();
+            };
+            tx.onerror = () => reject(tx.error);
           };
-          tx.onerror = () => reject(tx.error);
-        };
-      });
+        });
+      await seed('keyval-store', 'keyval');
+      await seed('oxide-tei:data', 'records');
     }, SECRET);
   }
 

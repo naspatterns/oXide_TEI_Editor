@@ -12,6 +12,8 @@
 import { useSyncExternalStore } from 'react';
 import { LOCALES, type Locale } from '../i18n/translate';
 import { storageAllowed } from '../embed/embedMode';
+import { SETTINGS } from '../storage/names';
+import { readSetting, writeSetting } from '../storage/settings';
 
 export { LOCALES, type Locale };
 
@@ -26,8 +28,8 @@ export interface Preferences {
 }
 
 export const PREFERENCE_KEYS: { readonly [K in keyof Preferences]: string } = {
-  locale: 'oxide-locale',
-  referenceChecks: 'oxide-reference-checks',
+  locale: SETTINGS.locale.key,
+  referenceChecks: SETTINGS.referenceChecks.key,
 };
 
 /** First-run language: Korean when the browser prefers it, else English. */
@@ -45,16 +47,6 @@ function browserLanguages(): readonly string[] {
   return navigator.languages?.length ? navigator.languages : [navigator.language];
 }
 
-function readStored(key: string): string | null {
-  // Embed mode (v0.10.0): nothing stored by a normal session is read.
-  if (!storageAllowed()) return null;
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
 function parse<K extends keyof Preferences>(key: K, raw: string | null): Preferences[K] {
   if (key === 'locale') {
     return (
@@ -66,8 +58,8 @@ function parse<K extends keyof Preferences>(key: K, raw: string | null): Prefere
 
 function load(): Preferences {
   return {
-    locale: parse('locale', readStored(PREFERENCE_KEYS.locale)),
-    referenceChecks: parse('referenceChecks', readStored(PREFERENCE_KEYS.referenceChecks)),
+    locale: parse('locale', readSetting('locale')),
+    referenceChecks: parse('referenceChecks', readSetting('referenceChecks')),
   };
 }
 
@@ -97,13 +89,8 @@ export function setPreference<K extends keyof Preferences>(
 ): void {
   if (current[key] === value) return;
   current = { ...current, [key]: value };
-  if (options.persist !== false && storageAllowed()) {
-    try {
-      localStorage.setItem(PREFERENCE_KEYS[key], String(value));
-    } catch {
-      // private mode: kept for this session only
-    }
-  }
+  // Private mode, embed mode: kept for this page only.
+  if (options.persist !== false) writeSetting(key, String(value));
   if (key === 'locale') applyDocumentLanguage();
   notify();
 }

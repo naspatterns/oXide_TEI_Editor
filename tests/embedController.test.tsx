@@ -246,7 +246,7 @@ describe('EmbedController', () => {
     expect(state.requestReveal).toHaveBeenCalledWith({ docId: 'd1' }, 9, 7);
     expect(getEmbedReadOnly()).toBe(true);
     expect(document.documentElement.lang).toBe('ko');
-    expect(localStorage.getItem('oxide-locale')).not.toBe('ko');
+    expect(localStorage.getItem('oxide-tei:locale')).not.toBe('ko');
   });
 
   it('no document: getText / reveal say so; getValidation is null while validating', async () => {

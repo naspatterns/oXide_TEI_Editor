@@ -24,7 +24,7 @@ describe('locale table loading', () => {
   });
 
   it('prepareLocale loads the stored choice before the first render', async () => {
-    localStorage.setItem('oxide-locale', 'ko');
+    localStorage.setItem('oxide-tei:locale', 'ko');
     const i18n = await import('../src/i18n/i18n');
     expect(i18n.t('app.menu.file')).toBe('File');
     await i18n.prepareLocale();

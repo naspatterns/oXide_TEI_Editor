@@ -31,6 +31,7 @@ beforeEach(() => setLocale('ko'));
 
 // No IndexedDB in jsdom — persistence is covered by the pure list tests.
 vi.mock('idb-keyval', () => ({
+  createStore: () => 'own store',
   get: vi.fn(async () => undefined),
   set: vi.fn(async () => undefined),
   del: vi.fn(async () => undefined),

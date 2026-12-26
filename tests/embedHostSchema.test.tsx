@@ -19,6 +19,7 @@ import { loadHostDocumentWith } from '../src/embed/hostDocument';
 import type { SchemaInfo } from '../src/types/schema';
 
 vi.mock('idb-keyval', () => ({
+  createStore: () => 'own store',
   get: vi.fn(async () => undefined),
   set: vi.fn(async () => undefined),
   del: vi.fn(async () => undefined),

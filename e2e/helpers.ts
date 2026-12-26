@@ -40,20 +40,20 @@ export async function openDocument(page: Page, fileName: string, content: string
 }
 
 /**
- * Ids of the uploaded schemas in the app's IndexedDB store (idb-keyval
- * 'keyval-store'). Poll it before a reload that must see a stored change: a
+ * Ids of the uploaded schemas in the app's IndexedDB store
+ * ('oxide-tei:data'). Poll it before a reload that must see a stored change: a
  * reload aborts an IndexedDB transaction that has not committed yet.
  */
 export const storedSchemaIds = (page: Page): Promise<string[]> =>
   page.evaluate(
     () =>
       new Promise<string[]>((resolve, reject) => {
-        const open = indexedDB.open('keyval-store');
+        const open = indexedDB.open('oxide-tei:data');
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
           const request = open.result
-            .transaction('keyval')
-            .objectStore('keyval')
+            .transaction('records')
+            .objectStore('records')
             .get('tei-editor-custom-schemas');
           request.onerror = () => reject(request.error);
           request.onsuccess = () => {
@@ -73,7 +73,7 @@ export const statusBar = (page: Page) =>
  * assert the Korean messages select Korean explicitly). Call before gotoApp.
  */
 export async function koreanUi(page: Page): Promise<void> {
-  await page.addInitScript(() => localStorage.setItem('oxide-locale', 'ko'));
+  await page.addInitScript(() => localStorage.setItem('oxide-tei:locale', 'ko'));
 }
 
 /** Switch the UI language the way a user does: View › Language: … */

@@ -27,6 +27,7 @@ import {
 } from '../src/file/autoSave';
 
 vi.mock('idb-keyval', () => ({
+  createStore: () => 'own store',
   get: vi.fn(),
   set: vi.fn(),
   del: vi.fn(),
@@ -41,6 +42,8 @@ const mockKeys = vi.mocked(keys);
 
 const PREFIX = 'tei-editor-autosave';
 const SELF_KEY = `${PREFIX}:${INSTANCE_ID}`;
+// Every call names the app's own store (v0.12.1), never the shared default.
+const OWN = 'own store';
 const BASE = 1_700_000_000_000;
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -97,7 +100,7 @@ describe('startAutoSave interval', () => {
     startAutoSave(() => []);
     await vi.advanceTimersByTimeAsync(30_000);
     expect(mockSet).not.toHaveBeenCalled();
-    expect(mockDel).toHaveBeenCalledWith(SELF_KEY);
+    expect(mockDel).toHaveBeenCalledWith(SELF_KEY, OWN);
   });
 
   it('stopAutoSave stops the interval', async () => {
@@ -252,16 +255,20 @@ describe('keepSnapshotDocuments (v0.6.2)', () => {
 
   it('rewrites the record with only the documents left', async () => {
     await keepSnapshotDocuments(snap, [snap.documents[1]]);
-    expect(mockSet).toHaveBeenCalledWith(`${PREFIX}:dead`, {
-      instanceId: 'dead',
-      documents: [{ fileName: 'b.xml', content: 'B' }],
-      timestamp: BASE - DAY,
-    });
+    expect(mockSet).toHaveBeenCalledWith(
+      `${PREFIX}:dead`,
+      {
+        instanceId: 'dead',
+        documents: [{ fileName: 'b.xml', content: 'B' }],
+        timestamp: BASE - DAY,
+      },
+      OWN,
+    );
   });
 
   it('deletes the record when nothing is left', async () => {
     await keepSnapshotDocuments(snap, []);
-    expect(mockDel).toHaveBeenCalledWith(`${PREFIX}:dead`);
+    expect(mockDel).toHaveBeenCalledWith(`${PREFIX}:dead`, OWN);
     expect(mockSet).not.toHaveBeenCalled();
   });
 });
@@ -279,7 +286,7 @@ describe('saveSnapshotToIDB result (v0.6.2)', () => {
 describe('clearSnapshotByKey / clearAutoSave', () => {
   it('deletes the given key and swallows errors', async () => {
     await clearSnapshotByKey(`${PREFIX}:x`);
-    expect(mockDel).toHaveBeenCalledWith(`${PREFIX}:x`);
+    expect(mockDel).toHaveBeenCalledWith(`${PREFIX}:x`, OWN);
 
     mockDel.mockRejectedValueOnce(new Error('private mode'));
     await expect(clearSnapshotByKey(`${PREFIX}:y`)).resolves.toBeUndefined();
@@ -287,6 +294,6 @@ describe('clearSnapshotByKey / clearAutoSave', () => {
 
   it('clearAutoSave clears this instance own record', async () => {
     await clearAutoSave();
-    expect(mockDel).toHaveBeenCalledWith(SELF_KEY);
+    expect(mockDel).toHaveBeenCalledWith(SELF_KEY, OWN);
   });
 });

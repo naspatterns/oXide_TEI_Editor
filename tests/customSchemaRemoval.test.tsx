@@ -36,6 +36,7 @@ import type { SchemaInfo } from '../src/types/schema';
 // In-memory IndexedDB stand-in (shared by the provider and the assertions).
 const idb = vi.hoisted(() => ({ data: new Map<string, unknown>() }));
 vi.mock('idb-keyval', () => ({
+  createStore: () => 'own store',
   get: vi.fn(async (k: string) => idb.data.get(k)),
   set: vi.fn(async (k: string, v: unknown) => {
     // Structured-clone-ish: the store must not see later mutations.

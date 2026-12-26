@@ -31,6 +31,7 @@ import type { SchemaInfo, ValidationError } from '../src/types/schema';
 import type { FileTreeNode } from '../src/types/workspace';
 
 vi.mock('idb-keyval', () => ({
+  createStore: () => 'own store',
   get: vi.fn(async () => undefined),
   set: vi.fn(async () => undefined),
   del: vi.fn(async () => undefined),

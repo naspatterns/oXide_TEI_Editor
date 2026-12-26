@@ -28,6 +28,7 @@ import { useDocumentSave, type DocumentSave } from '../src/hooks/useDocumentSave
 import { asHandle, deferred, fakeEntry, FakeFileHandle, fakeRoot } from './fakeFileSystem';
 
 vi.mock('idb-keyval', () => ({
+  createStore: () => 'own store',
   get: vi.fn(async () => undefined),
   set: vi.fn(async () => undefined),
   del: vi.fn(async () => undefined),

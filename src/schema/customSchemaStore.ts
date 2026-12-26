@@ -3,20 +3,20 @@
  *
  * Custom schemas used to live in memory only: after a reload the schema was
  * gone and the user had to find and upload the .rng again. The SOURCE text is
- * kept in IndexedDB (same idb-keyval store as autosave) and re-parsed on
+ * kept in IndexedDB (same database as autosave, src/storage/) and re-parsed on
  * start, so a parser fix reaches stored schemas too.
  *
  * Every function swallows storage errors (Private Mode, quota) — losing
  * persistence must never break loading a schema for the current session.
  */
 
-import { get, update } from 'idb-keyval';
 import type { RngFile } from './relaxng';
 import { storageAllowed } from '../embed/embedMode';
+import { SCHEMAS_KEY } from '../storage/names';
+import { readList, updateList } from '../storage/records';
 import { journalBegin, journalDiscard, journalDone, journalEntries } from '../file/storageJournal';
 import { trackPendingWrite } from '../file/pendingWrites';
 
-const STORE_KEY = 'tei-editor-custom-schemas';
 /** Keep the most recently used schemas only. */
 export const MAX_STORED_SCHEMAS = 8;
 /** Do not persist absurdly large sources (characters, all files of a schema). */
@@ -79,7 +79,7 @@ export async function loadStoredSchemas(): Promise<StoredSchema[]> {
   // v0.10.1: removals that had not committed when the page went away.
   await replayRemovals();
   try {
-    const raw = await get<unknown>(STORE_KEY);
+    const raw = await readList(SCHEMAS_KEY);
     return Array.isArray(raw) ? raw.filter(isStoredSchema) : [];
   } catch {
     return [];
@@ -142,7 +142,7 @@ export async function saveStoredSchema(
     enqueueWrite(async (): Promise<SaveStoredSchemaResult> => {
       let evicted: StoredSchemaRef[] = [];
       try {
-        await update<unknown>(STORE_KEY, (raw) => {
+        await updateList(SCHEMAS_KEY, (raw) => {
           const list = asList(raw);
           const next = upsertStoredSchema(list, { ...record, savedAt: Date.now() });
           const kept = new Set(next.map((s) => s.id));
@@ -167,7 +167,7 @@ export async function removeStoredSchema(id: string): Promise<void> {
   const entry = journalBegin({ kind: 'schema-remove', schemaId: id });
   return enqueueWrite(async () => {
     try {
-      await update<unknown>(STORE_KEY, (raw) => asList(raw).filter((s) => s.id !== id));
+      await updateList(SCHEMAS_KEY, (raw) => asList(raw).filter((s) => s.id !== id));
       journalDone(entry);
     } catch {
       // storage unavailable — nothing to forget (the entry stays for the next start)
@@ -182,7 +182,7 @@ async function replayRemovals(): Promise<void> {
   const ids = new Set(removals.map((e) => (e.kind === 'schema-remove' ? e.schemaId : '')));
   await enqueueWrite(async () => {
     try {
-      await update<unknown>(STORE_KEY, (raw) => asList(raw).filter((s) => !ids.has(s.id)));
+      await updateList(SCHEMAS_KEY, (raw) => asList(raw).filter((s) => !ids.has(s.id)));
       for (const e of removals) journalDone(e.entry);
     } catch {
       // storage unavailable: try again next time

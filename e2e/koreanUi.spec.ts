@@ -79,7 +79,7 @@ test('an open dialog follows the language switch', async ({ page }) => {
 
 test('a reload in Korean never shows the English menus first', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('oxide-locale', 'ko');
+    localStorage.setItem('oxide-tei:locale', 'ko');
     // Record every menu bar the page ever renders, from the first one on.
     const seen: string[] = [];
     (window as unknown as { __menus: string[] }).__menus = seen;

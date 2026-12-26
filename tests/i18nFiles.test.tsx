@@ -62,6 +62,7 @@ vi.mock('../src/ai/useAI', () => ({ useAI: () => ai }));
 vi.mock('../src/hooks/useActiveSchema', () => ({ useActiveSchema: () => null }));
 vi.mock('../src/store/useCursor', () => ({ useCursor: () => ({ line: 1, column: 1 }) }));
 vi.mock('idb-keyval', () => ({
+  createStore: () => 'own store',
   get: vi.fn(async () => undefined),
   set: vi.fn(async () => {}),
   del: vi.fn(async () => {}),

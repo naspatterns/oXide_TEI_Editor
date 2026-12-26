@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const idb = vi.hoisted(() => ({
+  createStore: vi.fn(() => 'own store'),
   get: vi.fn(async () => undefined),
   set: vi.fn(async () => undefined),
   del: vi.fn(async () => undefined),
@@ -108,7 +109,7 @@ describe('embed mode: no persistent storage', () => {
     setPreference('locale', 'ko');
     expect(getPreference('locale')).toBe('ko');
     setPreference('locale', 'en');
-    window.dispatchEvent(new StorageEvent('storage', { key: 'oxide-locale', newValue: 'ko' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'oxide-tei:locale', newValue: 'ko' }));
     expect(getPreference('locale')).toBe('en');
     expect(getItem).not.toHaveBeenCalled();
     expect(setItem).not.toHaveBeenCalled();
@@ -123,7 +124,7 @@ describe('outside embed mode a link can still choose not to persist', () => {
     expect(getPreference('locale')).toBe('ko');
     expect(setItem).not.toHaveBeenCalled();
     setPreference('locale', 'en');
-    expect(setItem).toHaveBeenCalledWith('oxide-locale', 'en');
+    expect(setItem).toHaveBeenCalledWith('oxide-tei:locale', 'en');
   });
 });
 

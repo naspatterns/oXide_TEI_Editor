@@ -1,7 +1,15 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
-import { gotoApp, openDocument, statusBar, teiDoc } from './helpers';
+import {
+  gotoApp,
+  openDocument,
+  statusBar,
+  storedSchemaIds,
+  switchUiLanguage,
+  teiDoc,
+} from './helpers';
+import { BLANK, foreignState, ownKeys, seedForeign, seedOldProfile } from './sharedOrigin';
 
 // These tests touch the shared service worker file: run them one at a time.
 test.describe.configure({ mode: 'serial' });
@@ -326,4 +334,113 @@ test('a tab that never clicks Reload keeps working across deploys', async ({ pag
     await context.setOffline(false);
     build.restore();
   }
+});
+
+test('nothing of another app on this origin changes, whatever oXide does (v0.12.1)', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(60_000);
+  await page.goto(BLANK);
+  await seedForeign(page);
+  const before = await foreignState(page);
+  await seedOldProfile(page); // so that carrying records over runs too
+  const prompt = (p: typeof page) => p.getByRole('alertdialog', { name: /^Recover Document/ });
+
+  // Install, and an update to a new generation of the service worker.
+  await gotoApp(page);
+  await prompt(page).getByRole('button', { name: 'Discard' }).click();
+  // A reload aborts an IndexedDB delete that has not committed yet.
+  await expect
+    .poll(async () => (await ownKeys(page))!.filter((k) => k.startsWith('tei-editor-autosave')))
+    .toEqual([]);
+  await controlled(page);
+  await page.reload();
+  await controlled(page);
+  await page.evaluate(() => caches.open('oxide-tei-v1.0.0')); // a leftover of ours
+  const build = deployer();
+  try {
+    build.deploy(2);
+    await checkForUpdate(page);
+    const reloaded = page.waitForEvent('load');
+    await notices(page).getByRole('button', { name: 'Reload' }).click();
+    await reloaded;
+    await expect.poll(() => page.evaluate(() => caches.keys())).not.toContain('oxide-tei-v1.0.0'); // the clean-up has run
+  } finally {
+    build.restore();
+  }
+
+  // sessionStorage belongs to this tab, which is closed below.
+  expect(await page.evaluate(() => Object.entries(sessionStorage))).toEqual([
+    ['other-app', 'session'],
+  ]);
+
+  // Autosave, then recovery; autosave again, then discard.
+  let tab = page;
+  for (const answer of ['Recover', 'Discard']) {
+    await openDocument(tab, `${answer}.xml`, teiDoc('<p>x</p>', 'tei_lite'));
+    await tab.locator('.cm-content').click();
+    await tab.keyboard.type('typed');
+    await expect(tab.getByRole('tab', { name: `${answer}.xml (unsaved changes)` })).toBeVisible();
+    await tab.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await expect
+      .poll(async () => (await ownKeys(tab))!.some((k) => k.startsWith('tei-editor-autosave:')))
+      .toBe(true);
+    const next = await context.newPage();
+    await tab.close();
+    tab = next;
+    await gotoApp(tab);
+    await expect(prompt(tab)).toContainText(`${answer}.xml`);
+    await prompt(tab).getByRole('button', { name: answer }).click();
+    await expect(prompt(tab)).toHaveCount(0);
+  }
+
+  // A schema uploaded and removed.
+  await tab.getByTestId('schema-file-input').setInputFiles({
+    name: 'mine.rng',
+    mimeType: 'application/xml',
+    buffer: Buffer.from(readFileSync('src/schema/official/tei_lite.rng', 'utf8')),
+  });
+  await expect.poll(() => storedSchemaIds(tab)).toContain('custom_mine');
+  await tab.getByRole('button', { name: /Manage uploaded schemas/ }).click();
+  await tab.getByRole('button', { name: 'Remove schema mine' }).click();
+  await tab
+    .getByRole('alertdialog', { name: 'Remove schema?' })
+    .getByRole('button', { name: 'Remove' })
+    .click();
+  await expect.poll(() => storedSchemaIds(tab)).not.toContain('custom_mine');
+  await tab.keyboard.press('Escape'); // the list stays open: others are left
+  await expect(tab.getByRole('dialog', { name: 'Uploaded schemas' })).toHaveCount(0);
+
+  // A snippet saved and deleted, the language changed.
+  await tab.getByRole('menuitem', { name: 'Insert' }).click();
+  await tab.getByRole('menuitem', { name: /^Snippet/ }).click();
+  const dialog = tab.getByTestId('snippets-dialog');
+  await dialog.getByRole('button', { name: 'New…' }).click();
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('mine');
+  await dialog.getByRole('textbox', { name: 'Text' }).fill('<seg/>');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(tab.getByTestId('snippets-message')).toHaveText('Saved “mine”.');
+  await dialog.getByRole('combobox', { name: 'Search snippets' }).fill('mine');
+  await dialog.getByRole('option').first().click();
+  await dialog.getByRole('button', { name: 'Delete…' }).click();
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(tab.getByTestId('snippets-message')).toHaveText('Deleted “mine”.');
+  await tab.keyboard.press('Escape');
+  await switchUiLanguage(tab, '한국어');
+
+  expect(await foreignState(tab)).toBe(before);
+  // And the app itself left only what docs/storage.md lists.
+  const names = await tab.evaluate(async () => ({
+    databases: (await indexedDB.databases()).map((d) => d.name).sort(),
+    settings: Object.keys(localStorage)
+      .filter((k) => k.startsWith('oxide-tei:') && k !== 'oxide-tei:themes')
+      .sort(),
+  }));
+  expect(names.databases).toEqual(['dogear:works', 'keyval-store', 'oxide-tei', 'oxide-tei:data']);
+  expect(names.settings).toEqual([
+    'oxide-tei:locale',
+    'oxide-tei:reference-checks',
+    'oxide-tei:theme',
+  ]);
 });

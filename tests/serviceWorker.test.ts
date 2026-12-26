@@ -153,6 +153,7 @@ describe('sw.js', () => {
       'oxide-students-v3': { 'https://example.test/students/index.html': 'students' },
       'oxide-tei': {},
       'my-oxide-tei-v1': {},
+      'oxide-tei-viewer-1': {}, // starts like ours (v0.12.1)
       'workbox-precache-v2-https://example.test/': {},
     };
     const caches = new FakeCaches({

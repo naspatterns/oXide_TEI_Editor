@@ -55,6 +55,7 @@ const idb = vi.hoisted(() => ({
   holdGet: null as Promise<void> | null,
 }));
 vi.mock('idb-keyval', () => ({
+  createStore: () => 'own store',
   get: vi.fn(async (k: string) => {
     if (idb.holdGet) await idb.holdGet;
     await new Promise((r) => setTimeout(r, 0));

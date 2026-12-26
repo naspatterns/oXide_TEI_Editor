@@ -11,11 +11,11 @@
  * only markers are `${cursor}` (where the caret goes) and `${selection}`
  * (the selected text). Nothing is evaluated, nothing is rendered as HTML.
  */
-import { get, update } from 'idb-keyval';
 import { storageAllowed } from '../embed/embedMode';
+import { SNIPPETS_KEY } from '../storage/names';
+import { readList as readStored, updateList as updateStored } from '../storage/records';
 import { journalBegin, journalDone, journalEntries, type JournalOp } from './storageJournal';
 
-const STORE_KEY = 'oxide-user-snippets';
 export const MAX_SNIPPETS = 200;
 export const MAX_SNIPPET_NAME = 80;
 export const MAX_SNIPPET_BODY = 100_000;
@@ -100,9 +100,9 @@ function asList(raw: unknown): Snippet[] {
 // snippets made in an embedded editor live in this page only.
 let sessionList: unknown = undefined;
 const readList = (): Promise<unknown> =>
-  storageAllowed() ? get<unknown>(STORE_KEY) : Promise.resolve(sessionList);
+  storageAllowed() ? readStored(SNIPPETS_KEY) : Promise.resolve(sessionList);
 async function updateList(updater: (raw: unknown) => unknown): Promise<void> {
-  if (storageAllowed()) return update<unknown>(STORE_KEY, updater);
+  if (storageAllowed()) return updateStored(SNIPPETS_KEY, updater);
   sessionList = updater(sessionList);
 }
 

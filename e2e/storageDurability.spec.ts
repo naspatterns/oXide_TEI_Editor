@@ -19,10 +19,10 @@ async function blockStorage(context: BrowserContext, ms: number): Promise<Page> 
   await blocker.evaluate(
     (duration) =>
       new Promise<void>((started) => {
-        const open = indexedDB.open('keyval-store');
+        const open = indexedDB.open('oxide-tei:data');
         open.onsuccess = () => {
           const db = open.result;
-          const store = db.transaction('keyval', 'readwrite').objectStore('keyval');
+          const store = db.transaction('records', 'readwrite').objectStore('records');
           const end = Date.now() + duration;
           // Keep the transaction alive with back-to-back requests.
           const spin = () => {
@@ -98,11 +98,11 @@ async function snippetNames(page: Page): Promise<string[]> {
   return page.evaluate(
     () =>
       new Promise<string[]>((resolve) => {
-        const open = indexedDB.open('keyval-store');
+        const open = indexedDB.open('oxide-tei:data');
         open.onsuccess = () => {
           const get = open.result
-            .transaction('keyval', 'readonly')
-            .objectStore('keyval')
+            .transaction('records', 'readonly')
+            .objectStore('records')
             .get('oxide-user-snippets');
           get.onsuccess = () =>
             resolve(((get.result as { name: string }[] | undefined) ?? []).map((s) => s.name));

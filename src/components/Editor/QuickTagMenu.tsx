@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { useActiveSchema } from '../../hooks/useActiveSchema';
-import { storageAllowed } from '../../embed/embedMode';
 import { useT } from '../../i18n/i18n';
+import { readSetting, writeSetting } from '../../storage/settings';
 import './QuickTagMenu.css';
 
 interface Props {
@@ -16,9 +16,6 @@ interface Props {
   /** Called when Escape is pressed - closes menu and deselects text */
   onEscape?: () => void;
 }
-
-// localStorage key for usage tracking
-const USAGE_STORAGE_KEY = 'oxide-tag-usage';
 
 // 메뉴 레이아웃 상수
 const MENU_WIDTH = 280; // 메뉴 너비 (px)
@@ -66,9 +63,8 @@ type UsageData = Record<string, TagUsage>;
  * Load tag usage data from localStorage
  */
 function loadUsageData(): UsageData {
-  if (!storageAllowed()) return {}; // embed mode (v0.10.0)
   try {
-    const stored = localStorage.getItem(USAGE_STORAGE_KEY);
+    const stored = readSetting('tagUsage');
     if (stored) {
       return JSON.parse(stored);
     }
@@ -82,12 +78,7 @@ function loadUsageData(): UsageData {
  * Save tag usage data to localStorage
  */
 function saveUsageData(data: UsageData): void {
-  if (!storageAllowed()) return;
-  try {
-    localStorage.setItem(USAGE_STORAGE_KEY, JSON.stringify(data));
-  } catch {
-    // Ignore storage errors
-  }
+  writeSetting('tagUsage', JSON.stringify(data));
 }
 
 /**

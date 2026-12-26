@@ -28,6 +28,7 @@ import type { SchemaInfo } from '../src/types/schema';
 
 const idb = vi.hoisted(() => ({ data: new Map<string, unknown>() }));
 vi.mock('idb-keyval', () => ({
+  createStore: () => 'own store',
   get: vi.fn(async (k: string) => idb.data.get(k)),
   set: vi.fn(async (k: string, v: unknown) => void idb.data.set(k, v)),
   del: vi.fn(async (k: string) => void idb.data.delete(k)),

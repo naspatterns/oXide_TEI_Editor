@@ -328,6 +328,8 @@ test('a same-origin editor neither reads nor writes the host page’s storage', 
     'workbench-session': 'secret',
     'oxide-locale': 'ko',
     'tei-editor-theme': 'dark',
+    'oxide-tei:locale': 'ko',
+    'oxide-tei:theme': 'dark',
     'oxide-storage-journal': '[{"op":"schema-remove","id":"x"}]',
   };
   await page.evaluate((s) => {

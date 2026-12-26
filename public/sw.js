@@ -27,6 +27,9 @@ const PRECACHE_URLS = [
 // cache name this worker has ever used starts with it: 'oxide-tei-v1' (beta),
 // 'oxide-tei-v1.0.0' (until v0.2.0), 'oxide-tei-v<version>-<build time>'.
 const CACHE_PREFIX = 'oxide-tei-v';
+// A digit must follow (v0.12.1): 'oxide-tei-viewer' would be another app's.
+const isOwnCache = (name) =>
+  name === CACHE_NAME || (name.startsWith(CACHE_PREFIX) && /^\d/.test(name.slice(CACHE_PREFIX.length)));
 
 // Small bookkeeping cache shared by every version of this worker (v0.6.2):
 //   ACTIVE_KEY  → the cache name of the generation that was last ACTIVATED;
@@ -81,7 +84,7 @@ function cachesToDelete(keys, current, previousActive, clientGenerations) {
     keep.add(previousActive);
   } else {
     const stampTime = (key) => {
-      if (!key.startsWith(CACHE_PREFIX)) return NaN;
+      if (!isOwnCache(key)) return NaN;
       return parseInt(key.slice(key.lastIndexOf('-') + 1), 36);
     };
     let newest = null;
@@ -96,7 +99,7 @@ function cachesToDelete(keys, current, previousActive, clientGenerations) {
     }
     if (newest) keep.add(newest);
   }
-  return keys.filter((key) => key.startsWith(CACHE_PREFIX) && !keep.has(key));
+  return keys.filter((key) => isOwnCache(key) && !keep.has(key));
 }
 
 self.addEventListener('install', (event) => {
@@ -164,7 +167,7 @@ self.addEventListener('activate', (event) => {
  */
 async function matchCurrentFirst(request, options) {
   const older = (await caches.keys()).filter(
-    (name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME
+    (name) => isOwnCache(name) && name !== CACHE_NAME
   );
   for (const cacheName of [CACHE_NAME, ...older]) {
     const hit = await caches.match(request, { ...options, cacheName });

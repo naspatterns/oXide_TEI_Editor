@@ -192,6 +192,8 @@ The host supplies the document (and, if it wants, a RELAX NG schema with its inc
 
 `npm run build:embed` makes a copy of the editor to serve from your own site (`dist-embed/`: relative URLs, always in embed mode, no service worker, no request to any other server). [docs/embedding-workbench.md](docs/embedding-workbench.md) goes through a complete integration.
 
+What the editor keeps in the browser, under which names, and how data of versions before 0.12.1 is carried over: [docs/storage.md](docs/storage.md).
+
 To check documents in a web page **without** the editor, import `dist-lib/browser.js` (`npm run build:lib`; also `oxide-tei-editor/browser`). It gives the same results as the Node.js library, with no React, no editor, no storage and no network:
 
 ```js

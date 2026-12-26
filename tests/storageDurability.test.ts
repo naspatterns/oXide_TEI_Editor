@@ -12,6 +12,7 @@ const store = new Map<string, unknown>();
 let interrupt = false;
 
 vi.mock('idb-keyval', () => ({
+  createStore: () => 'own store',
   get: vi.fn(async (key: string) => store.get(key)),
   set: vi.fn(async (key: string, value: unknown) => void store.set(key, value)),
   del: vi.fn(async (key: string) => void store.delete(key)),

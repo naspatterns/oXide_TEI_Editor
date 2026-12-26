@@ -5,6 +5,48 @@ All notable changes to this project will be documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.1] - 2026-12-26 — Storage of its own
+
+A browser gives storage to an origin, not to a path, and other apps are
+published next to oXide on `naspatterns.github.io`. The editor kept its
+autosaves, uploaded schemas and snippets in the default database of a common
+library, which another app could open, or clear, without knowing. They now have
+a database of their own. Existing data is carried over; nothing else changes
+for a user. Register of every name, and the details:
+[docs/storage.md](docs/storage.md).
+
+### Changed
+
+- **Own IndexedDB database `oxide-tei:data`** instead of idb-keyval's shared
+  `keyval-store`. At every start the app's records are carried over: copied,
+  read back and compared, and only then removed from the old database. The app
+  asks for its own keys only; other keys, and the old database itself, are left
+  alone, and none is created where there was none. It is safe to interrupt, and
+  safe with several tabs.
+- **A tab of v0.12.0 that is still open** goes on using the old database. Its
+  unsaved documents stay there while it is alive and are found by the next
+  start after it is gone. A schema or snippet it adds appears at the next start
+  of the new version; one it deletes after the move has to be deleted again.
+- **Settings are written under one prefix**, `oxide-tei:` (theme, language,
+  pointer checks, tag usage). The former keys are read once and left in place.
+- The service worker treats a cache as its own only when a digit follows
+  `oxide-tei-v`, so that `oxide-tei-viewer`, say, would be another app's.
+
+### Unchanged on purpose
+
+- `oxide-storage-journal`, the liveness channel and the autosave locks keep
+  their names: tabs of the old and the new version find each other through them.
+- Embed mode uses no storage and carries nothing over.
+
+### Tests
+
+- `storageNames.test.ts` reads the syntax tree of every source file: a storage
+  API outside `src/storage/`, a library call without our store, `clear()`, a
+  walk over storage, or a name missing from the register fails.
+- `legacyStore.test.ts` runs the move against a real IndexedDB implementation
+  (new dev dependency `fake-indexeddb`); `storageMove.spec.ts` and a new case in
+  `offline.spec.ts` do so in the browser, next to other apps' data.
+
 ## [0.12.0] - 2026-12-26 — Diagnostics as data
 
 For programs that use the validator: each diagnostic now says as data what its
